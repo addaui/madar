@@ -39,3 +39,7 @@ base64 = "0.23"
 ureq = "3.5.1"
 url = "2"
 parking_lot = "0.12"
+
+[dev-dependencies]
+rusqlite = { version = "0.41.1", features = ["bundled"] }
+loro = "1.18.0"

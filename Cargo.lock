@@ -1601,6 +1601,7 @@ version = "0.3.0"
 dependencies = [
  "axum",
  "base64 0.23.1",
+ "loro",
  "nuah-adapters",
  "nuah-appearance",
  "nuah-console",
@@ -1627,6 +1628,7 @@ dependencies = [
  "nuah-setup-web",
  "nuah-shell",
  "parking_lot 0.12.5",
+ "rusqlite",
  "serde_json",
  "sha2 0.10.9",
  "tokio",

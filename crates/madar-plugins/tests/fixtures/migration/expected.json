@@ -1,0 +1,528 @@
+{
+ "bytes_without_a_file": 0,
+ "comments": [
+  {
+   "answers": null,
+   "author": "alice",
+   "block": null,
+   "on": "Write plan",
+   "replies": 1,
+   "same_moment_as_the_one_before": false,
+   "text": "Who starts?"
+  },
+  {
+   "answers": "Who starts?",
+   "author": "bob",
+   "block": null,
+   "on": "Write plan",
+   "replies": 0,
+   "same_moment_as_the_one_before": false,
+   "text": "I do"
+  },
+  {
+   "answers": null,
+   "author": "alice",
+   "block": null,
+   "on": "Write plan",
+   "replies": 0,
+   "same_moment_as_the_one_before": false,
+   "text": "Same moment, alice"
+  },
+  {
+   "answers": null,
+   "author": "bob",
+   "block": null,
+   "on": "Write plan",
+   "replies": 0,
+   "same_moment_as_the_one_before": true,
+   "text": "Same moment, bob"
+  },
+  {
+   "answers": null,
+   "author": "bob",
+   "block": "a",
+   "on": "Design",
+   "replies": 0,
+   "same_moment_as_the_one_before": false,
+   "text": "Looks good"
+  }
+ ],
+ "deleted": {
+  "discussion.comments": 1,
+  "files-db.blobs": 1,
+  "files.files": 1,
+  "pages.pages": 1,
+  "projects.members": 2,
+  "projects.projects": 1,
+  "shares.shares": 1,
+  "spaces.members": 1,
+  "tasks.tasks": 2
+ },
+ "files": {
+  "first.png": {
+   "owner": "alice",
+   "project": "Alpha",
+   "sha256": "65f813d9666bd105a008684d9a00715959344463064311a058b1ae871ecd6c27",
+   "size": 79,
+   "stored_size": 79,
+   "type": "image/png"
+  },
+  "leaf.png": {
+   "owner": "alice",
+   "project": null,
+   "sha256": "1cda8054b725903c160bf57ac3b6d068f7f53a8c98f3c09e27ed8761a28327f8",
+   "size": 78,
+   "stored_size": 78,
+   "type": "image/png"
+  },
+  "second.png": {
+   "owner": "alice",
+   "project": "Alpha",
+   "sha256": "b5d9d4206bef2f51c71527f054f7a8a124cc13e66e22dc515700c86c54b683ec",
+   "size": 80,
+   "stored_size": 80,
+   "type": "image/png"
+  },
+  "sky.png": {
+   "owner": "alice",
+   "project": null,
+   "sha256": "cc1f12e1c5dab6c3052d29c643df96476362eb5e09edc9b7caec1e4ae6366245",
+   "size": 77,
+   "stored_size": 77,
+   "type": "image/png"
+  }
+ },
+ "history": {
+  "discussion.added by alice in Alpha": 2,
+  "discussion.added by bob in Alpha": 4,
+  "discussion.removed by bob in Alpha": 1,
+  "pages.created by alice in Alpha": 2,
+  "pages.created by bob in Alpha": 1,
+  "pages.created by dave in Beta": 1,
+  "pages.removed by bob in Alpha": 1,
+  "pages.updated by alice in Alpha": 3,
+  "pages.updated by bob in Alpha": 1,
+  "projects.created by alice in Alpha": 1,
+  "projects.created by dave in Beta": 1,
+  "projects.shared by alice in Alpha": 3,
+  "projects.unshared by alice in Alpha": 1,
+  "tasks.assigned by alice in Alpha": 2,
+  "tasks.completed by bob in Alpha": 1,
+  "tasks.created by alice in Alpha": 4,
+  "tasks.created by bob in Alpha": 2,
+  "tasks.created by dave in Beta": 1,
+  "tasks.label_created by alice in Alpha": 1,
+  "tasks.recurred by bob in Alpha": 1,
+  "tasks.removed by bob in Alpha": 1,
+  "tasks.updated by ? listener:@madar/tasks:tasks.on_project_event in Alpha": 1,
+  "tasks.updated by alice in Alpha": 1,
+  "tasks.updated by bob in Alpha": 1
+ },
+ "notifications": [
+  {
+   "about": "Write plan",
+   "read": false,
+   "to": "bob"
+  },
+  {
+   "about": "Ask carol",
+   "read": false,
+   "to": "carol"
+  },
+  {
+   "about": "Weekly review",
+   "read": true,
+   "to": "alice"
+  }
+ ],
+ "pages": {
+  "Colours": {
+   "background": null,
+   "number": 2,
+   "owner": "alice",
+   "parent": "Design",
+   "pictures": [],
+   "project": "Alpha",
+   "tags": [],
+   "text": [
+    "Blue and grey"
+   ],
+   "versions": []
+  },
+  "Design": {
+   "background": null,
+   "number": 1,
+   "owner": "alice",
+   "parent": null,
+   "pictures": [
+    "second.png"
+   ],
+   "project": "Alpha",
+   "tags": [
+    "draft",
+    "ui"
+   ],
+   "text": [
+    "The second big design!"
+   ],
+   "versions": [
+    {
+     "by": "alice",
+     "name": "Before the change",
+     "pictures": [
+      "first.png"
+     ],
+     "text": [
+      "The first design"
+     ],
+     "title": "Design"
+    },
+    {
+     "by": "alice",
+     "name": null,
+     "pictures": [
+      "second.png"
+     ],
+     "text": [
+      "The second design"
+     ],
+     "title": "Design"
+    }
+   ]
+  },
+  "Diary": {
+   "background": "sky.png",
+   "number": null,
+   "owner": "alice",
+   "parent": null,
+   "pictures": [],
+   "project": null,
+   "tags": [],
+   "text": [
+    "يوم جميل",
+    "A good day"
+   ],
+   "versions": []
+  },
+  "Welcome": {
+   "background": null,
+   "number": 1,
+   "owner": "dave",
+   "parent": null,
+   "pictures": [],
+   "project": "Beta",
+   "tags": [],
+   "text": [
+    "Hello crew"
+   ],
+   "versions": []
+  }
+ },
+ "people": {
+  "alice": [
+   "member"
+  ],
+  "bob": [
+   "member"
+  ],
+  "carol": [
+   "member"
+  ],
+  "dave": [
+   "member"
+  ],
+  "mallory": [
+   "member"
+  ],
+  "vera": [
+   "viewer"
+  ]
+ },
+ "projects": {
+  "Alpha": {
+   "columns": [
+    "todo",
+    "doing",
+    "done"
+   ],
+   "created_by": "alice",
+   "key": "ALP",
+   "labels": [
+    "urgent"
+   ],
+   "members": {
+    "alice": "owner",
+    "bob": "editor",
+    "vera": "viewer"
+   },
+   "next_page": 4,
+   "next_task": 8,
+   "space": "personal"
+  },
+  "Beta": {
+   "columns": [
+    "todo",
+    "doing",
+    "done"
+   ],
+   "created_by": "dave",
+   "key": "BT",
+   "labels": [],
+   "members": {
+    "dave": "owner"
+   },
+   "next_page": 2,
+   "next_task": 2,
+   "space": "Crew"
+  }
+ },
+ "shares": [
+  {
+   "audience": "anyone",
+   "by": "alice",
+   "children": true,
+   "kind": "page",
+   "mode": "pinned",
+   "of": "Design",
+   "people": [],
+   "pin": null,
+   "releases": {
+    "1": [
+     {
+      "pictures": [],
+      "text": [
+       "Blue and grey"
+      ],
+      "title": "Colours"
+     },
+     {
+      "pictures": [
+       "first.png"
+      ],
+      "text": [
+       "The first design"
+      ],
+      "title": "Design"
+     }
+    ],
+    "2": [
+     {
+      "pictures": [],
+      "text": [
+       "Blue and grey"
+      ],
+      "title": "Colours"
+     },
+     {
+      "pictures": [
+       "second.png"
+      ],
+      "text": [
+       "The second big design!"
+      ],
+      "title": "Design"
+     }
+    ]
+   },
+   "shows": 1,
+   "subdomain": null
+  },
+  {
+   "audience": "pin",
+   "by": "alice",
+   "children": false,
+   "kind": "page",
+   "mode": "live",
+   "of": "Diary",
+   "people": [],
+   "pin": "12345678",
+   "releases": {},
+   "shows": 0,
+   "subdomain": null
+  },
+  {
+   "audience": "people",
+   "by": "alice",
+   "children": false,
+   "kind": "page",
+   "mode": "pinned",
+   "of": "Diary",
+   "people": [
+    "bob"
+   ],
+   "pin": null,
+   "releases": {
+    "1": [
+     {
+      "pictures": [],
+      "text": [
+       "يوم جميل",
+       "A good day"
+      ],
+      "title": "Diary"
+     }
+    ]
+   },
+   "shows": 1,
+   "subdomain": null
+  },
+  {
+   "audience": "anyone",
+   "by": "bob",
+   "children": true,
+   "kind": "space",
+   "mode": "pinned",
+   "of": "Crew",
+   "people": [],
+   "pin": null,
+   "releases": {
+    "1": [
+     {
+      "pictures": [],
+      "text": [
+       "Hello crew"
+      ],
+      "title": "Welcome"
+     }
+    ]
+   },
+   "shows": 1,
+   "subdomain": "crew-site"
+  }
+ ],
+ "spaces": {
+  "Crew": {
+   "created_by": "alice",
+   "members": {
+    "alice": "admin",
+    "bob": "admin",
+    "dave": "member"
+   }
+  }
+ },
+ "styles": {
+  "Autumn": {
+   "background": "leaf.png",
+   "owner": "alice"
+  }
+ },
+ "tasks": {
+  "Ask carol #7": {
+   "archived": false,
+   "assignee": null,
+   "created_by": "alice",
+   "custom": {},
+   "description": [],
+   "done": false,
+   "due": null,
+   "labels": [],
+   "parent": null,
+   "priority": 0,
+   "project": "Alpha",
+   "repeat": null,
+   "status": "todo"
+  },
+  "Draft outline #2": {
+   "archived": false,
+   "assignee": null,
+   "created_by": "bob",
+   "custom": {},
+   "description": [],
+   "done": false,
+   "due": null,
+   "labels": [],
+   "parent": "Write plan",
+   "priority": 0,
+   "project": "Alpha",
+   "repeat": null,
+   "status": "todo"
+  },
+  "Old idea #3": {
+   "archived": true,
+   "assignee": null,
+   "created_by": "alice",
+   "custom": {},
+   "description": [],
+   "done": false,
+   "due": null,
+   "labels": [],
+   "parent": null,
+   "priority": 0,
+   "project": "Alpha",
+   "repeat": null,
+   "status": "todo"
+  },
+  "Order chairs #1": {
+   "archived": false,
+   "assignee": null,
+   "created_by": "dave",
+   "custom": {},
+   "description": [],
+   "done": false,
+   "due": null,
+   "labels": [],
+   "parent": null,
+   "priority": 0,
+   "project": "Beta",
+   "repeat": null,
+   "status": "todo"
+  },
+  "Weekly review #5": {
+   "archived": false,
+   "assignee": null,
+   "created_by": "alice",
+   "custom": {},
+   "description": [],
+   "done": true,
+   "due": "2023-11-20",
+   "labels": [],
+   "parent": null,
+   "priority": 0,
+   "project": "Alpha",
+   "repeat": {
+    "every": 1,
+    "unit": "week"
+   },
+   "status": "done"
+  },
+  "Weekly review #6": {
+   "archived": false,
+   "assignee": null,
+   "created_by": "alice",
+   "custom": {},
+   "description": [],
+   "done": false,
+   "due": "2023-11-27",
+   "labels": [],
+   "parent": null,
+   "priority": 0,
+   "project": "Alpha",
+   "repeat": {
+    "every": 1,
+    "unit": "week"
+   },
+   "status": "todo"
+  },
+  "Write plan #1": {
+   "archived": false,
+   "assignee": "bob",
+   "created_by": "alice",
+   "custom": {
+    "estimate": 5
+   },
+   "description": [
+    "Two pages at most"
+   ],
+   "done": false,
+   "due": "2023-12-01",
+   "labels": [
+    "urgent"
+   ],
+   "parent": null,
+   "priority": 7,
+   "project": "Alpha",
+   "repeat": null,
+   "status": "todo"
+  }
+ }
+}
