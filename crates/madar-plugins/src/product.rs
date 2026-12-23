@@ -104,6 +104,9 @@ pub fn full_catalog() -> Catalog {
 
 /// Without a backup folder nothing is saved before an upgrade, and an older version cannot read upgraded data. Says where, if it had to choose.
 fn save_copies(p: &mut Profile) -> Option<String> {
+    if !p.enabled.iter().any(|e| e == "@nuah/db-sqlite") {
+        return None;
+    }
     let sqlite = p.settings.get_mut("@nuah/db-sqlite")?;
     let path = sqlite["path"].as_str().filter(|x| *x != ":memory:")?;
     if !sqlite["backup_dir"].is_null() {

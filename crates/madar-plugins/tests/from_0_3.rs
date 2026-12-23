@@ -42,6 +42,18 @@ fn an_upgraded_instance_keeps_a_copy_of_the_database_beside_it() {
     assert!(notes.iter().any(|n| n.contains("/data/backups")), "{notes:?}");
 }
 
+/// A copy is something the SQLite plugin saves: with PostgreSQL there is none, and saying so would be a false comfort.
+#[test]
+fn no_copy_is_promised_when_the_data_is_in_another_database() {
+    let mut p = old();
+    p.enabled.retain(|e| e != "@nuah/db-sqlite");
+    p.enabled.push("@nuah/db-postgres".into());
+    let before = p.settings.get("@nuah/db-sqlite").cloned();
+    let (p, notes) = upgraded(p);
+    assert!(!notes.iter().any(|n| n.contains("copy of the database")), "{notes:?}");
+    assert_eq!(p.settings.get("@nuah/db-sqlite").cloned(), before);
+}
+
 #[test]
 fn a_new_instance_keeps_a_copy_too() {
     let p = Madar.starting_point(std::path::Path::new("/data"));
