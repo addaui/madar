@@ -1,0 +1,260 @@
+{
+ "name": "server",
+ "contract": "9ffd3749eaa4a49f",
+ "plugins": {
+  "@madar/audit": {
+   "enabled": true
+  },
+  "@madar/discussion": {
+   "enabled": true,
+   "grants": [
+    "emit",
+    "call"
+   ]
+  },
+  "@madar/export": {
+   "enabled": true,
+   "grants": [
+    "call"
+   ]
+  },
+  "@madar/files": {
+   "enabled": true,
+   "grants": [
+    "call"
+   ]
+  },
+  "@madar/files-db": {
+   "enabled": true
+  },
+  "@madar/notify": {
+   "enabled": true
+  },
+  "@madar/notify-inbox": {
+   "enabled": true,
+   "grants": [
+    "emit"
+   ]
+  },
+  "@madar/pages": {
+   "enabled": true,
+   "grants": [
+    "emit",
+    "call"
+   ]
+  },
+  "@madar/projects": {
+   "enabled": true,
+   "grants": [
+    "emit"
+   ]
+  },
+  "@madar/quota": {
+   "enabled": true,
+   "settings": {
+    "max_tasks": 5000
+   }
+  },
+  "@madar/refs": {
+   "enabled": true,
+   "grants": [
+    "call"
+   ]
+  },
+  "@madar/search": {
+   "enabled": true,
+   "grants": [
+    "call"
+   ]
+  },
+  "@madar/shares": {
+   "enabled": true,
+   "grants": [
+    "call"
+   ]
+  },
+  "@madar/spaces": {
+   "enabled": true,
+   "grants": [
+    "emit",
+    "call"
+   ]
+  },
+  "@madar/task-block": {
+   "enabled": true
+  },
+  "@madar/tasks": {
+   "enabled": true,
+   "grants": [
+    "emit",
+    "call"
+   ]
+  },
+  "@madar/timeline": {
+   "enabled": true,
+   "grants": [
+    "call"
+   ]
+  },
+  "@madar/web-react": {
+   "enabled": true
+  },
+  "@nuah/appearance": {
+   "enabled": true,
+   "grants": [
+    "emit"
+   ]
+  },
+  "@nuah/auth-password": {
+   "enabled": true,
+   "settings": {
+    "accounts": [
+     {
+      "display": "root",
+      "password_hash": "$argon2id$v=19$m=19456,t=2,p=1$bWFkZS11cA$bWFkZS11cC1oYXNoLW9mLW5vdGhpbmc",
+      "roles": [
+       "admin"
+      ],
+      "username": "root"
+     }
+    ]
+   }
+  },
+  "@nuah/clock-system": {
+   "enabled": true
+  },
+  "@nuah/console": {
+   "enabled": true,
+   "grants": [
+    "shell"
+   ]
+  },
+  "@nuah/db-sqlite": {
+   "enabled": true,
+   "settings": {
+    "path": "/data/madar.db"
+   }
+  },
+  "@nuah/editor": {
+   "enabled": true
+  },
+  "@nuah/editor-basic": {
+   "enabled": true
+  },
+  "@nuah/emoji": {
+   "enabled": true,
+   "grants": [
+    "call"
+   ]
+  },
+  "@nuah/entities": {
+   "enabled": true
+  },
+  "@nuah/excalidraw": {
+   "enabled": true
+  },
+  "@nuah/features": {
+   "enabled": true,
+   "grants": [
+    "shell"
+   ]
+  },
+  "@nuah/fonts": {
+   "enabled": true,
+   "grants": [
+    "net",
+    "call"
+   ]
+  },
+  "@nuah/fonts-fontshare": {
+   "enabled": true
+  },
+  "@nuah/fonts-google": {
+   "enabled": true
+  },
+  "@nuah/http": {
+   "enabled": true,
+   "grants": [
+    "serve"
+   ],
+   "settings": {
+    "face_paths": {
+     "/share": "web-react"
+    },
+    "root": "web-react"
+   }
+  },
+  "@nuah/ids-random": {
+   "enabled": true
+  },
+  "@nuah/log-console": {
+   "enabled": true
+  },
+  "@nuah/mcp": {
+   "enabled": true
+  },
+  "@nuah/mermaid": {
+   "enabled": true
+  },
+  "@nuah/net-public": {
+   "enabled": true
+  },
+  "@nuah/notebook": {
+   "enabled": true
+  },
+  "@nuah/policy-roles": {
+   "enabled": true
+  },
+  "@nuah/prefs": {
+   "enabled": true,
+   "grants": [
+    "emit"
+   ]
+  },
+  "@nuah/python": {
+   "enabled": true
+  },
+  "@nuah/theme-clay-pop": {
+   "enabled": true
+  },
+  "@nuah/theme-editorial-paper": {
+   "enabled": true
+  },
+  "@nuah/theme-elevated": {
+   "enabled": true
+  },
+  "@nuah/theme-elite-ledger": {
+   "enabled": true
+  },
+  "@nuah/theme-glass-orbit": {
+   "enabled": true
+  },
+  "@nuah/theme-neo-brutal": {
+   "enabled": true
+  },
+  "@nuah/theme-phantom-onyx": {
+   "enabled": true
+  },
+  "@nuah/theme-shadcn": {
+   "enabled": true
+  },
+  "@nuah/theme-soft-studio": {
+   "enabled": true
+  },
+  "@nuah/theme-swiss-grid": {
+   "enabled": true
+  },
+  "@nuah/theme-terminal": {
+   "enabled": true
+  }
+ },
+ "bindings": {},
+ "permissions": {},
+ "telemetry": {
+  "level": null,
+  "levels": {},
+  "trace_sample": null,
+  "queue": null
+ },
+ "reach": "this-computer"
+}

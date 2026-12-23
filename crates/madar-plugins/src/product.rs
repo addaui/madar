@@ -102,6 +102,18 @@ pub fn full_catalog() -> Catalog {
     c
 }
 
+/// Without a backup folder nothing is saved before an upgrade, and an older version cannot read upgraded data. Says where, if it had to choose.
+fn save_copies(p: &mut Profile) -> Option<String> {
+    let sqlite = p.settings.get_mut("@nuah/db-sqlite")?;
+    let path = sqlite["path"].as_str().filter(|x| *x != ":memory:")?;
+    if !sqlite["backup_dir"].is_null() {
+        return None;
+    }
+    let dir = std::path::Path::new(path).with_file_name("backups").display().to_string();
+    sqlite["backup_dir"] = json!(dir);
+    Some(dir)
+}
+
 /// Madar as the shell sees it.
 pub struct Madar;
 
@@ -131,6 +143,7 @@ impl nuah_shell::Product for Madar {
     fn starting_point(&self, home: &std::path::Path) -> Profile {
         let db = home.join("madar.db");
         let mut p = crate::profile_server(&db.to_string_lossy(), json!([]));
+        save_copies(&mut p);
         p.enabled.extend(["@nuah/http", "@madar/web-react", "@nuah/console", "@nuah/features"].map(String::from));
         p.grants.insert("@nuah/http".into(), vec!["serve".into()]);
         // the app is the React Face, at `/`; `/share/<id>` opens the same Face in its reader (ADR 0084)
@@ -142,6 +155,34 @@ impl nuah_shell::Product for Madar {
         // the Owner switches feature plugins from the app's settings (ADR 0080); the plugin refuses every platform plugin itself
         p.grants.insert("@nuah/features".into(), vec!["shell".into()]);
         p
+    }
+    /// A Profile of Madar 0.3.0 gives a plugin `call`: any Operation of any other. Now each is written down, and so is what a plugin hears
+    /// and may stop, which was open to all of them. Only that old form is changed, so what a person takes away later stays away.
+    fn upgrade_profile(&self, p: &mut Profile) -> Vec<String> {
+        let ours: Vec<String> = full_catalog().0.iter().map(|x| x.manifest().id).collect();
+        if !p.grants.iter().any(|(id, g)| ours.contains(id) && g.iter().any(|x| x == "call")) {
+            return vec![];
+        }
+        let mut notes = vec!["what each plugin may do is written down one by one, instead of `call` for everything".to_string()];
+        for (_, g) in p.grants.iter_mut().filter(|(id, _)| ours.contains(id)) {
+            g.retain(|x| x != "call");
+        }
+        for (id, needed) in crate::grants::grants() {
+            let has = p.grants.entry(id.clone()).or_default();
+            for g in needed.into_iter().filter(|g| !has.contains(g)).collect::<Vec<_>>() {
+                if !["call:", "event:", "hook:"].iter().any(|k| g.starts_with(k)) {
+                    notes.push(format!("{id} has a permission it did not have before: {g}"));
+                }
+                has.push(g);
+            }
+        }
+        for (name, protection) in crate::grants::protections() {
+            p.protections.entry(name).or_insert(protection);
+        }
+        if let Some(dir) = save_copies(p) {
+            notes.push(format!("a copy of the database is saved in {dir} before an upgrade changes it"));
+        }
+        notes
     }
     fn bootstrap(&self) -> Option<Box<dyn nuah_shell::Bootstrap>> {
         Some(Box::new(nuah_setup_web::SetupWeb::new()))
