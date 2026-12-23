@@ -1,12 +1,17 @@
 {
-  "version": 1,
+  "version": 2,
   "collections": {
     "tasks.tasks": {
       "type": "object",
+      "x-refs": "complete",
       "properties": {
         "project": {
           "type": "string",
-          "index": true
+          "index": true,
+          "x-ref": {
+            "to": "projects.projects",
+            "as": "link"
+          }
         },
         "title": {
           "type": "string"
@@ -33,7 +38,11 @@
         "labels": {
           "type": "array",
           "items": {
-            "type": "string"
+            "type": "string",
+            "x-ref": {
+              "to": "tasks.labels",
+              "as": "link"
+            }
           }
         },
         "parent": {
@@ -41,7 +50,11 @@
             "string",
             "null"
           ],
-          "index": true
+          "index": true,
+          "x-ref": {
+            "to": "tasks.tasks",
+            "as": "part_of"
+          }
         },
         "position": {
           "type": "number"
@@ -83,10 +96,18 @@
           "description": "{every, unit}"
         },
         "repeat_of": {
-          "type": "string"
+          "type": "string",
+          "x-ref": {
+            "to": "tasks.tasks",
+            "as": "link"
+          }
         },
         "repeats_into": {
-          "type": "string"
+          "type": "string",
+          "x-ref": {
+            "to": "tasks.tasks",
+            "as": "link"
+          }
         }
       },
       "required": [
@@ -98,13 +119,63 @@
         "created_by",
         "created_at",
         "number"
-      ]
+      ],
+      "x-extracts": {
+        "version": 1,
+        "refs": [
+          {
+            "to": "discussion.comments",
+            "as": "link"
+          },
+          {
+            "to": "files.files",
+            "as": "link"
+          },
+          {
+            "to": "pages.pages",
+            "as": "link"
+          },
+          {
+            "to": "pages.styles",
+            "as": "link"
+          },
+          {
+            "to": "projects.projects",
+            "as": "link"
+          },
+          {
+            "to": "shares.releases",
+            "as": "link"
+          },
+          {
+            "to": "shares.shares",
+            "as": "link"
+          },
+          {
+            "to": "spaces.spaces",
+            "as": "link"
+          },
+          {
+            "to": "tasks.labels",
+            "as": "link"
+          },
+          {
+            "to": "tasks.tasks",
+            "as": "link"
+          }
+        ]
+      }
     },
     "tasks.labels": {
       "type": "object",
+      "x-refs": "complete",
       "properties": {
         "project": {
-          "type": "string"
+          "type": "string",
+          "x-ref": {
+            "to": "projects.projects",
+            "as": "link"
+          }
         },
         "name": {
           "type": "string"
@@ -120,6 +191,7 @@
     },
     "tasks.counters": {
       "type": "object",
+      "x-refs": "complete",
       "properties": {
         "next": {
           "type": "integer",

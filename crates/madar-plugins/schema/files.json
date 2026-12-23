@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "upgrades_from": 1,
   "steps": [
     2
@@ -7,6 +7,7 @@
   "collections": {
     "files.files": {
       "type": "object",
+      "x-refs": "complete",
       "properties": {
         "name": {
           "type": "string"
@@ -23,7 +24,11 @@
             "string",
             "null"
           ],
-          "index": true
+          "index": true,
+          "x-ref": {
+            "to": "projects.projects",
+            "as": "link"
+          }
         },
         "owner": {
           "type": "string",
@@ -59,6 +64,7 @@
     },
     "files.uses": {
       "type": "object",
+      "x-refs": "complete",
       "properties": {
         "from_key": {
           "type": "string",
@@ -76,7 +82,52 @@
       "required": [
         "from_key",
         "file"
-      ]
+      ],
+      "x-extracts": {
+        "version": 1,
+        "refs": [
+          {
+            "to": "discussion.comments",
+            "as": "link"
+          },
+          {
+            "to": "files.files",
+            "as": "link"
+          },
+          {
+            "to": "pages.pages",
+            "as": "link"
+          },
+          {
+            "to": "pages.styles",
+            "as": "link"
+          },
+          {
+            "to": "projects.projects",
+            "as": "link"
+          },
+          {
+            "to": "shares.releases",
+            "as": "link"
+          },
+          {
+            "to": "shares.shares",
+            "as": "link"
+          },
+          {
+            "to": "spaces.spaces",
+            "as": "link"
+          },
+          {
+            "to": "tasks.labels",
+            "as": "link"
+          },
+          {
+            "to": "tasks.tasks",
+            "as": "link"
+          }
+        ]
+      }
     }
   }
 }

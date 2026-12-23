@@ -1,8 +1,9 @@
 {
-  "version": 1,
+  "version": 2,
   "collections": {
     "inbox.messages": {
       "type": "object",
+      "x-refs": "complete",
       "properties": {
         "to": {
           "type": "string",
@@ -26,7 +27,52 @@
         "text",
         "read",
         "at"
-      ]
+      ],
+      "x-extracts": {
+        "version": 1,
+        "refs": [
+          {
+            "to": "discussion.comments",
+            "as": "link"
+          },
+          {
+            "to": "files.files",
+            "as": "link"
+          },
+          {
+            "to": "pages.pages",
+            "as": "link"
+          },
+          {
+            "to": "pages.styles",
+            "as": "link"
+          },
+          {
+            "to": "projects.projects",
+            "as": "link"
+          },
+          {
+            "to": "shares.releases",
+            "as": "link"
+          },
+          {
+            "to": "shares.shares",
+            "as": "link"
+          },
+          {
+            "to": "spaces.spaces",
+            "as": "link"
+          },
+          {
+            "to": "tasks.labels",
+            "as": "link"
+          },
+          {
+            "to": "tasks.tasks",
+            "as": "link"
+          }
+        ]
+      }
     }
   }
 }

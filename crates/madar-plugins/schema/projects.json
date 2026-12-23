@@ -1,8 +1,9 @@
 {
-  "version": 1,
+  "version": 2,
   "collections": {
     "projects.projects": {
       "type": "object",
+      "x-refs": "complete",
       "properties": {
         "name": {
           "type": "string"
@@ -13,7 +14,11 @@
         },
         "space": {
           "type": "string",
-          "index": true
+          "index": true,
+          "x-ref": {
+            "to": "spaces.spaces",
+            "as": "link"
+          }
         },
         "statuses": {
           "type": "array",
@@ -60,10 +65,16 @@
     },
     "projects.members": {
       "type": "object",
+      "x-refs": "complete",
       "properties": {
         "project": {
           "type": "string",
-          "index": true
+          "index": true,
+          "x-ref": {
+            "to": "projects.projects",
+            "as": "link"
+          },
+          "description": "Members go after their project, so that they are told it is gone"
         },
         "subject": {
           "type": "string",

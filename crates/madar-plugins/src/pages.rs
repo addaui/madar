@@ -3,7 +3,7 @@
 //! own Pages (`pages.*`). Both sets of Operations share this code. ADR 0022. The storage keeps its first
 //! names (`pages.pages` and the `pages.*` Events, for either kind of page).
 
-use crate::content::richtext;
+use crate::content::{links, richtext};
 use crate::util::*;
 use nuah_kernel::*;
 use serde_json::{json, Value};
@@ -1014,11 +1014,24 @@ fn ops_for(prefix: &str, personal: bool) -> Value {
 
 pub struct Pages;
 impl Plugin for Pages {
+    /// What it points at that the schema cannot mark.
+    fn references(&self, collection: &str, body: &Value) -> Vec<Reference> {
+        let mut out = vec![];
+        let shown: &[&str] = match collection {
+            PAGES => &["body", "settings"],
+            STYLES => &["settings"],
+            _ => &[],
+        };
+        for k in shown {
+            links::of_text(&body[*k], &mut out);
+        }
+        out
+    }
     fn manifest(&self) -> Manifest {
         let mut ops = ops_for("knowledge", false).as_object().cloned().unwrap();
         ops.extend(ops_for("pages", true).as_object().cloned().unwrap());
         manifest_stoppable(json!({
-            "id": "@madar/pages", "version": "0.1.0", "name": "Pages", "namespaces": ["knowledge", "pages"],
+            "id": "@madar/pages", "version": "0.2.0", "name": "Pages", "namespaces": ["knowledge", "pages"],
             "description": "A tree of rich-text pages: a project's Knowledge (knowledge.*) and your own Pages (pages.*)",
             "requires": {"plugins": ["@madar/projects", "@madar/spaces"], "capabilities": ["emit", "call:@madar/projects:projects.list", "call:@madar/spaces:spaces.list"]},
             "imports": {"editor": {"plugin": "@nuah/editor", "version": ">=0.1, <1", "operations": ["editor.elements"], "optional": true}},

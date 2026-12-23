@@ -1,8 +1,9 @@
 {
-  "version": 1,
+  "version": 2,
   "collections": {
     "files-db.blobs": {
       "type": "object",
+      "x-refs": "complete",
       "properties": {
         "data": {
           "type": "string",

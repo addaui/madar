@@ -1,8 +1,9 @@
 {
-  "version": 1,
+  "version": 2,
   "collections": {
     "spaces.spaces": {
       "type": "object",
+      "x-refs": "complete",
       "properties": {
         "name": {
           "type": "string"
@@ -25,10 +26,15 @@
     },
     "spaces.members": {
       "type": "object",
+      "x-refs": "complete",
       "properties": {
         "space": {
           "type": "string",
-          "index": true
+          "index": true,
+          "x-ref": {
+            "to": "spaces.spaces",
+            "as": "part_of"
+          }
         },
         "subject": {
           "type": "string",

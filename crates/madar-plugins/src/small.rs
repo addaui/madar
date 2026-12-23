@@ -2,6 +2,7 @@
 //! The small plugins: audit, quota, export, notify and the inbox provider. Preferences, appearance and themes
 //! live in the shared plugins repository (nuah-prefs, nuah-appearance).
 
+use crate::content::links;
 use crate::util::*;
 use nuah_kernel::*;
 use serde_json::{json, Value};
@@ -13,9 +14,17 @@ pub const ENTRIES: &str = "audit.entries";
 
 pub struct Audit;
 impl Plugin for Audit {
+    /// What it points at that the schema cannot mark.
+    fn references(&self, collection: &str, body: &Value) -> Vec<Reference> {
+        let mut out = vec![];
+        if collection == ENTRIES {
+            links::of_event(text(body, "kind"), &body["data"], &mut out);
+        }
+        out
+    }
     fn manifest(&self) -> Manifest {
         manifest_stoppable(json!({
-            "id": "@madar/audit", "version": "0.2.0", "name": "Audit", "namespaces": ["audit"],
+            "id": "@madar/audit", "version": "0.3.0", "name": "Audit", "namespaces": ["audit"],
             "description": "A history of everything that happened in a project, for its owners",
             "requires": {"plugins": ["@madar/projects"]},
             "provides": [{"extension_point": "timeline.source", "optional": true}],
@@ -195,9 +204,17 @@ pub const MESSAGES: &str = "inbox.messages";
 
 pub struct NotifyInbox;
 impl Plugin for NotifyInbox {
+    /// What it points at that the schema cannot mark.
+    fn references(&self, collection: &str, body: &Value) -> Vec<Reference> {
+        let mut out = vec![];
+        if collection == MESSAGES {
+            links::of_event("", &body["link"], &mut out);
+        }
+        out
+    }
     fn manifest(&self) -> Manifest {
         manifest(json!({
-            "id": "@madar/notify-inbox", "version": "0.2.0", "name": "Inbox", "namespaces": ["inbox"],
+            "id": "@madar/notify-inbox", "version": "0.3.0", "name": "Inbox", "namespaces": ["inbox"],
             "description": "Keeps messages for each person to read in the app",
             "requires": {"plugins": ["@madar/notify"], "capabilities": ["emit"]},
             "provides": [{"extension_point": "notify.channel"}],

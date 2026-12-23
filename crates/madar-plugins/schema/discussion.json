@@ -1,22 +1,35 @@
 {
-  "version": 1,
+  "version": 2,
   "collections": {
     "discussion.comments": {
       "type": "object",
+      "x-refs": "complete",
       "properties": {
         "project": {
           "type": [
             "string",
             "null"
-          ]
+          ],
+          "x-ref": {
+            "to": "projects.projects",
+            "as": "link"
+          }
         },
         "task": {
           "type": "string",
-          "index": true
+          "index": true,
+          "x-ref": {
+            "to": "tasks.tasks",
+            "as": "link"
+          }
         },
         "page": {
           "type": "string",
-          "index": true
+          "index": true,
+          "x-ref": {
+            "to": "pages.pages",
+            "as": "link"
+          }
         },
         "block": {
           "type": [
@@ -31,7 +44,11 @@
           "type": [
             "string",
             "null"
-          ]
+          ],
+          "x-ref": {
+            "to": "discussion.comments",
+            "as": "part_of"
+          }
         },
         "body": {
           "description": "Plain text or rich text"
@@ -65,7 +82,52 @@
         "at",
         "reply_count",
         "participants"
-      ]
+      ],
+      "x-extracts": {
+        "version": 1,
+        "refs": [
+          {
+            "to": "discussion.comments",
+            "as": "link"
+          },
+          {
+            "to": "files.files",
+            "as": "link"
+          },
+          {
+            "to": "pages.pages",
+            "as": "link"
+          },
+          {
+            "to": "pages.styles",
+            "as": "link"
+          },
+          {
+            "to": "projects.projects",
+            "as": "link"
+          },
+          {
+            "to": "shares.releases",
+            "as": "link"
+          },
+          {
+            "to": "shares.shares",
+            "as": "link"
+          },
+          {
+            "to": "spaces.spaces",
+            "as": "link"
+          },
+          {
+            "to": "tasks.labels",
+            "as": "link"
+          },
+          {
+            "to": "tasks.tasks",
+            "as": "link"
+          }
+        ]
+      }
     }
   }
 }

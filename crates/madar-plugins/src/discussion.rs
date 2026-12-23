@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! `discussion`: comments with one level of replies, and updates (a note on a task that is not an edit).
 
-use crate::content::richtext;
+use crate::content::{links, richtext};
 use crate::util::*;
 use nuah_kernel::*;
 use serde_json::{json, Value};
@@ -47,13 +47,23 @@ pub struct Discussion;
 const DISCUSSION_FILES: &[(&str, &[u8])] = include!("../browser/discussion/files.rs");
 
 impl Plugin for Discussion {
+    /// What it points at that the schema cannot mark.
+    fn references(&self, collection: &str, body: &Value) -> Vec<Reference> {
+        let mut out = vec![];
+        if collection == COMMENTS {
+            for k in ["body"] {
+                links::of_text(&body[k], &mut out);
+            }
+        }
+        out
+    }
     fn browser_files(&self) -> &'static [(&'static str, &'static [u8])] {
         DISCUSSION_FILES
     }
     fn manifest(&self) -> Manifest {
         let pr = json!({"type":"string"});
         manifest_stoppable(json!({
-            "id": "@madar/discussion", "version": "0.3.0", "name": "Discussion", "namespaces": ["discussion"],
+            "id": "@madar/discussion", "version": "0.4.0", "name": "Discussion", "namespaces": ["discussion"],
             "description": "Comments on tasks and pages with threads (one level of replies), and updates",
             "provides": [{"extension_point": "timeline.source", "optional": true}, {"extension_point": "editor.element", "optional": true, "data": {"kinds": []}}],
             "requires": {"plugins": ["@madar/projects", "@madar/tasks"], "capabilities": ["emit", "call:@madar/projects:projects.get", "call:@madar/tasks:tasks.get"]},

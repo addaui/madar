@@ -210,6 +210,115 @@ pub mod richtext {
     }
 }
 
+/// What a document points at where its schema cannot say so: a mention or a picture in a rich text, or what an event told.
+pub mod links {
+    use super::*;
+
+    /// Where items of a kind are kept. Of a kind nobody here keeps there is no document to point at.
+    fn kept(kind: &str) -> Option<&'static str> {
+        Some(match kind {
+            "discussion.comment" => "discussion.comments",
+            "files.file" => "files.files",
+            "pages.page" => "pages.pages",
+            "pages.style" => "pages.styles",
+            "projects.project" => "projects.projects",
+            "shares.release" => "shares.releases",
+            "shares.share" => "shares.shares",
+            "spaces.space" => "spaces.spaces",
+            "tasks.label" => "tasks.labels",
+            "tasks.task" => "tasks.tasks",
+            _ => return None,
+        })
+    }
+
+    fn add(out: &mut Vec<Reference>, to: &str, id: &str) {
+        let r = Reference::link(to, id);
+        if !id.is_empty() && !out.contains(&r) {
+            out.push(r);
+        }
+    }
+
+    /// An item named as `kind:id`.
+    pub fn of_key(key: &str) -> Vec<Reference> {
+        let mut out = vec![];
+        if let Some((to, id)) = key.split_once(':').and_then(|(k, id)| Some((kept(k)?, id))) {
+            add(&mut out, to, id);
+        }
+        out
+    }
+
+    /// The items and the uploaded files a text or a look names, at any depth.
+    pub fn of_text(v: &Value, out: &mut Vec<Reference>) {
+        match v {
+            Value::String(s) => {
+                if let Some(id) = richtext::file_id(s) {
+                    add(out, "files.files", id);
+                }
+            }
+            Value::Array(a) => a.iter().for_each(|x| of_text(x, out)),
+            Value::Object(o) => {
+                let kind = ["kind", "type"].iter().find_map(|k| kept(text(v, k)));
+                if let (Some(to), Some(id)) = (kind, v["id"].as_str()) {
+                    add(out, to, id);
+                }
+                o.values().for_each(|x| of_text(x, out));
+            }
+            _ => {}
+        }
+    }
+
+    /// What an event of the plugin `about` told: its fields name items (`"task": id`, `"task": {"id": ..}`, `"space": [before, after]`),
+    /// and `parent` is an item like the one it is a field of.
+    pub fn of_event(about: &str, v: &Value, out: &mut Vec<Reference>) {
+        of_text(v, out);
+        let own = match about.split('.').next().unwrap_or("") {
+            "discussion" => "discussion.comments",
+            "pages" => "pages.pages",
+            "projects" => "projects.projects",
+            "spaces" => "spaces.spaces",
+            "tasks" => "tasks.tasks",
+            _ => "",
+        };
+        fields(own, v, out);
+    }
+    fn fields(own: &str, v: &Value, out: &mut Vec<Reference>) {
+        for x in v.as_array().into_iter().flatten() {
+            fields(own, x, out);
+        }
+        for (k, x) in v.as_object().into_iter().flatten() {
+            let to = match k.as_str() {
+                "parent" => own,
+                "comment" => "discussion.comments",
+                "file" | "files" => "files.files",
+                "label" | "labels" => "tasks.labels",
+                "page" => "pages.pages",
+                "project" => "projects.projects",
+                "share" => "shares.shares",
+                "space" => "spaces.spaces",
+                "style" => "pages.styles",
+                "task" | "subtasks" | "repeat_of" | "repeats_into" => "tasks.tasks",
+                _ => "",
+            };
+            if to.is_empty() {
+                fields(own, x, out);
+            } else {
+                named(to, x, out);
+            }
+        }
+    }
+    fn named(to: &str, v: &Value, out: &mut Vec<Reference>) {
+        match v {
+            Value::String(id) => add(out, to, id),
+            Value::Array(a) => a.iter().for_each(|x| named(to, x, out)),
+            Value::Object(_) => {
+                add(out, to, text(v, "id"));
+                fields(to, v, out);
+            }
+            _ => {}
+        }
+    }
+}
+
 // ---- editor: the registry of blocks ----------------------------------------------------------------------
 
 /// What refers to an item. The index of entities (`@nuah/entities`) keeps the links from the `refs` that pages, tasks

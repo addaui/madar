@@ -1,8 +1,9 @@
 {
-  "version": 1,
+  "version": 2,
   "collections": {
     "pages.pages": {
       "type": "object",
+      "x-refs": "complete",
       "properties": {
         "number": {
           "type": [
@@ -34,7 +35,11 @@
             "string",
             "null"
           ],
-          "index": true
+          "index": true,
+          "x-ref": {
+            "to": "pages.pages",
+            "as": "link"
+          }
         },
         "position": {
           "type": "number"
@@ -44,13 +49,21 @@
             "string",
             "null"
           ],
-          "index": true
+          "index": true,
+          "x-ref": {
+            "to": "projects.projects",
+            "as": "link"
+          }
         },
         "space": {
           "type": [
             "string",
             "null"
-          ]
+          ],
+          "x-ref": {
+            "to": "spaces.spaces",
+            "as": "link"
+          }
         },
         "owner": {
           "type": "string",
@@ -84,16 +97,66 @@
         "created_by",
         "created_at",
         "updated_at"
-      ]
+      ],
+      "x-extracts": {
+        "version": 1,
+        "refs": [
+          {
+            "to": "discussion.comments",
+            "as": "link"
+          },
+          {
+            "to": "files.files",
+            "as": "link"
+          },
+          {
+            "to": "pages.pages",
+            "as": "link"
+          },
+          {
+            "to": "pages.styles",
+            "as": "link"
+          },
+          {
+            "to": "projects.projects",
+            "as": "link"
+          },
+          {
+            "to": "shares.releases",
+            "as": "link"
+          },
+          {
+            "to": "shares.shares",
+            "as": "link"
+          },
+          {
+            "to": "spaces.spaces",
+            "as": "link"
+          },
+          {
+            "to": "tasks.labels",
+            "as": "link"
+          },
+          {
+            "to": "tasks.tasks",
+            "as": "link"
+          }
+        ]
+      }
     },
     "pages.versions": {
       "type": "object",
+      "x-refs": "complete",
       "description": "A Version: a marked point in a page body's history (ADR 0093)",
       "properties": {
         "key": {
           "type": "string",
           "index": true,
-          "description": "the page"
+          "description": "the page",
+          "x-ref": {
+            "to": "pages.pages",
+            "as": "part_of"
+          }
         },
         "frontiers": {
           "type": "string",
@@ -123,6 +186,7 @@
     },
     "pages.counters": {
       "type": "object",
+      "x-refs": "complete",
       "properties": {
         "next": {
           "type": "integer",
@@ -135,6 +199,7 @@
     },
     "pages.styles": {
       "type": "object",
+      "x-refs": "complete",
       "properties": {
         "name": {
           "type": "string"
@@ -157,18 +222,69 @@
         "name",
         "settings",
         "owner"
-      ]
+      ],
+      "x-extracts": {
+        "version": 1,
+        "refs": [
+          {
+            "to": "discussion.comments",
+            "as": "link"
+          },
+          {
+            "to": "files.files",
+            "as": "link"
+          },
+          {
+            "to": "pages.pages",
+            "as": "link"
+          },
+          {
+            "to": "pages.styles",
+            "as": "link"
+          },
+          {
+            "to": "projects.projects",
+            "as": "link"
+          },
+          {
+            "to": "shares.releases",
+            "as": "link"
+          },
+          {
+            "to": "shares.shares",
+            "as": "link"
+          },
+          {
+            "to": "spaces.spaces",
+            "as": "link"
+          },
+          {
+            "to": "tasks.labels",
+            "as": "link"
+          },
+          {
+            "to": "tasks.tasks",
+            "as": "link"
+          }
+        ]
+      }
     },
     "pages.bodies": {
       "type": "object",
+      "x-refs": "complete",
       "description": "A page body's Live document: its snapshot (ADR 0093)",
       "properties": {
         "key": {
           "type": "string",
-          "index": true
+          "index": true,
+          "x-ref": {
+            "to": "pages.pages",
+            "as": "part_of"
+          }
         },
         "snapshot": {
-          "type": "string"
+          "type": "string",
+          "description": "What it shows now is said by the page itself, and every picture it ever showed is held by files.uses"
         },
         "version": {
           "type": "string"
@@ -188,11 +304,16 @@
     },
     "pages.body_updates": {
       "type": "object",
+      "x-refs": "complete",
       "description": "Updates to a page body's Live document since its snapshot",
       "properties": {
         "key": {
           "type": "string",
-          "index": true
+          "index": true,
+          "x-ref": {
+            "to": "pages.pages",
+            "as": "part_of"
+          }
         },
         "seq": {
           "type": "integer"

@@ -1,8 +1,9 @@
 {
-  "version": 1,
+  "version": 2,
   "collections": {
     "shares.shares": {
       "type": "object",
+      "x-refs": "complete",
       "properties": {
         "kind": {
           "type": "string",
@@ -19,17 +20,29 @@
         },
         "page": {
           "type": "string",
-          "index": true
+          "index": true,
+          "x-ref": {
+            "to": "pages.pages",
+            "as": "link"
+          }
         },
         "project": {
           "type": [
             "string",
             "null"
-          ]
+          ],
+          "x-ref": {
+            "to": "projects.projects",
+            "as": "link"
+          }
         },
         "space": {
           "type": "string",
-          "index": true
+          "index": true,
+          "x-ref": {
+            "to": "spaces.spaces",
+            "as": "link"
+          }
         },
         "subdomain": {
           "type": [
@@ -96,10 +109,15 @@
     },
     "shares.releases": {
       "type": "object",
+      "x-refs": "complete",
       "properties": {
         "share": {
           "type": "string",
-          "index": true
+          "index": true,
+          "x-ref": {
+            "to": "shares.shares",
+            "as": "part_of"
+          }
         },
         "number": {
           "type": "integer",
@@ -130,13 +148,22 @@
     },
     "shares.snapshots": {
       "type": "object",
+      "x-refs": "complete",
       "properties": {
         "share": {
-          "type": "string"
+          "type": "string",
+          "x-ref": {
+            "to": "shares.shares",
+            "as": "link"
+          }
         },
         "rel": {
           "type": "string",
-          "index": true
+          "index": true,
+          "x-ref": {
+            "to": "shares.releases",
+            "as": "part_of"
+          }
         },
         "release": {
           "type": "integer"
@@ -151,10 +178,56 @@
         "rel",
         "release",
         "item"
-      ]
+      ],
+      "x-extracts": {
+        "version": 1,
+        "refs": [
+          {
+            "to": "discussion.comments",
+            "as": "link"
+          },
+          {
+            "to": "files.files",
+            "as": "link"
+          },
+          {
+            "to": "pages.pages",
+            "as": "link"
+          },
+          {
+            "to": "pages.styles",
+            "as": "link"
+          },
+          {
+            "to": "projects.projects",
+            "as": "link"
+          },
+          {
+            "to": "shares.releases",
+            "as": "link"
+          },
+          {
+            "to": "shares.shares",
+            "as": "link"
+          },
+          {
+            "to": "spaces.spaces",
+            "as": "link"
+          },
+          {
+            "to": "tasks.labels",
+            "as": "link"
+          },
+          {
+            "to": "tasks.tasks",
+            "as": "link"
+          }
+        ]
+      }
     },
     "shares.config": {
       "type": "object",
+      "x-refs": "complete",
       "properties": {
         "by": {
           "type": "string"

@@ -12,7 +12,7 @@
 //!
 //! [ADR 0084]: https://docs.addaui.com/nuah/adr/0084-pages-and-spaces-are-shared-through-releases-with-an-audience-one-face-reads-them-at-share-paths-and-subdomains/
 
-use crate::content::richtext;
+use crate::content::{links, richtext};
 use crate::files::FILES;
 use crate::pages::{self, PAGES};
 use crate::projects::PROJECTS;
@@ -145,10 +145,11 @@ fn publish(tx: &mut Tx, share: &Doc) -> Result<i64> {
     let items = collect_live(tx, share)?;
     let n = latest_release(tx, &share.id)?.map(|d| d.body["number"].as_i64().unwrap_or(0)).unwrap_or(0) + 1;
     let (me, now) = (tx.who().subject.clone(), tx.now());
+    // the release first: the pages in it are part of it
+    tx.put(RELEASES, &rel_key(&share.id, n), json!({"share": share.id, "number": n, "at": now, "by": me, "count": items.len(), "sig": sig(&items)}), Expect::Absent)?;
     for it in &items {
         tx.put(SNAPS, &format!("{}:{}", rel_key(&share.id, n), text(it, "page")), json!({"share": share.id, "rel": rel_key(&share.id, n), "release": n, "item": it}), Expect::Absent)?;
     }
-    tx.put(RELEASES, &rel_key(&share.id, n), json!({"share": share.id, "number": n, "at": now, "by": me, "count": items.len(), "sig": sig(&items)}), Expect::Absent)?;
     // the pages may change or go; what the release shows must not
     let files: BTreeSet<String> = items.iter().flat_map(|it| richtext::files_of(&pages::shown(it))).collect();
     let me = Audience::subject(&tx.who().subject);
@@ -367,6 +368,15 @@ fn elements_of(tx: &mut Tx) -> Value {
 pub struct Shares;
 
 impl Plugin for Shares {
+    /// What it points at that the schema cannot mark.
+    fn references(&self, collection: &str, body: &Value) -> Vec<Reference> {
+        let mut out = vec![];
+        if collection == SNAPS {
+            // the page as it was, and where it stood
+            links::of_event("pages.page", &body["item"], &mut out);
+        }
+        out
+    }
     fn manifest(&self) -> Manifest {
         let audience = json!({"enum": AUDIENCES});
         let mode = json!({"enum": ["pinned", "live"]});
@@ -389,7 +399,7 @@ impl Plugin for Shares {
         let open_in = json!({"type":"object","properties":{"id":{"type":"string"},"subdomain":{"type":"string","maxLength":40},"page":{"type":"string"},"pin":{"type":"string","maxLength":64}},"additionalProperties":false});
         let file_in = json!({"type":"object","required":["file"],"properties":{"id":{"type":"string"},"subdomain":{"type":"string","maxLength":40},"file":{"type":"string"},"pin":{"type":"string","maxLength":64}},"additionalProperties":false});
         manifest(json!({
-            "id": "@madar/shares", "version": "0.1.0", "name": "Sharing", "namespaces": ["shares"],
+            "id": "@madar/shares", "version": "0.2.0", "name": "Sharing", "namespaces": ["shares"],
             "description": "Share a page, or a Space as a website, with anyone, people with a PIN, or people with an account; pinned to a release or kept live",
             "requires": {"plugins": ["@madar/pages", "@madar/spaces", "@madar/files"], "capabilities": ["emit", "call:@madar/pages:knowledge.get", "call:@madar/pages:pages.get"], "extension_points": ["files.store"]},
             "imports": {"editor": {"plugin": "@nuah/editor", "version": ">=0.1, <1", "operations": ["editor.elements"], "optional": true}, "fonts": {"plugin": "@nuah/fonts", "version": ">=0.1, <1", "operations": ["fonts.families"], "optional": true}},

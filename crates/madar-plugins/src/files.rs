@@ -2,6 +2,7 @@
 //! `files`: uploads. The bytes live behind the Extension point `files.store` (one provider), so where they
 //! are kept (the database now, a disk or a bucket later) is a deployment choice. ADR 0025.
 
+use crate::content::links;
 use crate::util::*;
 use base64::{engine::general_purpose::STANDARD, Engine};
 use nuah_kernel::*;
@@ -158,12 +159,16 @@ const FILES_FILES: &[(&str, &[u8])] = include!("../browser/files/files.rs");
 const FILES_KINDS: &str = include_str!("../browser/files/kinds.json");
 
 impl Plugin for Files {
+    /// What it points at that the schema cannot mark.
+    fn references(&self, collection: &str, body: &Value) -> Vec<Reference> {
+        if collection == USES { links::of_key(text(body, "from_key")) } else { vec![] }
+    }
     fn browser_files(&self) -> &'static [(&'static str, &'static [u8])] {
         FILES_FILES
     }
     fn manifest(&self) -> Manifest {
         manifest(json!({
-            "id": "@madar/files", "version": "0.1.0", "name": "Files", "namespaces": ["files"],
+            "id": "@madar/files", "version": "0.2.0", "name": "Files", "namespaces": ["files"],
             "description": "Uploaded images, PDFs and text files, kept by whichever plugin provides files.store",
             "requires": {"plugins": ["@madar/projects"], "capabilities": ["call:@madar/projects:projects.get"], "extension_points": ["files.store"]},
             // its elements, when an editor is on (ADR 0094)
@@ -351,7 +356,7 @@ pub struct FilesDb;
 impl Plugin for FilesDb {
     fn manifest(&self) -> Manifest {
         manifest(json!({
-            "id": "@madar/files-db", "version": "0.1.0", "name": "Files in the database", "namespaces": ["files-db"],
+            "id": "@madar/files-db", "version": "0.2.0", "name": "Files in the database", "namespaces": ["files-db"],
             "description": "Keeps uploaded bytes in the database. Swap for a disk or bucket provider for big deployments.",
             "requires": {"plugins": ["@madar/files"]},
             "provides": [{"extension_point": "files.store"}],

@@ -2,7 +2,7 @@
 //! `tasks`: the board. Tasks, subtasks, labels, order, and the Today view.
 //! Design: https://docs.addaui.com/nuah/specs/madar-v2/
 
-use crate::content::richtext;
+use crate::content::{links, richtext};
 use crate::util::*;
 use nuah_kernel::*;
 use serde_json::{json, Value};
@@ -175,12 +175,22 @@ fn spawn_next(tx: &mut Tx, p: &Value, done: Doc) -> Result<Doc> {
 pub struct Tasks;
 
 impl Plugin for Tasks {
+    /// What it points at that the schema cannot mark.
+    fn references(&self, collection: &str, body: &Value) -> Vec<Reference> {
+        let mut out = vec![];
+        if collection == TASKS {
+            for k in ["description", "custom"] {
+                links::of_text(&body[k], &mut out);
+            }
+        }
+        out
+    }
     fn manifest(&self) -> Manifest {
         let aff = json!({"type":"projects.project","id":"project"});
         let date = json!({"type":["string","null"]});
         let proj = json!({"type":"string"});
         manifest_stoppable(json!({
-            "id": "@madar/tasks", "version": "0.3.0", "name": "Tasks", "namespaces": ["tasks"],
+            "id": "@madar/tasks", "version": "0.4.0", "name": "Tasks", "namespaces": ["tasks"],
             "provides": [{"extension_point": "prefs.item", "optional": true}, {"extension_point": "appearance.items", "optional": true}],
             "description": "Tasks on a board: columns, order, subtasks, labels, and a Today view",
             "requires": {"plugins": ["@madar/projects", "@madar/spaces"], "capabilities": ["emit", "call:@madar/projects:projects.get", "call:@madar/projects:projects.list", "call:@madar/projects:projects.members", "call:@madar/spaces:spaces.list"], "extension_points": ["tasks.limit"]},

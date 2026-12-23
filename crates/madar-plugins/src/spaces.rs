@@ -123,7 +123,7 @@ impl Plugin for Spaces {
             "spaces.no_such_person": "Nobody signs in under that username"
         });
         manifest(json!({
-            "id": "@madar/spaces", "version": "0.1.0", "name": "Spaces", "namespaces": ["spaces"],
+            "id": "@madar/spaces", "version": "0.2.0", "name": "Spaces", "namespaces": ["spaces"],
             "description": "Spaces: groups of projects with members and roles; every person also has their own",
             "requires": {"capabilities": ["emit"]},
             // projects need Spaces, so this is the way back: deleting a Space with everything in it
