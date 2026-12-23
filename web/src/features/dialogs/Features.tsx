@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { link } from "../../api/link";
 import type { FeaturesListOutput } from "../../api/contract";
 import { useI18n } from "../../i18n/i18n";
@@ -27,6 +27,17 @@ function Permission({ grant, names }: { grant: string; names: Map<string, string
   const [, kind, plugin, what] = parts;
   const words = { plugin: names.get(plugin!) ?? plugin!, what: what! };
   return <>{kind === "call" ? t("featuresAskCall", words) : kind === "event" ? t("featuresAskEvent", words) : t("featuresAskHook", words)}</>;
+}
+
+/** A question about a switch, at the top of a list that is longer than the screen: it takes the focus, which also brings it into view, and gives it back. */
+function Question({ label, children }: { label: string; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const from = document.activeElement;
+    box.current?.focus();
+    return () => { if (from instanceof HTMLElement && from.isConnected) from.focus(); };
+  }, []);
+  return <div ref={box} tabIndex={-1} role="alert" aria-label={label} className="mb-3 rounded-md border border-line p-3">{children}</div>;
 }
 
 /** What the Owner may switch (ADR 0080). The Core says which plugins are features; this page only shows what it was told. */
@@ -93,16 +104,16 @@ export function Features({ onClose }: { onClose: () => void }) {
       {list.error && <p role="alert" className="text-danger">{errorOf(list.error).message}</p>}
       {error && <p role="alert" className="text-danger">{error}</p>}
       {confirm && (
-        <div role="alert" aria-label={t("featuresNeededBy")} className="mb-3 rounded-md border border-line p-3">
+        <Question label={t("featuresNeededBy")}>
           <p className="m-0 mb-2">{confirm.message}</p>
           <div className="flex gap-2">
             <Button kind="primary" onPress={() => { const c = confirm; setConfirm(null); void run(() => link.call("features.disable", { id: c.id, cascade: true })); }}>{t("featuresSwitchAllOff")}</Button>
             <Button onPress={() => setConfirm(null)}>{t("cancel")}</Button>
           </div>
-        </div>
+        </Question>
       )}
       {asks && (
-        <div role="alert" aria-label={t("featuresAsks")} className="mb-3 rounded-md border border-line p-3">
+        <Question label={t("featuresAsks")}>
           {asks.plugins.map((p) => (
             <div key={p.id} className="mb-3">
               <p className="m-0 mb-1 font-medium">{t("featuresAsksFor", { name: names.get(p.id) ?? p.id })}</p>
@@ -122,7 +133,7 @@ export function Features({ onClose }: { onClose: () => void }) {
             <Button kind="primary" onPress={agree}>{t("featuresAllow")}</Button>
             <Button onPress={() => setAsks(null)}>{t("cancel")}</Button>
           </div>
-        </div>
+        </Question>
       )}
       {restart && (
         <div role="status" className="mb-3 flex items-center justify-between gap-3 rounded-md border border-line bg-soft p-3">

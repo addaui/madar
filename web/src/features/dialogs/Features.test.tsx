@@ -89,4 +89,13 @@ describe("the Features page", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Cancel" }));
     expect(calls.filter((c) => c.op === "features.enable")).toHaveLength(1);
   });
+
+  it("a question at the top of the long list is brought to the person who switched something further down, and they go back to it", async () => {
+    asked = [{ id: "@nuah/gifs-giphy", needs: ["net"], may: [] }];
+    show();
+    await userEvent.click(await screen.findByRole("switch", { name: "GIPHY" }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("alert", { name: "Permissions it asks for" })));
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(document.activeElement).toBe(screen.getByRole("switch", { name: "GIPHY" }));
+  });
 });

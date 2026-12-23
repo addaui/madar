@@ -10,6 +10,7 @@ const AFFECTS: [prefix: string, ops: string[]][] = [
   ["prefs.", ["prefs."]],
   ["appearance.", ["appearance."]],
   ["spaces.", ["spaces.", "pages.list", "projects."]],
+  ["shares.", ["shares."]],
 ];
 
 export function affectedBy(kind: string): string[] {
