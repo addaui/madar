@@ -17,6 +17,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: cargo test --workspace --locked
+      - run: python3 deploy/test_written_since.py
 
   image:
     # Every push to main (and every release tag) builds the image and pushes it to GHCR; pull requests only build it.

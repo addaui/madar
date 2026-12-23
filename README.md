@@ -31,7 +31,7 @@ Everything it runs is in `data/nuah.json`: the plugins that are on, their settin
 
 Locked out: stop the container, then `docker compose run --rm madar reset-password NAME` (reads the new password on stdin).
 
-Update: `docker compose pull && docker compose up -d`. Backup: stop the container and copy `data/`.
+Backup: stop the container and copy `data/`. Update and going back: see below.
 
 | Variable | Meaning |
 |---|---|
@@ -42,6 +42,64 @@ Update: `docker compose pull && docker compose up -d`. Backup: stop the containe
 | `NUAH_LOG_LEVEL` | `error`, `warn`, `info`, `debug`, `trace` |
 
 Health: `GET /healthz` (alive) and `GET /readyz` (can read its data).
+
+### Update
+
+An older Madar cannot read data a newer one has upgraded, so first write down the image you run now. You need its name to go back:
+
+```bash
+docker image inspect --format '{{index .RepoDigests 0}}' ghcr.io/addaui/madar:latest
+```
+
+Stop Madar, copy `data/` to another disk, then:
+
+```bash
+docker compose pull && docker compose up -d
+docker compose logs -f
+```
+
+With SQLite, the first start that upgrades the data saves a copy of the database in `data/backups/` before it changes anything, and the earlier settings as `data/nuah.json.before-upgrade`. The disk needs room for one more copy of the database; without it Madar refuses to start and changes nothing. If it is stopped in the middle, start it again: it goes on where it was.
+
+With PostgreSQL **no copy is saved**. Make your own dump before you update.
+
+### Go back
+
+**What was written after the update is lost.** Decide soon after an update whether you keep it. These steps are for SQLite.
+
+1. Stop Madar, and choose the copy this update saved: the newest one in `data/backups/` that is not newer than the update. Put its name in place of the one here.
+
+   ```bash
+   docker compose down
+   ls -l data/backups
+   COPY=data/backups/before-migration-1790000000.db
+   ```
+
+2. List what was written since. Keep the list: it is what has to be typed in again.
+
+   ```bash
+   curl -O https://raw.githubusercontent.com/addaui/madar/main/deploy/written_since.py
+   sudo python3 written_since.py "$COPY" data/madar.db
+   ```
+
+3. Put the upgraded data aside, **all of it**: `madar.db`, `madar.db-wal` and `madar.db-shm`. An old `-wal` left beside the restored database destroys it.
+
+   ```bash
+   sudo mkdir data/upgraded
+   sudo sh -c 'mv data/madar.db* data/nuah.json data/upgraded/'
+   ```
+
+4. Bring back the copy and the earlier settings (`-p` keeps the owner, which Madar needs to write to them).
+
+   ```bash
+   sudo cp -p "$COPY" data/madar.db
+   sudo cp -p data/nuah.json.before-upgrade data/nuah.json
+   ```
+
+   If `nuah.json.before-upgrade` is older than the update, the update did not change the settings: copy `data/upgraded/nuah.json` instead.
+
+5. In `compose.yml`, replace `ghcr.io/addaui/madar:latest` by the image you wrote down (`ghcr.io/addaui/madar@sha256:...`), then `docker compose up -d`. Sign in and look at your projects before you delete `data/upgraded`.
+
+Back on 0.3.0, do not run `files.sweep`: it deletes pictures that older page versions and shared links still show.
 
 ## Develop
 
@@ -57,7 +115,7 @@ cargo run -p madar -- serve   # setup runs first; the Faces are looked for in ./
 - `crates/madar-cli`: the `madar-cli` command
 - `web`: the web app (React), built into `faces/madar/web-react` (`pnpm build` in `web/`, with nuah-plugins checked out beside this repository; CI does this before the image). The console and the setup page come from Nuah: copy its `faces/nuah` to `faces/nuah` for a run from source
 - `faces/elements`: the browser modules of Madar's element plugins (task, mention, picture, link card, comments), built into `crates/madar-plugins/browser/` (`pnpm build` in `faces/elements/`); the editor itself is `@nuah/editor` from nuah-plugins
-- `deploy`: compose file
+- `deploy`: compose file, and `written_since.py`, which lists what going back would lose
 
 ## License
 
