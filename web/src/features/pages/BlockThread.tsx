@@ -15,6 +15,18 @@ import { Window } from "../dialogs/Dialog";
 interface Comment { id: string; author: string; author_display?: string | null; at: number; body: unknown; parent?: string | null }
 const textOf = (b: unknown): string => (typeof b === "string" ? b : bodyText(b));
 
+/** Every comment of the thread: the server gives them a page at a time. */
+async function wholeThread(of: { project: string; page: string; block: string }): Promise<{ comments: Comment[] }> {
+  const comments: Comment[] = [];
+  let after: string | null | undefined;
+  do {
+    const got = await link.call("discussion.list", { ...of, limit: 500, ...(after ? { after } : {}) } as never) as { comments: Comment[]; next?: string | null };
+    comments.push(...got.comments);
+    after = got.next;
+  } while (after);
+  return { comments };
+}
+
 /** The comments on one block of a project page: in order, replies under their comment, one box to write in. */
 export default function BlockThread({ project, page, block, manager, onClose }: { project: string; page: string; block: string; manager: boolean; onClose: () => void }) {
   const { t } = useI18n();
@@ -23,7 +35,7 @@ export default function BlockThread({ project, page, block, manager, onClose }: 
   const me = useDescribe().who?.subject;
   const [replyTo, setReplyTo] = useState<Comment | null>(null);
   const key = ["discussion.list", { project, page, block }];
-  const { data } = useQuery({ queryKey: key, queryFn: () => link.call("discussion.list", { project, page, block } as never) as Promise<{ comments: Comment[] }> });
+  const { data } = useQuery({ queryKey: key, queryFn: () => wholeThread({ project, page, block }) });
   const rows = data?.comments ?? [];
   const refresh = () => qc.invalidateQueries({ predicate: (q) => /^discussion\./.test(String(q.queryKey[0])) });
   const add = async (e: React.SubmitEvent<HTMLFormElement>) => {

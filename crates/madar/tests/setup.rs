@@ -104,6 +104,8 @@ fn a_draft_with_the_marker_keeps_the_stored_secret() {
     draft["name"] = json!("renamed");
     let (status, body) = w.post("/setup/check", &draft, Some(CODE));
     assert_eq!((status, &body["problems"]), (200, &json!([])));
+    assert_eq!(w.post("/setup/save", &draft, Some(CODE)).0, 422, "a draft says what it was made from");
+    draft["base"] = state["base"].clone();
     let (status, body) = w.post("/setup/save", &draft, Some(CODE));
     assert_eq!(status, 200, "{body}");
     assert!(!body.to_string().contains(&hash));

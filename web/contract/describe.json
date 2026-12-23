@@ -1,9 +1,10 @@
 {
-  "contract": "df2210ddb8484bc8",
+  "contract": "b65144acaa6caa11",
   "operations": {
     "appearance.get": {
       "allowed": true,
       "description": "Your overrides of the theme preset",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "type": "object"
@@ -19,11 +20,13 @@
       "plugin": "@nuah/appearance",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "appearance.reset": {
       "allowed": true,
       "description": "Drop all your overrides and return to the preset",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "type": "object"
@@ -39,11 +42,13 @@
       "plugin": "@nuah/appearance",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "appearance.save": {
       "allowed": true,
       "description": "Replace your overrides; every value is checked, nothing unknown is kept",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -68,11 +73,13 @@
       "plugin": "@nuah/appearance",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "appearance.schema": {
       "allowed": true,
       "description": "Every token a person may change, with its range or choices",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "type": "object"
@@ -88,11 +95,13 @@
       "plugin": "@nuah/appearance",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "audit.list": {
       "allowed": true,
       "description": "The history of a project (owners only)",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -162,11 +171,13 @@
       "resource": {
         "id": "project",
         "type": "projects.project"
-      }
+      },
+      "rules": []
     },
     "auth.account.create": {
       "allowed": true,
       "description": "Create an account",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -210,13 +221,16 @@
       "public": false,
       "reasons": {
         "auth.bad_username": "A username is 2 to 32 letters, numbers, dots, dashes or underscores",
+        "auth.reserved_role": "A role that starts with plugin: belongs to a plugin, not to an account",
         "auth.username_taken": "That username is already used"
       },
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "auth.account.list": {
       "allowed": true,
       "description": "Every account, without passwords",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "type": "object"
@@ -244,11 +258,13 @@
       "plugin": "@nuah/auth-password",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "auth.account.set_password": {
       "allowed": true,
       "description": "Set the password of an account",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -278,11 +294,13 @@
       "reasons": {
         "auth.no_account": "There is no such account"
       },
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "auth.account.update": {
       "allowed": true,
       "description": "Rename an account, change its display name or roles, disable or enable it",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -326,20 +344,39 @@
         "auth.bad_username": "A username is 2 to 32 letters, numbers, dots, dashes or underscores",
         "auth.last_admin": "At least one enabled administrator must remain",
         "auth.no_account": "There is no such account",
+        "auth.reserved_role": "A role that starts with plugin: belongs to a plugin, not to an account",
         "auth.username_taken": "That username is already used"
       },
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "auth.keys.create": {
       "allowed": true,
       "description": "Make an API key that acts as you (for an agent or a script); the key is shown this once",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
+          "expires_in_days": {
+            "description": "The key stops working after this many days",
+            "maximum": 3650,
+            "minimum": 1,
+            "type": "integer"
+          },
           "name": {
             "maxLength": 100,
             "minLength": 1,
             "type": "string"
+          },
+          "permissions": {
+            "description": "Limit the key to Operations that need one of these permissions",
+            "items": {
+              "maxLength": 80,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "type": "array"
           }
         },
         "required": [
@@ -360,12 +397,16 @@
       "permission": null,
       "plugin": "@nuah/auth-password",
       "public": false,
-      "reasons": {},
-      "resource": null
+      "reasons": {
+        "auth.key_cannot_mint": "A limited API key cannot make or revoke API keys"
+      },
+      "resource": null,
+      "rules": []
     },
     "auth.keys.list": {
       "allowed": true,
       "description": "Your API keys, by name (never the keys themselves)",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "type": "object"
@@ -394,11 +435,13 @@
       "plugin": "@nuah/auth-password",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "auth.keys.revoke": {
       "allowed": true,
       "description": "Revoke one of your API keys; whatever used it is signed out at once",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -422,11 +465,13 @@
       "reasons": {
         "auth.no_key": "You have no API key with that id"
       },
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "auth.password.change": {
       "allowed": true,
       "description": "Change your own password by giving the current one",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -457,11 +502,13 @@
       "reasons": {
         "auth.bad_credentials": "The current password is wrong"
       },
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "auth.refresh": {
       "allowed": true,
       "description": "Extend a session you hold",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -486,11 +533,13 @@
       "plugin": "@nuah/auth-password",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "auth.sign_in": {
       "allowed": true,
       "description": "Exchange a username and password for a session",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -526,11 +575,13 @@
       "reasons": {
         "auth.bad_credentials": "The username or password is wrong"
       },
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "auth.sign_out": {
       "allowed": true,
       "description": "End a session you hold",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -552,11 +603,13 @@
       "plugin": "@nuah/auth-password",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "auth.who": {
       "allowed": true,
       "description": "Who am I?",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "type": "object"
@@ -572,11 +625,13 @@
       "plugin": "@nuah/auth-password",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "discussion.add": {
       "allowed": true,
       "description": "Write a comment or an update on a task",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -637,11 +692,13 @@
       "resource": {
         "id": "project",
         "type": "projects.project"
-      }
+      },
+      "rules": []
     },
     "discussion.block_counts": {
       "allowed": true,
       "description": "How many threads each block of a page has",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -674,14 +731,21 @@
       "resource": {
         "id": "project",
         "type": "projects.project"
-      }
+      },
+      "rules": []
     },
     "discussion.list": {
       "allowed": true,
       "description": "The comments on a task or page; roots only with roots=true, or the replies of one thread with parent",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
+          "after": {
+            "description": "`next` of the page before",
+            "maxLength": 200,
+            "type": "string"
+          },
           "before": {
             "type": "integer"
           },
@@ -718,6 +782,17 @@
       },
       "kind": "query",
       "output": {
+        "properties": {
+          "comments": {
+            "type": "array"
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
         "required": [
           "comments"
         ],
@@ -732,11 +807,13 @@
       "resource": {
         "id": "project",
         "type": "projects.project"
-      }
+      },
+      "rules": []
     },
     "discussion.remove": {
       "allowed": true,
       "description": "Remove a comment (its author or the project's owner)",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -767,11 +844,13 @@
       "resource": {
         "id": "project",
         "type": "projects.project"
-      }
+      },
+      "rules": []
     },
     "editor.elements": {
       "allowed": true,
       "description": "Every element kind the enabled plugins bring, with its plugin, module address, Openers and the Owner's default; every Runner",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "type": "object"
@@ -789,11 +868,13 @@
       "plugin": "@nuah/editor",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "editor.inputs": {
       "allowed": true,
       "description": "Every kind of block that can be written through block operations (a page's blocks.insert and blocks.update), with the input each takes as a JSON Schema: give {kind, input} and the element builds itself",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "type": "object"
@@ -831,11 +912,13 @@
       "plugin": "@nuah/editor",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "editor.opener.set": {
       "allowed": true,
       "description": "Set (or clear, with null) the plugin that opens a kind by default",
+      "effects": null,
       "input": {
         "properties": {
           "kind": {
@@ -866,11 +949,13 @@
       "reasons": {
         "editor.not_an_opener": "That plugin cannot open this kind of element"
       },
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "emoji.asset": {
       "allowed": true,
       "description": "A file a set ships (a font), as base64: {content_type, data}",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -896,11 +981,13 @@
       "plugin": "@nuah/emoji",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "emoji.catalog": {
       "allowed": true,
       "description": "Every emoji with its name, search words and group (for a picker); {lang, groups: [{key, name}], items: [[emoji, name, words, group]]}",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -922,11 +1009,13 @@
       "plugin": "@nuah/emoji",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "emoji.sets": {
       "allowed": true,
       "description": "The emoji sets the plugins offer",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {},
@@ -943,11 +1032,13 @@
       "plugin": "@nuah/emoji",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "entities.backlinks": {
       "allowed": true,
       "description": "What refers to an entity, from what you can see",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -979,11 +1070,13 @@
       "plugin": "@nuah/entities",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "entities.get": {
       "allowed": true,
       "description": "What a reference points at: the entity, or that it is private or missing",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -1012,11 +1105,13 @@
       "plugin": "@nuah/entities",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "entities.search": {
       "allowed": true,
       "description": "Find entities of any kind by words in their title or text, or by a tag: only what you can see, best match first",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -1058,11 +1153,13 @@
       "plugin": "@nuah/entities",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "export.project": {
       "allowed": true,
-      "description": "Download a project, its tasks, labels and comments",
+      "description": "Download a project, its tasks, labels and the comments on its tasks. This is not a backup: it has no pages, files, history or members, and cannot be loaded again.",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -1094,11 +1191,13 @@
       "resource": {
         "id": "project",
         "type": "projects.project"
-      }
+      },
+      "rules": []
     },
     "features.apply": {
       "allowed": true,
       "description": "Start the instance again with the saved file, so the changes show.",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "type": "object"
@@ -1119,16 +1218,23 @@
       "plugin": "@nuah/features",
       "public": false,
       "reasons": {
+        "features.asks": "A plugin asks for permissions it does not have; the call lists them and must name in `accept` the ones the Owner agrees to",
         "features.needed_by": "Other features need this one; switching it off switches them off too, and the call must confirm with cascade",
+        "features.needs_approval": "The approval no longer counts",
         "features.no_shell": "This instance does not let the app change its configuration",
+        "features.not_a_person": "Only a person who is signed in can change features",
         "features.platform_plugin": "This plugin belongs to the operator; change it in the console",
-        "features.problems": "The change would leave the instance unable to start; nothing was saved"
+        "features.problems": "The change would leave the instance unable to start; nothing was saved",
+        "features.same_person": "Somebody other than the one who asked has to approve it; the plan waits for them",
+        "features.stale": "The configuration has changed since it was read; try again"
       },
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "features.configure": {
       "allowed": true,
       "description": "Change the settings of a feature plugin.",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -1171,16 +1277,23 @@
       "plugin": "@nuah/features",
       "public": false,
       "reasons": {
+        "features.asks": "A plugin asks for permissions it does not have; the call lists them and must name in `accept` the ones the Owner agrees to",
         "features.needed_by": "Other features need this one; switching it off switches them off too, and the call must confirm with cascade",
+        "features.needs_approval": "The approval no longer counts",
         "features.no_shell": "This instance does not let the app change its configuration",
+        "features.not_a_person": "Only a person who is signed in can change features",
         "features.platform_plugin": "This plugin belongs to the operator; change it in the console",
-        "features.problems": "The change would leave the instance unable to start; nothing was saved"
+        "features.problems": "The change would leave the instance unable to start; nothing was saved",
+        "features.same_person": "Somebody other than the one who asked has to approve it; the plan waits for them",
+        "features.stale": "The configuration has changed since it was read; try again"
       },
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "features.disable": {
       "allowed": true,
       "description": "Switch a feature plugin off. When other features need it the call is refused and names them, unless it confirms with `cascade`, which switches them off too.",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -1222,19 +1335,36 @@
       "plugin": "@nuah/features",
       "public": false,
       "reasons": {
+        "features.asks": "A plugin asks for permissions it does not have; the call lists them and must name in `accept` the ones the Owner agrees to",
         "features.needed_by": "Other features need this one; switching it off switches them off too, and the call must confirm with cascade",
+        "features.needs_approval": "The approval no longer counts",
         "features.no_shell": "This instance does not let the app change its configuration",
+        "features.not_a_person": "Only a person who is signed in can change features",
         "features.platform_plugin": "This plugin belongs to the operator; change it in the console",
-        "features.problems": "The change would leave the instance unable to start; nothing was saved"
+        "features.problems": "The change would leave the instance unable to start; nothing was saved",
+        "features.same_person": "Somebody other than the one who asked has to approve it; the plan waits for them",
+        "features.stale": "The configuration has changed since it was read; try again"
       },
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "features.enable": {
       "allowed": true,
-      "description": "Switch a feature plugin on.",
+      "description": "Switch a feature plugin on. When it asks for permissions it does not have, the call is refused and lists them; it goes through when `accept` names them.",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
+          "accept": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "description": "Plugin -> the grants the Owner agrees to give it, as features.asks listed them",
+            "type": "object"
+          },
           "id": {
             "type": "string"
           }
@@ -1270,16 +1400,23 @@
       "plugin": "@nuah/features",
       "public": false,
       "reasons": {
+        "features.asks": "A plugin asks for permissions it does not have; the call lists them and must name in `accept` the ones the Owner agrees to",
         "features.needed_by": "Other features need this one; switching it off switches them off too, and the call must confirm with cascade",
+        "features.needs_approval": "The approval no longer counts",
         "features.no_shell": "This instance does not let the app change its configuration",
+        "features.not_a_person": "Only a person who is signed in can change features",
         "features.platform_plugin": "This plugin belongs to the operator; change it in the console",
-        "features.problems": "The change would leave the instance unable to start; nothing was saved"
+        "features.problems": "The change would leave the instance unable to start; nothing was saved",
+        "features.same_person": "Somebody other than the one who asked has to approve it; the plan waits for them",
+        "features.stale": "The configuration has changed since it was read; try again"
       },
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "features.list": {
       "allowed": true,
       "description": "Every plugin of the catalog with its class and state; a feature also has its settings form.",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "type": "object"
@@ -1290,6 +1427,28 @@
           "features": {
             "items": {
               "properties": {
+                "asks": {
+                  "items": {
+                    "properties": {
+                      "grant": {
+                        "type": "string"
+                      },
+                      "held": {
+                        "type": "boolean"
+                      },
+                      "optional": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "grant",
+                      "optional",
+                      "held"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
                 "defines": {
                   "items": {
                     "properties": {
@@ -1415,14 +1574,26 @@
       "reasons": {
         "features.no_shell": "This instance does not let the app change its configuration"
       },
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "features.replace": {
       "allowed": true,
       "description": "Swap one provider of an extension point for another, both feature plugins.",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
+          "accept": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "description": "Plugin -> the grants the Owner agrees to give it, as features.asks listed them",
+            "type": "object"
+          },
           "from": {
             "type": "string"
           },
@@ -1462,16 +1633,23 @@
       "plugin": "@nuah/features",
       "public": false,
       "reasons": {
+        "features.asks": "A plugin asks for permissions it does not have; the call lists them and must name in `accept` the ones the Owner agrees to",
         "features.needed_by": "Other features need this one; switching it off switches them off too, and the call must confirm with cascade",
+        "features.needs_approval": "The approval no longer counts",
         "features.no_shell": "This instance does not let the app change its configuration",
+        "features.not_a_person": "Only a person who is signed in can change features",
         "features.platform_plugin": "This plugin belongs to the operator; change it in the console",
-        "features.problems": "The change would leave the instance unable to start; nothing was saved"
+        "features.problems": "The change would leave the instance unable to start; nothing was saved",
+        "features.same_person": "Somebody other than the one who asked has to approve it; the plan waits for them",
+        "features.stale": "The configuration has changed since it was read; try again"
       },
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "files.download": {
       "allowed": true,
       "description": "A file's bytes (base64) with its type; the server turns this into GET /files/{id}",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -1496,11 +1674,13 @@
       "plugin": "@madar/files",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "files.info": {
       "allowed": true,
       "description": "A file's name, type and size",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -1524,11 +1704,13 @@
       "plugin": "@madar/files",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "files.list": {
       "allowed": true,
       "description": "The pictures uploaded in one place, newest first: a project's (shared with its members), or your own",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -1554,11 +1736,13 @@
       "plugin": "@madar/files",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "files.remove": {
       "allowed": true,
-      "description": "Delete a file (its uploader, or a project owner)",
+      "description": "Remove a file that nothing shows (its uploader, or a project owner)",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -1578,12 +1762,16 @@
       "permission": null,
       "plugin": "@madar/files",
       "public": false,
-      "reasons": {},
-      "resource": null
+      "reasons": {
+        "files.in_use": "Something still shows this file"
+      },
+      "resource": null,
+      "rules": []
     },
     "files.sweep": {
       "allowed": true,
-      "description": "Delete your own uploads that no page, task or comment shows (older than `older_than_days`, default 1)",
+      "description": "Remove your own uploads that no page, older version, release, task or comment shows (older than `older_than_days`, default 1)",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -1598,7 +1786,8 @@
       "kind": "command",
       "output": {
         "required": [
-          "removed"
+          "removed",
+          "purged"
         ],
         "type": "object"
       },
@@ -1606,11 +1795,13 @@
       "plugin": "@madar/files",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "files.upload": {
       "allowed": true,
       "description": "Upload a file (base64, at most 4 MiB): an image, a PDF or plain text. With `project` it is shared with the project's members.",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -1648,11 +1839,13 @@
         "files.not_allowed": "You cannot add files to that project",
         "files.too_big": "That file is larger than 4 MiB"
       },
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "fonts.families": {
       "allowed": true,
       "description": "Families of the enabled font plugins by id, each face with the key it is served under when the store holds it: what a reader of a shared page needs to draw its font",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -1689,11 +1882,13 @@
       "plugin": "@nuah/fonts",
       "public": true,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "fonts.fetch": {
       "allowed": true,
       "description": "Fetch a font file from an address a font plugin names, once, and keep it; says its key",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -1734,11 +1929,13 @@
         "fonts.not_listed": "That address is not a font of an enabled font plugin",
         "fonts.unavailable": "That font could not be fetched"
       },
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "fonts.get": {
       "allowed": true,
       "description": "The bytes of a stored font file, base64 (the Projection serves them at /fonts/<key>.woff2)",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -1772,11 +1969,13 @@
       "plugin": "@nuah/fonts",
       "public": true,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "fonts.status": {
       "allowed": true,
       "description": "Which of these font addresses the store holds, with the key each is served under (/fonts/<key>.woff2)",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -1825,11 +2024,13 @@
       "plugin": "@nuah/fonts",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "fonts.store": {
       "allowed": false,
       "description": "Keep a checked font file under the key of its address",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -1863,11 +2064,13 @@
       "plugin": "@nuah/fonts",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "gifs.provider": {
       "allowed": true,
       "description": "How a Face calls the GIF provider (a descriptor), or {configured: false} when there is none or it is not set up",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "type": "object"
@@ -1883,11 +2086,13 @@
       "plugin": "@nuah/gifs",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "inbox.list": {
       "allowed": true,
       "description": "Your notifications",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -1932,6 +2137,9 @@
             },
             "type": "array"
           },
+          "more": {
+            "type": "boolean"
+          },
           "unread": {
             "type": "integer"
           }
@@ -1946,11 +2154,13 @@
       "plugin": "@madar/notify-inbox",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "inbox.read": {
       "allowed": true,
       "description": "Mark notifications as read",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -1968,11 +2178,13 @@
       "plugin": "@madar/notify-inbox",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "knowledge.blocks": {
       "allowed": true,
       "description": "The page's top-level blocks in order: each block's name, kind and what it holds (its kind's input, or its text)",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -2018,11 +2230,13 @@
       "resource": {
         "id": "project",
         "type": "projects.project"
-      }
+      },
+      "rules": []
     },
     "knowledge.blocks.delete": {
       "allowed": true,
       "description": "Take a block off the page",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -2067,11 +2281,13 @@
       "resource": {
         "id": "project",
         "type": "projects.project"
-      }
+      },
+      "rules": []
     },
     "knowledge.blocks.insert": {
       "allowed": true,
       "description": "Add a block of a kind, from the input that kind takes (see editor.inputs); it merges with what others are typing",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -2128,11 +2344,13 @@
       "resource": {
         "id": "project",
         "type": "projects.project"
-      }
+      },
+      "rules": []
     },
     "knowledge.blocks.move": {
       "allowed": true,
       "description": "Move a block after another (null: to the start; left out: to the end)",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -2185,11 +2403,13 @@
       "resource": {
         "id": "project",
         "type": "projects.project"
-      }
+      },
+      "rules": []
     },
     "knowledge.blocks.update": {
       "allowed": true,
       "description": "Give a block new input, or turn it into another kind in place (kind); a card keeps the fields you leave out, a text block takes the input whole",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -2244,11 +2464,13 @@
       "resource": {
         "id": "project",
         "type": "projects.project"
-      }
+      },
+      "rules": []
     },
     "knowledge.body.pull": {
       "allowed": true,
       "description": "What a browser lacks of the page's Live document: all of it, or the changes after its version (base64 Loro)",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -2294,11 +2516,13 @@
       "resource": {
         "id": "project",
         "type": "projects.project"
-      }
+      },
+      "rules": []
     },
     "knowledge.body.push": {
       "allowed": true,
       "description": "A browser's edits to the page's Live document (a base64 Loro update, at most 1 MB)",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -2346,11 +2570,13 @@
       "resource": {
         "id": "project",
         "type": "projects.project"
-      }
+      },
+      "rules": []
     },
     "knowledge.create": {
       "allowed": true,
       "description": "Add a page to this project's knowledge",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -2478,11 +2704,13 @@
       "resource": {
         "id": "project",
         "type": "projects.project"
-      }
+      },
+      "rules": []
     },
     "knowledge.delete": {
       "allowed": true,
       "description": "Delete a page and everything under it",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -2520,11 +2748,13 @@
       "resource": {
         "id": "project",
         "type": "projects.project"
-      }
+      },
+      "rules": []
     },
     "knowledge.get": {
       "allowed": true,
       "description": "One page with its body",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -2629,11 +2859,13 @@
       "resource": {
         "id": "project",
         "type": "projects.project"
-      }
+      },
+      "rules": []
     },
     "knowledge.list": {
       "allowed": true,
       "description": "The tree of this project's knowledge, without bodies; your own pages can be limited to one Space",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -2741,11 +2973,13 @@
       "resource": {
         "id": "project",
         "type": "projects.project"
-      }
+      },
+      "rules": []
     },
     "knowledge.move": {
       "allowed": true,
       "description": "Move a page under another (or to the top), before a sibling",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -2858,11 +3092,13 @@
       "resource": {
         "id": "project",
         "type": "projects.project"
-      }
+      },
+      "rules": []
     },
     "knowledge.presence": {
       "allowed": true,
       "description": "Tell the others on the page where you are (a base64 Loro ephemeral update; not stored)",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -2897,11 +3133,13 @@
       "resource": {
         "id": "project",
         "type": "projects.project"
-      }
+      },
+      "rules": []
     },
     "knowledge.restore": {
       "allowed": true,
       "description": "Bring an earlier Version back as a new change",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -3010,11 +3248,13 @@
       "resource": {
         "id": "project",
         "type": "projects.project"
-      }
+      },
+      "rules": []
     },
     "knowledge.search": {
       "allowed": true,
       "description": "Find pages in this project's knowledge by title or tag (#tag for a tag)",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -3128,11 +3368,13 @@
       "resource": {
         "id": "project",
         "type": "projects.project"
-      }
+      },
+      "rules": []
     },
     "knowledge.set_task": {
       "allowed": true,
       "description": "Tick or untick a task block of a page, found by its block id",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -3247,11 +3489,13 @@
       "resource": {
         "id": "project",
         "type": "projects.project"
-      }
+      },
+      "rules": []
     },
     "knowledge.tags": {
       "allowed": true,
       "description": "The tags in use on this project's knowledge, most used first",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -3300,11 +3544,13 @@
       "resource": {
         "id": "project",
         "type": "projects.project"
-      }
+      },
+      "rules": []
     },
     "knowledge.update": {
       "allowed": true,
       "description": "Change a page's title, body, icon or tags",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -3438,11 +3684,13 @@
       "resource": {
         "id": "project",
         "type": "projects.project"
-      }
+      },
+      "rules": []
     },
     "knowledge.version": {
       "allowed": true,
       "description": "One Version of a page, with its body as it was",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -3510,11 +3758,13 @@
       "resource": {
         "id": "project",
         "type": "projects.project"
-      }
+      },
+      "rules": []
     },
     "knowledge.version_name": {
       "allowed": true,
       "description": "Name a Version (or clear its name)",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -3588,11 +3838,13 @@
       "resource": {
         "id": "project",
         "type": "projects.project"
-      }
+      },
+      "rules": []
     },
     "knowledge.versions": {
       "allowed": true,
       "description": "The Versions of a page, newest first",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -3666,11 +3918,13 @@
       "resource": {
         "id": "project",
         "type": "projects.project"
-      }
+      },
+      "rules": []
     },
     "links.analyze": {
       "allowed": true,
       "description": "What a public http/https address is: its type and content type, and for a page its title, summary, site and picture.",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -3752,11 +4006,13 @@
       "reasons": {
         "links.unavailable": "Nothing could be read from that address"
       },
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "links.fetch": {
       "allowed": true,
       "description": "The bytes of a picture (PNG, JPEG, GIF, WebP or AVIF, at most 4 MiB) at a public address, base64.",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -3801,11 +4057,13 @@
         "links.too_big": "That picture is larger than 4 MiB",
         "links.unavailable": "Nothing could be read from that address"
       },
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "pages.blocks": {
       "allowed": true,
       "description": "The page's top-level blocks in order: each block's name, kind and what it holds (its kind's input, or its text)",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -3842,11 +4100,13 @@
       "plugin": "@madar/pages",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "pages.blocks.delete": {
       "allowed": true,
       "description": "Take a block off the page",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -3882,11 +4142,13 @@
       "plugin": "@madar/pages",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "pages.blocks.insert": {
       "allowed": true,
       "description": "Add a block of a kind, from the input that kind takes (see editor.inputs); it merges with what others are typing",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -3934,11 +4196,13 @@
       "plugin": "@madar/pages",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "pages.blocks.move": {
       "allowed": true,
       "description": "Move a block after another (null: to the start; left out: to the end)",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -3982,11 +4246,13 @@
       "plugin": "@madar/pages",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "pages.blocks.update": {
       "allowed": true,
       "description": "Give a block new input, or turn it into another kind in place (kind); a card keeps the fields you leave out, a text block takes the input whole",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -4032,11 +4298,13 @@
       "plugin": "@madar/pages",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "pages.body.pull": {
       "allowed": true,
       "description": "What a browser lacks of the page's Live document: all of it, or the changes after its version (base64 Loro)",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -4073,11 +4341,13 @@
       "plugin": "@madar/pages",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "pages.body.push": {
       "allowed": true,
       "description": "A browser's edits to the page's Live document (a base64 Loro update, at most 1 MB)",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -4116,11 +4386,13 @@
       "plugin": "@madar/pages",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "pages.create": {
       "allowed": true,
       "description": "Add a page to your own pages",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -4239,11 +4511,13 @@
       "plugin": "@madar/pages",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "pages.delete": {
       "allowed": true,
       "description": "Delete a page and everything under it",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -4272,11 +4546,13 @@
       "plugin": "@madar/pages",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "pages.get": {
       "allowed": true,
       "description": "One page with its body",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -4372,11 +4648,13 @@
       "plugin": "@madar/pages",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "pages.list": {
       "allowed": true,
       "description": "The tree of your own pages, without bodies; your own pages can be limited to one Space",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -4478,11 +4756,13 @@
       "plugin": "@madar/pages",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "pages.move": {
       "allowed": true,
       "description": "Move a page under another (or to the top), before a sibling",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -4586,11 +4866,13 @@
       "plugin": "@madar/pages",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "pages.presence": {
       "allowed": true,
       "description": "Tell the others on the page where you are (a base64 Loro ephemeral update; not stored)",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -4616,11 +4898,13 @@
       "plugin": "@madar/pages",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "pages.restore": {
       "allowed": true,
       "description": "Bring an earlier Version back as a new change",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -4720,11 +5004,13 @@
       "plugin": "@madar/pages",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "pages.search": {
       "allowed": true,
       "description": "Find pages in your own pages by title or tag (#tag for a tag)",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -4829,11 +5115,13 @@
       "plugin": "@madar/pages",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "pages.set_space": {
       "allowed": true,
       "description": "Move one of your pages, with the pages under it, into another Space",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -4931,11 +5219,13 @@
       "plugin": "@madar/pages",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "pages.set_task": {
       "allowed": true,
       "description": "Tick or untick a task block of a page, found by its block id",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -5041,11 +5331,13 @@
       "plugin": "@madar/pages",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "pages.style_delete": {
       "allowed": true,
       "description": "Delete one of your saved page styles",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -5074,11 +5366,13 @@
       "plugin": "@madar/pages",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "pages.style_save": {
       "allowed": true,
       "description": "Save a page style under a name (a new one, or replace one of yours)",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -5124,11 +5418,13 @@
       "plugin": "@madar/pages",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "pages.styles": {
       "allowed": true,
       "description": "The page styles you saved",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {},
@@ -5170,11 +5466,13 @@
       "plugin": "@madar/pages",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "pages.tags": {
       "allowed": true,
       "description": "The tags in use on your own pages, most used first",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {},
@@ -5212,11 +5510,13 @@
       "plugin": "@madar/pages",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "pages.tasks": {
       "allowed": true,
       "description": "The open task blocks on your pages (of one Space) and on the pages of your projects",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -5310,11 +5610,13 @@
       "plugin": "@madar/pages",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "pages.update": {
       "allowed": true,
       "description": "Change a page's title, body, icon or tags",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -5439,11 +5741,13 @@
       "plugin": "@madar/pages",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "pages.version": {
       "allowed": true,
       "description": "One Version of a page, with its body as it was",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -5502,11 +5806,13 @@
       "plugin": "@madar/pages",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "pages.version_name": {
       "allowed": true,
       "description": "Name a Version (or clear its name)",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -5571,11 +5877,13 @@
       "plugin": "@madar/pages",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "pages.versions": {
       "allowed": true,
       "description": "The Versions of a page, newest first",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -5640,11 +5948,13 @@
       "plugin": "@madar/pages",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "prefs.get": {
       "allowed": true,
       "description": "Your preferences: every declared key with your value or its default",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "type": "object"
@@ -5660,11 +5970,13 @@
       "plugin": "@nuah/prefs",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "prefs.schema": {
       "allowed": true,
       "description": "Every preference the enabled plugins declare, to build a settings window",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "type": "object"
@@ -5680,11 +5992,13 @@
       "plugin": "@nuah/prefs",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "prefs.set": {
       "allowed": true,
       "description": "Change some of your preferences; each key must be declared and its value valid",
+      "effects": null,
       "input": {
         "maxProperties": 40,
         "type": "object"
@@ -5700,11 +6014,13 @@
       "plugin": "@nuah/prefs",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "previews.get": {
       "allowed": true,
       "description": "The card for a public http/https address: its own title, summary and picture.",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -5732,11 +6048,13 @@
       "reasons": {
         "previews.unavailable": "No preview could be made for that address"
       },
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "projects.create": {
       "allowed": true,
       "description": "Start a project; you become its owner",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -5927,11 +6245,13 @@
       "reasons": {
         "projects.key_taken": "Another project already uses that key"
       },
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "projects.delete": {
       "allowed": true,
       "description": "Delete a project and everything in it",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -5955,11 +6275,13 @@
       "resource": {
         "id": "project",
         "type": "projects.project"
-      }
+      },
+      "rules": []
     },
     "projects.get": {
       "allowed": true,
       "description": "One project",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -6069,11 +6391,13 @@
       "resource": {
         "id": "project",
         "type": "projects.project"
-      }
+      },
+      "rules": []
     },
     "projects.leave": {
       "allowed": true,
       "description": "Leave a project you were shared into",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -6099,11 +6423,13 @@
       "resource": {
         "id": "project",
         "type": "projects.project"
-      }
+      },
+      "rules": []
     },
     "projects.list": {
       "allowed": true,
       "description": "The projects you belong to",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "type": "object"
@@ -6213,11 +6539,13 @@
       "plugin": "@madar/projects",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "projects.members": {
       "allowed": true,
       "description": "Who is in a project, and their access",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -6273,11 +6601,13 @@
       "resource": {
         "id": "project",
         "type": "projects.project"
-      }
+      },
+      "rules": []
     },
     "projects.move": {
       "allowed": true,
       "description": "Move a project to another Space (or to your own, `default`)",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -6394,11 +6724,13 @@
       "resource": {
         "id": "project",
         "type": "projects.project"
-      }
+      },
+      "rules": []
     },
     "projects.share": {
       "allowed": true,
       "description": "Give someone access to a project",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -6444,11 +6776,13 @@
       "resource": {
         "id": "project",
         "type": "projects.project"
-      }
+      },
+      "rules": []
     },
     "projects.unshare": {
       "allowed": true,
       "description": "Take someone's access away",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -6478,11 +6812,13 @@
       "resource": {
         "id": "project",
         "type": "projects.project"
-      }
+      },
+      "rules": []
     },
     "projects.update": {
       "allowed": true,
       "description": "Rename a project or change its columns",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -6680,11 +7016,13 @@
       "resource": {
         "id": "project",
         "type": "projects.project"
-      }
+      },
+      "rules": []
     },
     "refs.mine": {
       "allowed": true,
       "description": "What refers to one of your own pages, from everything you can see",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -6714,11 +7052,13 @@
       "plugin": "@madar/refs",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "refs.to": {
       "allowed": true,
       "description": "What refers to an item of a project, from everything you can see",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -6755,11 +7095,13 @@
       "resource": {
         "id": "project",
         "type": "projects.project"
-      }
+      },
+      "rules": []
     },
     "search.query": {
       "allowed": true,
       "description": "Find tasks, knowledge and pages by words in their title or text, or pages by #tag",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -6859,11 +7201,13 @@
       "plugin": "@madar/search",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "shares.acknowledge": {
       "allowed": true,
       "description": "An Admin allows sharing from an instance with no sign-in, knowing that anyone who can open its address can use the whole app",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "type": "object"
@@ -6876,11 +7220,13 @@
       "plugin": "@madar/shares",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "shares.create_page": {
       "allowed": true,
       "description": "Share a page you can read, with or without the pages under it",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -7030,13 +7376,16 @@
         "shares.no_accounts": "This instance has no accounts to sign in to; use a PIN instead",
         "shares.no_sign_in": "This instance has no sign-in, so sharing must be allowed by an administrator first",
         "shares.no_such_person": "Nobody signs in under that name",
-        "shares.subdomain_taken": "Another site already uses that name"
+        "shares.subdomain_taken": "Another site already uses that name",
+        "shares.too_big": "A share holds at most 2,000 pages"
       },
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "shares.create_space": {
       "allowed": true,
       "description": "Make a Space a website at a subdomain (a Space admin)",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -7185,13 +7534,16 @@
         "shares.no_accounts": "This instance has no accounts to sign in to; use a PIN instead",
         "shares.no_sign_in": "This instance has no sign-in, so sharing must be allowed by an administrator first",
         "shares.no_such_person": "Nobody signs in under that name",
-        "shares.subdomain_taken": "Another site already uses that name"
+        "shares.subdomain_taken": "Another site already uses that name",
+        "shares.too_big": "A share holds at most 2,000 pages"
       },
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "shares.file": {
       "allowed": true,
       "description": "A file of a shared page, with its type (the server turns this into /share-files/...)",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -7245,13 +7597,16 @@
         "shares.bad_pin": "That PIN is not right",
         "shares.not_for_you": "This was not shared with you",
         "shares.pin_required": "This needs a PIN",
-        "shares.sign_in": "Sign in to read this"
+        "shares.sign_in": "Sign in to read this",
+        "shares.too_big": "A share holds at most 2,000 pages"
       },
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "shares.file_signed": {
       "allowed": true,
       "description": "A file of a shared page, for a signed-in reader",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -7305,13 +7660,16 @@
         "shares.bad_pin": "That PIN is not right",
         "shares.not_for_you": "This was not shared with you",
         "shares.pin_required": "This needs a PIN",
-        "shares.sign_in": "Sign in to read this"
+        "shares.sign_in": "Sign in to read this",
+        "shares.too_big": "A share holds at most 2,000 pages"
       },
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "shares.list": {
       "allowed": true,
       "description": "The shares of a page you shared, or of a Space you administer",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -7432,11 +7790,13 @@
       "plugin": "@madar/shares",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "shares.open": {
       "allowed": true,
       "description": "What a reader sees of a share that needs no account",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -7468,41 +7828,37 @@
             "type": "array"
           },
           "page": {
-            "anyOf": [
-              {
-                "properties": {
-                  "body": {
-                    "type": "object"
-                  },
-                  "folder": {
-                    "type": "boolean"
-                  },
-                  "icon": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "id": {
-                    "type": "string"
-                  },
-                  "settings": {
-                    "type": "object"
-                  },
-                  "title": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "id",
-                  "title",
-                  "body"
-                ],
+            "properties": {
+              "body": {
                 "type": "object"
               },
-              {
-                "type": "null"
+              "folder": {
+                "type": "boolean"
+              },
+              "icon": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "settings": {
+                "type": "object"
+              },
+              "title": {
+                "type": "string"
               }
+            },
+            "required": [
+              "id",
+              "title",
+              "body"
+            ],
+            "type": [
+              "object",
+              "null"
             ]
           },
           "share": {
@@ -7591,13 +7947,16 @@
         "shares.bad_pin": "That PIN is not right",
         "shares.not_for_you": "This was not shared with you",
         "shares.pin_required": "This needs a PIN",
-        "shares.sign_in": "Sign in to read this"
+        "shares.sign_in": "Sign in to read this",
+        "shares.too_big": "A share holds at most 2,000 pages"
       },
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "shares.open_signed": {
       "allowed": true,
       "description": "What a signed-in reader sees of a share",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -7629,41 +7988,37 @@
             "type": "array"
           },
           "page": {
-            "anyOf": [
-              {
-                "properties": {
-                  "body": {
-                    "type": "object"
-                  },
-                  "folder": {
-                    "type": "boolean"
-                  },
-                  "icon": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "id": {
-                    "type": "string"
-                  },
-                  "settings": {
-                    "type": "object"
-                  },
-                  "title": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "id",
-                  "title",
-                  "body"
-                ],
+            "properties": {
+              "body": {
                 "type": "object"
               },
-              {
-                "type": "null"
+              "folder": {
+                "type": "boolean"
+              },
+              "icon": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "settings": {
+                "type": "object"
+              },
+              "title": {
+                "type": "string"
               }
+            },
+            "required": [
+              "id",
+              "title",
+              "body"
+            ],
+            "type": [
+              "object",
+              "null"
             ]
           },
           "share": {
@@ -7752,13 +8107,16 @@
         "shares.bad_pin": "That PIN is not right",
         "shares.not_for_you": "This was not shared with you",
         "shares.pin_required": "This needs a PIN",
-        "shares.sign_in": "Sign in to read this"
+        "shares.sign_in": "Sign in to read this",
+        "shares.too_big": "A share holds at most 2,000 pages"
       },
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "shares.options": {
       "allowed": true,
       "description": "What this instance can offer: whether people have accounts, and the base domain of Space sites",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "type": "object"
@@ -7797,11 +8155,13 @@
       "plugin": "@madar/shares",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "shares.publish": {
       "allowed": true,
       "description": "Pin a share to a new release made now, or to an earlier release",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -7914,12 +8274,16 @@
       "permission": "shares.create",
       "plugin": "@madar/shares",
       "public": false,
-      "reasons": {},
-      "resource": null
+      "reasons": {
+        "shares.too_big": "A share holds at most 2,000 pages"
+      },
+      "resource": null,
+      "rules": []
     },
     "shares.releases": {
       "allowed": true,
       "description": "The releases of a share, newest first",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -7972,11 +8336,13 @@
       "plugin": "@madar/shares",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "shares.revoke": {
       "allowed": true,
       "description": "Stop sharing: the link and its releases are gone",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -7997,11 +8363,13 @@
       "plugin": "@madar/shares",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "shares.space": {
       "allowed": true,
       "description": "A Space's site and whether what it shows is the Space as it is now",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -8021,136 +8389,128 @@
             "type": "boolean"
           },
           "share": {
-            "anyOf": [
-              {
-                "properties": {
-                  "audience": {
-                    "type": "string"
-                  },
-                  "created_at": {
-                    "type": "integer"
-                  },
-                  "created_by": {
-                    "type": "string"
-                  },
-                  "id": {
-                    "type": "string"
-                  },
-                  "include_children": {
-                    "type": "boolean"
-                  },
-                  "kind": {
-                    "type": "string"
-                  },
-                  "mode": {
-                    "type": "string"
-                  },
-                  "page": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "people": {
-                    "items": {
-                      "properties": {
-                        "display": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "subject": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "subject"
-                      ],
-                      "type": "object"
-                    },
-                    "type": "array"
-                  },
-                  "pin": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "project": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "release": {
-                    "type": "integer"
-                  },
-                  "space": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "subdomain": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "title": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "id",
-                  "kind",
-                  "title",
-                  "audience",
-                  "mode",
-                  "release",
-                  "include_children",
-                  "people"
-                ],
-                "type": "object"
+            "properties": {
+              "audience": {
+                "type": "string"
               },
-              {
-                "type": "null"
+              "created_at": {
+                "type": "integer"
+              },
+              "created_by": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "include_children": {
+                "type": "boolean"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "mode": {
+                "type": "string"
+              },
+              "page": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "people": {
+                "items": {
+                  "properties": {
+                    "display": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "subject": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "subject"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "pin": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "project": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "release": {
+                "type": "integer"
+              },
+              "space": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "subdomain": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "title": {
+                "type": "string"
               }
+            },
+            "required": [
+              "id",
+              "kind",
+              "title",
+              "audience",
+              "mode",
+              "release",
+              "include_children",
+              "people"
+            ],
+            "type": [
+              "object",
+              "null"
             ]
           },
           "status": {
-            "anyOf": [
-              {
-                "properties": {
-                  "changed": {
-                    "type": "integer"
-                  },
-                  "current": {
-                    "type": "boolean"
-                  },
-                  "latest": {
-                    "type": "integer"
-                  },
-                  "mode": {
-                    "type": "string"
-                  },
-                  "release": {
-                    "type": "integer"
-                  }
-                },
-                "required": [
-                  "mode",
-                  "release",
-                  "latest",
-                  "current",
-                  "changed"
-                ],
-                "type": "object"
+            "properties": {
+              "changed": {
+                "type": "integer"
               },
-              {
-                "type": "null"
+              "current": {
+                "type": "boolean"
+              },
+              "latest": {
+                "type": "integer"
+              },
+              "mode": {
+                "type": "string"
+              },
+              "release": {
+                "type": "integer"
               }
+            },
+            "required": [
+              "mode",
+              "release",
+              "latest",
+              "current",
+              "changed"
+            ],
+            "type": [
+              "object",
+              "null"
             ]
           }
         },
@@ -8167,11 +8527,13 @@
       "resource": {
         "id": "space",
         "type": "spaces.space"
-      }
+      },
+      "rules": []
     },
     "shares.unacknowledge": {
       "allowed": true,
       "description": "Stop allowing it; what was shared answers 'not found' until it is allowed again or sign-in is on",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "type": "object"
@@ -8184,11 +8546,13 @@
       "plugin": "@madar/shares",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "shares.update": {
       "allowed": true,
       "description": "Change who may read a share, whether it is pinned or live, or what it includes",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -8339,13 +8703,16 @@
         "shares.no_accounts": "This instance has no accounts to sign in to; use a PIN instead",
         "shares.no_sign_in": "This instance has no sign-in, so sharing must be allowed by an administrator first",
         "shares.no_such_person": "Nobody signs in under that name",
-        "shares.subdomain_taken": "Another site already uses that name"
+        "shares.subdomain_taken": "Another site already uses that name",
+        "shares.too_big": "A share holds at most 2,000 pages"
       },
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "spaces.create": {
       "allowed": true,
       "description": "Start a Space; you become its admin",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -8372,6 +8739,12 @@
           "name": {
             "type": "string"
           },
+          "off": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "role": {
             "type": "string"
           }
@@ -8393,11 +8766,13 @@
         "spaces.not_empty": "It still holds projects. Move them elsewhere, or delete the Space together with them",
         "spaces.too_many": "You have reached the number of Spaces one person may create"
       },
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "spaces.delete": {
       "allowed": true,
       "description": "Delete a Space. While it holds projects the call is refused and says how many; with `cascade` it deletes them and everything in them too.",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -8429,11 +8804,13 @@
       "resource": {
         "id": "space",
         "type": "spaces.space"
-      }
+      },
+      "rules": []
     },
     "spaces.features": {
       "allowed": true,
       "description": "The features a Space can switch, with whether the instance allows each and whether the Space uses it",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -8488,11 +8865,13 @@
       "resource": {
         "id": "space",
         "type": "spaces.space"
-      }
+      },
+      "rules": []
     },
     "spaces.leave": {
       "allowed": true,
       "description": "Leave a Space",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -8521,11 +8900,13 @@
       "resource": {
         "id": "space",
         "type": "spaces.space"
-      }
+      },
+      "rules": []
     },
     "spaces.list": {
       "allowed": true,
       "description": "Your Spaces: your own first, then the ones you are in, with your role",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "type": "object"
@@ -8544,6 +8925,12 @@
                 },
                 "name": {
                   "type": "string"
+                },
+                "off": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
                 },
                 "role": {
                   "type": "string"
@@ -8569,11 +8956,13 @@
       "plugin": "@madar/spaces",
       "public": false,
       "reasons": {},
-      "resource": null
+      "resource": null,
+      "rules": []
     },
     "spaces.members": {
       "allowed": true,
       "description": "Who is in a Space, and their role",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -8626,11 +9015,13 @@
       "resource": {
         "id": "space",
         "type": "spaces.space"
-      }
+      },
+      "rules": []
     },
     "spaces.rename": {
       "allowed": true,
       "description": "Rename a Space",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -8661,6 +9052,12 @@
           "name": {
             "type": "string"
           },
+          "off": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "role": {
             "type": "string"
           }
@@ -8680,11 +9077,13 @@
       "resource": {
         "id": "space",
         "type": "spaces.space"
-      }
+      },
+      "rules": []
     },
     "spaces.set_features": {
       "allowed": true,
       "description": "Choose which of the allowed features the Space uses (an admin's call; it applies to every member)",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -8692,8 +9091,7 @@
             "items": {
               "type": "string"
             },
-            "type": "array",
-            "uniqueItems": true
+            "type": "array"
           },
           "space": {
             "type": "string"
@@ -8752,11 +9150,13 @@
       "resource": {
         "id": "space",
         "type": "spaces.space"
-      }
+      },
+      "rules": []
     },
     "spaces.share": {
       "allowed": true,
       "description": "Add someone to a Space, or change their role",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -8805,11 +9205,13 @@
       "resource": {
         "id": "space",
         "type": "spaces.space"
-      }
+      },
+      "rules": []
     },
     "spaces.unshare": {
       "allowed": true,
       "description": "Take someone out of a Space",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -8842,11 +9244,13 @@
       "resource": {
         "id": "space",
         "type": "spaces.space"
-      }
+      },
+      "rules": []
     },
     "tasks.create": {
       "allowed": true,
       "description": "Add a task to a project, optionally as a subtask",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -9050,7 +9454,6 @@
       "plugin": "@madar/tasks",
       "public": false,
       "reasons": {
-        "quota.exceeded": "The project is full",
         "spaces.feature_off": "This feature is switched off in the Space",
         "tasks.assignee_not_member": "Only members can be assigned",
         "tasks.bad_parent": "A subtask needs a top-level task of the same project as its parent",
@@ -9060,11 +9463,13 @@
       "resource": {
         "id": "project",
         "type": "projects.project"
-      }
+      },
+      "rules": []
     },
     "tasks.focus": {
       "allowed": true,
       "description": "Where to start the day: your open tasks ranked by urgency, the top few and then some more",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -9338,14 +9743,14 @@
       "permission": null,
       "plugin": "@madar/tasks",
       "public": false,
-      "reasons": {
-        "spaces.feature_off": "This feature is switched off in the Space"
-      },
-      "resource": null
+      "reasons": {},
+      "resource": null,
+      "rules": []
     },
     "tasks.get": {
       "allowed": true,
       "description": "One task",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -9485,11 +9890,13 @@
       "resource": {
         "id": "project",
         "type": "projects.project"
-      }
+      },
+      "rules": []
     },
     "tasks.labels.create": {
       "allowed": true,
       "description": "Add a label to a project",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -9540,11 +9947,13 @@
       "resource": {
         "id": "project",
         "type": "projects.project"
-      }
+      },
+      "rules": []
     },
     "tasks.labels.list": {
       "allowed": true,
       "description": "The labels of a project",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -9596,11 +10005,13 @@
       "resource": {
         "id": "project",
         "type": "projects.project"
-      }
+      },
+      "rules": []
     },
     "tasks.labels.remove": {
       "allowed": true,
       "description": "Remove a label from a project and from its tasks",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -9630,11 +10041,13 @@
       "resource": {
         "id": "project",
         "type": "projects.project"
-      }
+      },
+      "rules": []
     },
     "tasks.list": {
       "allowed": true,
       "description": "Tasks of a project, filtered and paged",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -9814,11 +10227,13 @@
       "resource": {
         "id": "project",
         "type": "projects.project"
-      }
+      },
+      "rules": []
     },
     "tasks.move": {
       "allowed": true,
       "description": "Move a task to a column and a place in it",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -9970,11 +10385,13 @@
       "resource": {
         "id": "project",
         "type": "projects.project"
-      }
+      },
+      "rules": []
     },
     "tasks.my": {
       "allowed": true,
       "description": "Today: what is assigned to you, across projects",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -10122,14 +10539,14 @@
       "permission": null,
       "plugin": "@madar/tasks",
       "public": false,
-      "reasons": {
-        "spaces.feature_off": "This feature is switched off in the Space"
-      },
-      "resource": null
+      "reasons": {},
+      "resource": null,
+      "rules": []
     },
     "tasks.query": {
       "allowed": true,
       "description": "Find tasks in a project: filter, sort (also by custom attributes), page",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -10340,11 +10757,13 @@
       "resource": {
         "id": "project",
         "type": "projects.project"
-      }
+      },
+      "rules": []
     },
     "tasks.remove": {
       "allowed": true,
       "description": "Delete a task and its subtasks",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -10374,11 +10793,13 @@
       "resource": {
         "id": "project",
         "type": "projects.project"
-      }
+      },
+      "rules": []
     },
     "tasks.stats": {
       "allowed": true,
       "description": "Numbers for a project's overview: per column, per priority band, overdue, and completions per day",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -10465,11 +10886,13 @@
       "resource": {
         "id": "project",
         "type": "projects.project"
-      }
+      },
+      "rules": []
     },
     "tasks.update": {
       "allowed": true,
       "description": "Change a task's fields; pass expected_rev to refuse overwriting someone else's edit",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -10687,16 +11110,22 @@
       "resource": {
         "id": "project",
         "type": "projects.project"
-      }
+      },
+      "rules": []
     },
     "timeline.feed": {
       "allowed": true,
-      "description": "The newest items about a task or page; pass `before` (the last `at` you have) for older ones",
+      "description": "The newest items about a task or page; pass `next` as `before` for older ones (a time works too)",
+      "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
           "before": {
-            "type": "integer"
+            "maxLength": 200,
+            "type": [
+              "integer",
+              "string"
+            ]
           },
           "limit": {
             "maximum": 100,
@@ -10748,7 +11177,8 @@
       "resource": {
         "id": "project",
         "type": "projects.project"
-      }
+      },
+      "rules": []
     }
   }
 }

@@ -21,7 +21,7 @@ impl Plugin for Search {
         manifest(json!({
             "id": "@madar/search", "version": "0.2.0", "name": "Search", "namespaces": ["search"],
             "description": "One search over tasks, knowledge and pages: everything you can see, best match first",
-            "requires": {"plugins": ["@nuah/entities", "@madar/projects"], "capabilities": ["call"]},
+            "requires": {"plugins": ["@nuah/entities", "@madar/projects", "@madar/spaces"], "capabilities": ["call:@nuah/entities:entities.search", "call:@madar/projects:projects.list", "call:@madar/spaces:spaces.list"]},
             "operations": {
                 "search.query": {"kind": "query", "description": "Find tasks, knowledge and pages by words in their title or text, or pages by #tag",
                     "input": {"type":"object","required":["q"],"properties":{"q":{"type":"string","minLength":2,"maxLength":100},
@@ -51,6 +51,8 @@ impl Plugin for Search {
             let projects: BTreeMap<String, (Value, String)> = tx.call("projects.list", json!({})).ok()
                 .and_then(|w| w["projects"].as_array().cloned()).unwrap_or_default().iter()
                 .map(|p| (text(p, "id").to_string(), (p["name"].clone(), p.get("space").and_then(|s| s.as_str()).unwrap_or("default").to_string()))).collect();
+            let no_tasks = crate::spaces::without(tx, "@madar/tasks")?;
+            let no_pages = crate::spaces::without(tx, "@madar/pages")?;
             let mut items = vec![];
             for x in found["items"].as_array().cloned().unwrap_or_default() {
                 let c = &x["context"];
@@ -68,6 +70,10 @@ impl Plugin for Search {
                     Some(_) => place.map(|(_, s)| s.clone()).unwrap_or_else(|| "default".into()),
                     None => c["space"].as_str().unwrap_or("default").to_string(),
                 };
+                // what a Space switched off is not shown from it
+                if project.is_some() && (if kind == "task" { &no_tasks } else { &no_pages }).contains(&space) {
+                    continue;
+                }
                 if i.get("space").and_then(|s| s.as_str()).is_some_and(|want| want != space) {
                     continue;
                 }

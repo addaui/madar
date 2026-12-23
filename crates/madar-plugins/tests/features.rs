@@ -19,7 +19,11 @@ fn admin() -> Identity {
 }
 
 fn rig(name: &str) -> Rig {
+    rig_with(name, |_| {})
+}
+fn rig_with(name: &str, change: impl Fn(&mut Profile)) -> Rig {
     let mut p = profile_test(&[]);
+    change(&mut p);
     p.enabled.push("@nuah/features".into());
     p.grants.insert("@nuah/features".into(), vec!["shell".into()]);
     let dir = std::env::temp_dir().join(format!("madar-features-{name}-{}", std::process::id()));
@@ -97,7 +101,8 @@ fn switching_a_feature_on_and_off_changes_only_its_entry_and_keeps_the_old_file(
     let mut was = before.clone();
     was["contract"] = after["contract"].clone();
     assert_eq!(after, was);
-    assert!(r.path.with_extension("json.bak").exists(), "the earlier file stays beside the new one");
+    let kept = ProfileStore::new("madar", catalog(), Profile::default(), r.path.clone()).history_now(&json!({})).unwrap();
+    assert!(!kept["revisions"].as_array().unwrap_or_else(|| panic!("{kept}")).is_empty(), "the earlier configuration is kept and can be gone back to");
     // the provider is the last one, so the feature falls with it, and the call must say it knows
     let e = r.err("features.disable", json!({"id": "@nuah/gifs-giphy"}));
     assert_eq!(e.reason.as_deref(), Some("features.needed_by"), "{e}");
@@ -108,12 +113,25 @@ fn switching_a_feature_on_and_off_changes_only_its_entry_and_keeps_the_old_file(
     assert!(!r.on("@nuah/gifs-giphy") && !r.on("@nuah/gifs"));
 }
 
+/// Off and on again keeps what was agreed; what was never agreed is named and asked for, and only that is given.
 #[test]
-fn enabling_a_feature_grants_the_safe_capabilities_it_asks_for_and_nothing_else() {
+fn a_feature_is_given_exactly_what_the_owner_agrees_to() {
+    let needs = json!(["call:@nuah/entities:entities.search", "call:@madar/projects:projects.list", "call:@madar/spaces:spaces.list"]);
     let r = rig("grants");
-    r.ok("features.disable", json!({"id": "@nuah/emoji"}));
-    r.ok("features.enable", json!({"id": "@nuah/emoji"}));
-    assert_eq!(r.file()["plugins"]["@nuah/emoji"]["grants"], json!(["call"]));
+    r.ok("features.disable", json!({"id": "@madar/search"}));
+    r.ok("features.enable", json!({"id": "@madar/search"}));
+    assert_eq!(r.file()["plugins"]["@madar/search"]["grants"], needs);
+
+    let r = rig_with("asks", |p| {
+        p.enabled.retain(|e| e != "@madar/search");
+        p.grants.remove("@madar/search");
+    });
+    let e = r.err("features.enable", json!({"id": "@madar/search"}));
+    assert_eq!((e.reason.as_deref(), &e.params["plugins"]), (Some("features.asks"), &json!([{"id": "@madar/search", "needs": needs, "may": []}])));
+    assert_eq!(r.err("features.enable", json!({"id": "@madar/search", "accept": {"@madar/search": [needs[0]]}})).reason.as_deref(), Some("features.asks"), "half is not enough");
+    assert!(!r.on("@madar/search"));
+    r.ok("features.enable", json!({"id": "@madar/search", "accept": {"@madar/search": needs}}));
+    assert_eq!(r.file()["plugins"]["@madar/search"]["grants"], needs);
 }
 
 #[test]

@@ -14,7 +14,7 @@ pub const ENTRIES: &str = "audit.entries";
 pub struct Audit;
 impl Plugin for Audit {
     fn manifest(&self) -> Manifest {
-        manifest(json!({
+        manifest_stoppable(json!({
             "id": "@madar/audit", "version": "0.2.0", "name": "Audit", "namespaces": ["audit"],
             "description": "A history of everything that happened in a project, for its owners",
             "requires": {"plugins": ["@madar/projects"]},
@@ -26,7 +26,7 @@ impl Plugin for Audit {
                     "output": crate::schemas::audit()}
             },
             "listeners": [{"id": "audit.record", "on": ["projects.*", "tasks.*", "discussion.*", "pages.*"], "handler": "audit.record"}]
-        }))
+        }), "audit.")
     }
     fn bind(&self, b: &mut Bindings) {
         b.op("audit.list", |tx, i| {
@@ -42,20 +42,21 @@ impl Plugin for Audit {
             let (project, tt, id) = (text(&i, "project"), text(&i["target"], "type"), text(&i["target"], "id"));
             let field = match tt { "tasks.task" => "task", "pages.page" => "page", _ => return Ok(json!({"items": []})) };
             let before = i["before"].as_i64().unwrap_or(i64::MAX);
-            let page = tx.query(ENTRIES, &Query::new().eq("project", project).limit(5000))?;
-            let mut items: Vec<Value> = page.items.iter().filter(|d| {
+            let tie = i["tie"].as_str();
+            let mut items: Vec<Value> = all(tx, ENTRIES, Query::new().eq("project", project).lte("at", before))?.iter().filter(|d| {
                 let t = &d.body["data"][field];
-                (t.as_str() == Some(id) || t["id"].as_str() == Some(id)) && d.body["at"].as_i64().unwrap_or(0) < before
+                (t.as_str() == Some(id) || t["id"].as_str() == Some(id)) && (d.body["at"].as_i64().unwrap_or(0) < before || tie.is_some_and(|t| d.id.as_str() > t))
                     && !text(&d.body, "kind").starts_with("discussion.") // comments are shown as themselves
             }).map(|d| json!({"at": d.body["at"], "source": "audit", "kind": d.body["kind"], "id": d.id, "actor": d.body["actor"], "data": d.body["data"]})).collect();
-            items.sort_by(|a, b| b["at"].as_i64().cmp(&a["at"].as_i64()));
+            items.sort_by(|a, b| b["at"].as_i64().cmp(&a["at"].as_i64()).then_with(|| text(a, "id").cmp(text(b, "id"))));
             items.truncate(i["limit"].as_u64().unwrap_or(30) as usize);
             Ok(json!({"items": items}))
         });
         // Safe to repeat: the entry's id comes from what was recorded, so a second delivery overwrites itself.
         b.listener("audit.record", |tx, d| {
             let project = text(&d.event.data, "project");
-            if project.is_empty() {
+            // what goes with a deleted item is part of that item's own entry
+            if project.is_empty() || d.event.data["cascade"] == true {
                 return Ok(());
             }
             if d.event.kind == "projects.deleted" {
@@ -96,22 +97,14 @@ impl Plugin for Quota {
     fn manifest(&self) -> Manifest {
         manifest(json!({
             "id": "@madar/quota", "version": "0.2.0", "name": "Quota", "namespaces": ["quota"],
-            "description": "Limits how many tasks a project holds",
+            "description": "Limits how many active tasks a project holds",
             "requires": {"plugins": ["@madar/tasks"]},
-            "data": {"reads": {"tasks.tasks": ["project", "archived"]}},
-            "settings_schema": {"type":"object","properties":{"max_tasks":{"type":"integer","minimum":1,"maximum":1000000}},"additionalProperties":false},
-            "hooks": [{"stage": "before", "on": "tasks.create", "order": 20, "handler": "quota.check", "reasons": {"quota.exceeded": "The project is full"}}]
+            "provides": [{"extension_point": "tasks.limit"}],
+            "settings_schema": {"type":"object","properties":{"max_tasks":{"type":"integer","minimum":1,"maximum":1000000}},"additionalProperties":false}
         }))
     }
     fn bind(&self, b: &mut Bindings) {
-        b.before("quota.check", |tx, _op, input| {
-            let max = tx.settings()["max_tasks"].as_u64().unwrap_or(1000);
-            let n = tx.count("tasks.tasks", &[Cond { field: "project".into(), op: Cmp::Eq, value: json!(text(input, "project")) }, Cond { field: "archived".into(), op: Cmp::Eq, value: json!(false) }])?;
-            if n >= max {
-                return Err(Error::reason(Category::Conflict, "quota.exceeded", "This project is full").with_params(json!({"max": max})));
-            }
-            Ok(())
-        });
+        b.provide("tasks.limit", |tx, _| Ok(json!({"max": tx.settings()["max_tasks"].as_u64().unwrap_or(1000)})));
     }
 }
 
@@ -120,21 +113,21 @@ impl Plugin for Quota {
 pub struct Export;
 impl Plugin for Export {
     fn manifest(&self) -> Manifest {
-        manifest(json!({
+        manifest_stoppable(json!({
             "id": "@madar/export", "version": "0.2.0", "name": "Export", "namespaces": ["export"],
             "description": "A whole project as one JSON document",
-            "requires": {"plugins": ["@madar/projects", "@madar/tasks", "@madar/discussion"], "capabilities": ["call"]},
+            "requires": {"plugins": ["@madar/projects", "@madar/tasks", "@madar/discussion"], "capabilities": ["call:@madar/projects:projects.get", "call:@madar/tasks:tasks.list", "call:@madar/tasks:tasks.labels.list", "call:@madar/discussion:discussion.list"]},
             "slots": [{"slot": "project.actions", "id": "export.project", "order": 10,
                 "label": {"en": "Export", "ar": "تصدير"},
                 "operation": "export.project", "args": {"project": "$project.id"},
                 "result": "download", "file": "$project.name.json"}],
             "operations": {
                 "export.project": {"kind": "query", "permission": "projects.read", "resource": {"type":"projects.project","id":"project"},
-                    "description": "Download a project, its tasks, labels and comments",
+                    "description": "Download a project, its tasks, labels and the comments on its tasks. This is not a backup: it has no pages, files, history or members, and cannot be loaded again.",
                     "input": {"type":"object","required":["project"],"properties":{"project":{"type":"string"}},"additionalProperties":false},
                     "output": {"type":"object","required":["project","tasks","labels","comments"]}}
             }
-        }))
+        }), "export.")
     }
     fn bind(&self, b: &mut Bindings) {
         b.op("export.project", |tx, i| {
@@ -155,8 +148,15 @@ impl Plugin for Export {
             let labels = tx.call("tasks.labels.list", json!({"project": project}))?["labels"].clone();
             let mut comments = vec![];
             for t in &tasks {
-                let c = tx.call("discussion.list", json!({"project": project, "task": t["id"]}))?;
-                comments.extend(c["comments"].as_array().cloned().unwrap_or_default());
+                let mut ask = json!({"project": project, "task": t["id"], "limit": 500});
+                loop {
+                    let c = tx.call("discussion.list", ask.clone())?;
+                    comments.extend(c["comments"].as_array().cloned().unwrap_or_default());
+                    if c["next"].is_null() {
+                        break;
+                    }
+                    ask["after"] = c["next"].clone();
+                }
             }
             Ok(json!({"exported_at": tx.now(), "project": {"id": p["id"], "name": p["name"], "statuses": p["statuses"]}, "tasks": tasks, "labels": labels, "comments": comments}))
         });
@@ -173,7 +173,7 @@ impl Plugin for Notify {
             "description": "Tells people when something is assigned to them or finished, through whatever fills notify.channel",
             "requires": {"extension_points": ["notify.channel"]},
             "defines": {"extension_points": {"notify.channel": {"policy": "many", "description": "A way to reach a person",
-                "input": {"type":"object","required":["to","text"],"properties":{"to":{"type":"string"},"text":{"type":"string"},"link":{"type":"object"}}}}}},
+                "input": {"type":"object","required":["to","text"],"properties":{"to":{"type":"string"},"text":{"type":"string"},"link":{"type":"object"},"key":{"type":"string","description":"The same key is the same message: deliver it once"}}}}}},
             "listeners": [{"id": "notify.on_event", "on": ["tasks.assigned", "tasks.completed"], "handler": "notify.on_event"}]
         }))
     }
@@ -185,7 +185,7 @@ impl Plugin for Notify {
                 "tasks.completed" if text(e, "created_by") != text(e, "by") => (text(e, "created_by").to_string(), format!("{} finished: {}", text(e, "by"), text(e, "title"))),
                 _ => return Ok(()),
             };
-            tx.extension_call("notify.channel", json!({"to": to, "text": text_, "link": {"project": e["project"], "task": e["task"]}}))?;
+            tx.extension_call("notify.channel", json!({"to": to, "text": text_, "link": {"project": e["project"], "task": e["task"]}, "key": format!("{:012}-{}-{}", d.seq, d.event.kind, text(e, "task"))}))?;
             Ok(())
         });
     }
@@ -214,7 +214,12 @@ impl Plugin for NotifyInbox {
         b.provide("notify.channel", |tx, i| {
             let to = text(&i, "to").to_string();
             let now = tx.now();
-            let d = tx.create(MESSAGES, json!({"to": to, "text": i["text"], "link": i["link"], "read": false, "at": now}))?;
+            let id = i["key"].as_str().map(|k| format!("{k}-{:x}", Sha256::digest(to.as_bytes()))).unwrap_or_else(|| tx.new_id());
+            // told before: the message is there, read or not
+            if tx.get(MESSAGES, &id)?.is_some() {
+                return Ok(json!({"delivered": id}));
+            }
+            let d = tx.put(MESSAGES, &id, json!({"to": to, "text": i["text"], "link": i["link"], "read": false, "at": now}), Expect::Any)?;
             tx.emit("inbox.received", Audience::subject(&to), json!({"id": d.id, "text": i["text"], "link": i["link"]}))?;
             Ok(json!({"delivered": d.id}))
         });
@@ -227,13 +232,13 @@ impl Plugin for NotifyInbox {
             let page = tx.query(MESSAGES, &q.desc("at").limit(i.get("limit").and_then(|l| l.as_u64()).unwrap_or(50) as usize))?;
             let unread = tx.count(MESSAGES, &[Cond { field: "to".into(), op: Cmp::Eq, value: json!(me) }, Cond { field: "read".into(), op: Cmp::Eq, value: json!(false) }])?;
             let rows: Vec<Value> = page.items.iter().map(|d| json!({"id": d.id, "text": d.body["text"], "link": d.body["link"], "read": d.body["read"], "at": d.body["at"]})).collect();
-            Ok(json!({"messages": rows, "unread": unread}))
+            Ok(json!({"messages": rows, "unread": unread, "more": page.next.is_some()}))
         });
         b.op("inbox.read", |tx, i| {
             let me = tx.who().subject.clone();
             let page = match i.get("id").and_then(|x| x.as_str()) {
-                Some(id) => tx.query(MESSAGES, &Query::new().eq("to", me.as_str()).eq("read", false).limit(500))?.items.into_iter().filter(|d| d.id == id).collect(),
-                None => tx.query(MESSAGES, &Query::new().eq("to", me.as_str()).eq("read", false).limit(500))?.items,
+                Some(id) => tx.get(MESSAGES, id)?.into_iter().filter(|d| text(&d.body, "to") == me && d.body["read"] == false).collect(),
+                None => all(tx, MESSAGES, Query::new().eq("to", me.as_str()).eq("read", false))?,
             };
             for d in page {
                 let mut body = d.body.clone();

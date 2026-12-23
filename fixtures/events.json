@@ -17,6 +17,8 @@
     "projects.shared",
     "projects.unshared",
     "projects.updated",
+    "shares.dropped",
+    "shares.released",
     "spaces.created",
     "spaces.deleted",
     "spaces.shared",

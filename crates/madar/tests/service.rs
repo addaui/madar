@@ -101,7 +101,8 @@ fn the_host_program_stops_cleanly_on_sigterm() {
         .unwrap();
     let up = Instant::now();
     while agent().get(&format!("http://127.0.0.1:{port}/healthz")).call().is_err() {
-        assert!(up.elapsed() < Duration::from_secs(10), "the host never came up");
+        // a debug build takes seconds to read its own large program file
+        assert!(up.elapsed() < Duration::from_secs(40), "the host never came up");
         std::thread::sleep(Duration::from_millis(100));
     }
     std::process::Command::new("kill").args(["-TERM", &child.id().to_string()]).status().unwrap();

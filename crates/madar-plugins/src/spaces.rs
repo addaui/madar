@@ -99,7 +99,14 @@ fn require_role(tx: &Tx, space: &str, wants: &[&str]) -> Result<()> {
 }
 
 fn admins(tx: &Tx, space: &str) -> Result<usize> {
-    Ok(tx.query(SPACE_MEMBERS, &Query::new().eq("space", space).limit(500))?.items.iter().filter(|d| text(&d.body, "access_level") == "admin").count())
+    Ok(all(tx, SPACE_MEMBERS, Query::new().eq("space", space).eq("access_level", "admin"))?.len())
+}
+
+/// The caller's Spaces that switched a feature off, as `spaces.list` tells it. For lists that cross projects: the Core guards an Operation
+/// that names a project, and these name none.
+pub fn without(tx: &mut Tx, feature: &str) -> Result<std::collections::BTreeSet<String>> {
+    let mine = tx.call("spaces.list", json!({}))?;
+    Ok(mine["spaces"].as_array().into_iter().flatten().filter(|s| ids_of(&s["off"]).iter().any(|f| f == feature)).map(|s| text(s, "id").to_string()).collect())
 }
 
 pub struct Spaces;
@@ -118,11 +125,13 @@ impl Plugin for Spaces {
         manifest(json!({
             "id": "@madar/spaces", "version": "0.1.0", "name": "Spaces", "namespaces": ["spaces"],
             "description": "Spaces: groups of projects with members and roles; every person also has their own",
-            "requires": {"capabilities": ["emit", "call"]},
+            "requires": {"capabilities": ["emit"]},
+            // projects need Spaces, so this is the way back: deleting a Space with everything in it
+            "imports": {"projects": {"plugin": "@madar/projects", "version": ">=0.3, <1", "operations": ["projects.delete"], "optional": true}},
             "settings_schema": {"type": "object", "additionalProperties": false, "properties": {
                 "max_per_person": {"type": "integer", "minimum": 1, "maximum": 1000, "default": 20, "title": "Spaces one person may create", "x-tier": "owner", "x-apply": "live",
                     "description": "How many Spaces each person may start. Spaces others invited them to do not count."},
-                "allowed_features": {"type": "array", "uniqueItems": true, "items": {"enum": ["@madar/tasks", "@madar/discussion", "@madar/pages", "@madar/audit", "@madar/export", "@madar/timeline"]},
+                "allowed_features": {"type": "array", "items": {"enum": ["@madar/tasks", "@madar/discussion", "@madar/pages", "@madar/audit", "@madar/export", "@madar/timeline"]},
                     "title": "Features a Space may use", "x-tier": "owner", "x-apply": "live",
                     "description": "A Space admin can switch these on or off for the Space. Leave empty to allow all of them."}}},
             "data": {"schema": schema(include_str!("../schema/spaces.json")), "reads": {"projects.projects": ["space"]}},
@@ -132,12 +141,12 @@ impl Plugin for Spaces {
                 "spaces.write": {"description": "Create and edit projects in a Space", "default": ["admin", "member"]},
                 "spaces.manage": {"description": "Rename, share and delete a Space", "default": ["admin", "member"]}
             },
-            "hooks": [{"stage": "before", "on": "tasks.*", "handler": "spaces.guard", "reasons": {"spaces.feature_off": "This feature is switched off in the Space"}},
-                {"stage": "before", "on": "discussion.*", "handler": "spaces.guard", "reasons": {"spaces.feature_off": "This feature is switched off in the Space"}},
-                {"stage": "before", "on": "knowledge.*", "handler": "spaces.guard", "reasons": {"spaces.feature_off": "This feature is switched off in the Space"}},
-                {"stage": "before", "on": "audit.*", "handler": "spaces.guard", "reasons": {"spaces.feature_off": "This feature is switched off in the Space"}},
-                {"stage": "before", "on": "export.*", "handler": "spaces.guard", "reasons": {"spaces.feature_off": "This feature is switched off in the Space"}},
-                {"stage": "before", "on": "timeline.*", "handler": "spaces.guard", "reasons": {"spaces.feature_off": "This feature is switched off in the Space"}}],
+            "hooks": [{"stage": "before", "on": "tasks.*", "handler": "spaces.guard", "access": {"reads": ["project"], "veto": true}, "reasons": {"spaces.feature_off": "This feature is switched off in the Space"}},
+                {"stage": "before", "on": "discussion.*", "handler": "spaces.guard", "access": {"reads": ["project"], "veto": true}, "reasons": {"spaces.feature_off": "This feature is switched off in the Space"}},
+                {"stage": "before", "on": "knowledge.*", "handler": "spaces.guard", "access": {"reads": ["project"], "veto": true}, "reasons": {"spaces.feature_off": "This feature is switched off in the Space"}},
+                {"stage": "before", "on": "audit.*", "handler": "spaces.guard", "access": {"reads": ["project"], "veto": true}, "reasons": {"spaces.feature_off": "This feature is switched off in the Space"}},
+                {"stage": "before", "on": "export.*", "handler": "spaces.guard", "access": {"reads": ["project"], "veto": true}, "reasons": {"spaces.feature_off": "This feature is switched off in the Space"}},
+                {"stage": "before", "on": "timeline.*", "handler": "spaces.guard", "access": {"reads": ["project"], "veto": true}, "reasons": {"spaces.feature_off": "This feature is switched off in the Space"}}],
             "resources": ["spaces.space"], "scopes": ["spaces.members"],
             "events": {"spaces.created": {}, "spaces.updated": {}, "spaces.deleted": {}, "spaces.shared": {}, "spaces.unshared": {}},
             "operations": {
@@ -158,7 +167,7 @@ impl Plugin for Spaces {
                 "spaces.features": {"kind": "query", "permission": "spaces.read", "resource": {"type":"spaces.space","id":"space"}, "description": "The features a Space can switch, with whether the instance allows each and whether the Space uses it",
                     "input": space, "output": crate::schemas::space_features()},
                 "spaces.set_features": {"kind": "command", "permission": "spaces.manage", "resource": {"type":"spaces.space","id":"space"}, "description": "Choose which of the allowed features the Space uses (an admin's call; it applies to every member)", "reasons": reasons,
-                    "input": {"type":"object","required":["space","features"],"properties":{"space":{"type":"string"},"features":{"type":"array","items":{"type":"string"},"uniqueItems":true}},"additionalProperties":false}, "output": crate::schemas::space_features()},
+                    "input": {"type":"object","required":["space","features"],"properties":{"space":{"type":"string"},"features":{"type":"array","items":{"type":"string"}}},"additionalProperties":false}, "output": crate::schemas::space_features()},
                 "spaces.leave": {"kind": "command", "permission": "spaces.read", "resource": {"type":"spaces.space","id":"space"}, "description": "Leave a Space", "reasons": reasons,
                     "input": space, "output": crate::schemas::done()}
             }
@@ -178,9 +187,12 @@ impl Plugin for Spaces {
             let me = tx.who().subject.clone();
             let mut out = vec![json!({"id": PERSONAL, "name": "My Space", "builtin": true, "role": "admin"})];
             let mut mine = vec![];
-            for m in tx.query(SPACE_MEMBERS, &Query::new().eq("subject", me.as_str()).limit(500))?.items {
+            let settings = tx.settings();
+            for m in all(tx, SPACE_MEMBERS, Query::new().eq("subject", me.as_str()))? {
                 if let Some(s) = tx.get(SPACES, text(&m.body, "space"))? {
-                    mine.push(json!({"id": s.id, "name": s.body["name"], "builtin": false, "role": m.body["access_level"]}));
+                    let on = enabled(&s, &settings);
+                    let off: Vec<&str> = SCOPED.iter().map(|(f, _, _)| *f).filter(|f| !on.iter().any(|o| o == f)).collect();
+                    mine.push(json!({"id": s.id, "name": s.body["name"], "builtin": false, "role": m.body["access_level"], "off": off}));
                 }
             }
             mine.sort_by(|a, b| text(a, "name").to_lowercase().cmp(&text(b, "name").to_lowercase()));
@@ -211,17 +223,17 @@ impl Plugin for Spaces {
         b.op("spaces.delete", |tx, i| {
             let id = text(&i, "space");
             require_role(tx, id, &["admin"])?;
-            let held = tx.query("projects.projects", &Query::new().eq("space", id).limit(1000))?.items;
+            let held = all(tx, "projects.projects", Query::new().eq("space", id))?;
             if !held.is_empty() {
                 if i["cascade"] != true {
                     return Err(Error::reason(Category::Conflict, "spaces.not_empty", &format!("It holds {} project{}. Move them elsewhere, or delete the Space together with them.", held.len(), if held.len() == 1 { "" } else { "s" })));
                 }
                 // the admin of a Space owns its projects, so the ordinary delete (with its cleanup) is allowed
                 for p in held {
-                    tx.call("projects.delete", json!({"project": p.id}))?;
+                    tx.import("projects", "projects.delete", json!({"project": p.id}))?;
                 }
             }
-            let members = tx.query(SPACE_MEMBERS, &Query::new().eq("space", id).limit(500))?.items;
+            let members = all(tx, SPACE_MEMBERS, Query::new().eq("space", id))?;
             // the members are removed in this very request, so each is told directly instead of through the Scope
             for m in members {
                 tx.emit("spaces.deleted", Audience::subject(text(&m.body, "subject")), json!({"space": id}))?;
@@ -232,8 +244,8 @@ impl Plugin for Spaces {
         });
         b.op("spaces.members", |tx, i| {
             let id = text(&i, "space");
-            let all = tx.query(SPACE_MEMBERS, &Query::new().eq("space", id).asc("subject").limit(500))?;
-            let rows: Vec<Value> = all.items.iter().map(|d| json!({"subject": d.body["subject"], "role": d.body["access_level"], "display": d.body["display"]})).collect();
+            let rows = all(tx, SPACE_MEMBERS, Query::new().eq("space", id).asc("subject"))?;
+            let rows: Vec<Value> = rows.iter().map(|d| json!({"subject": d.body["subject"], "role": d.body["access_level"], "display": d.body["display"]})).collect();
             Ok(json!({"members": rows}))
         });
         b.op("spaces.share", |tx, i| {
@@ -269,7 +281,9 @@ impl Plugin for Spaces {
             require_role(tx, id, &["admin"])?;
             let s = tx.get(SPACES, id)?.ok_or_else(|| Error::not_found("space"))?;
             let ok = allowed(&tx.settings());
-            let chosen: Vec<String> = i["features"].as_array().cloned().unwrap_or_default().iter().filter_map(|x| x.as_str().map(String::from)).collect();
+            let mut chosen: Vec<String> = i["features"].as_array().cloned().unwrap_or_default().iter().filter_map(|x| x.as_str().map(String::from)).collect();
+            chosen.sort();
+            chosen.dedup();
             if let Some(bad) = chosen.iter().find(|c| !ok.contains(&c.as_str())) {
                 return Err(Error::invalid("features", &format!("{bad} is not a feature this instance lets Spaces use")));
             }

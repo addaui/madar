@@ -2,7 +2,6 @@
 //! What must hold in any release: a picture lives as long as something that is kept shows it; a list, a cascade or an export is complete or
 //! says it is not; a limit holds on every way in. What is left behind is read from the file itself.
 //!
-//! The checks marked `ignore` are the ones the baseline fails; run them with `-- --include-ignored`. The mark goes when the fix comes.
 
 mod support;
 use nuah_kernel::Identity;
@@ -55,7 +54,6 @@ fn without(text: &str) -> Value {
 }
 
 #[test]
-#[ignore = "Madar 0.3.0 fails this: the sweep deletes a picture that a release still shows"]
 fn a_pinned_page_keeps_its_picture_after_a_live_edit_and_a_sweep() {
     let mut wrong = vec![];
     for in_project in [false, true] {
@@ -83,7 +81,6 @@ fn a_pinned_page_keeps_its_picture_after_a_live_edit_and_a_sweep() {
 }
 
 #[test]
-#[ignore = "Madar 0.3.0 fails this: the sweep deletes a picture that a version still shows"]
 fn an_older_version_keeps_its_picture_and_can_be_restored_after_a_sweep() {
     let mut wrong = vec![];
     for named in [false, true] {
@@ -106,7 +103,6 @@ fn an_older_version_keeps_its_picture_and_can_be_restored_after_a_sweep() {
 }
 
 #[test]
-#[ignore = "Madar 0.3.0 fails this: deleting the page deletes the picture its release still shows"]
 fn a_release_outlives_its_page_whole_or_not_at_all() {
     let b = bench(&[]);
     let al = who("alice");
@@ -118,6 +114,84 @@ fn a_release_outlives_its_page_whole_or_not_at_all() {
     b.w.settle();
     if b.w.public("shares.open", json!({"id": share})).is_ok() {
         b.shared_picture(&share, &f, "old.png").unwrap();
+    }
+}
+
+/// Where a file stands: can its owner see it, and are its bytes still kept?
+fn stands(b: &Bench, me: &Identity, f: &str) -> (bool, bool) {
+    let (seen, s) = (b.w.call(me, "files.info", json!({"id": f})).is_ok(), b.store());
+    assert_eq!(s.get("files.files", f).is_some(), s.get("files-db.blobs", f).is_some(), "a record and its bytes go together");
+    (seen, s.get("files-db.blobs", f).is_some())
+}
+/// Something else is deleted, which is when old removed files are looked at.
+fn stir(b: &Bench, me: &Identity) {
+    let p = id(&b.w.ok(me, "pages.create", json!({"title": "Other"})));
+    b.w.ok(me, "pages.delete", json!({"id": p}));
+    b.w.settle();
+}
+
+#[test]
+fn a_removed_file_is_out_of_sight_at_once_and_its_bytes_go_a_month_later() {
+    let b = bench(&[]);
+    let al = who("alice");
+    let f = b.upload(&al, "a.png", None);
+    let page = id(&b.w.ok(&al, "pages.create", json!({"title": "News", "body": with_picture("x", &f)})));
+    b.w.settle();
+    assert_eq!(b.w.call(&al, "files.remove", json!({"id": f})).unwrap_err().reason.as_deref(), Some("files.in_use"));
+    b.w.ok(&al, "pages.delete", json!({"id": page}));
+    b.w.settle();
+    assert_eq!(stands(&b, &al, &f), (false, true), "removed, not deleted");
+    assert_eq!(b.w.ok(&al, "files.list", json!({}))["files"], json!([]));
+    // showing it again brings it back
+    let again = id(&b.w.ok(&al, "pages.create", json!({"title": "Again", "body": with_picture("x", &f)})));
+    b.w.settle();
+    assert_eq!(stands(&b, &al, &f), (true, true));
+    b.w.ok(&al, "pages.delete", json!({"id": again}));
+    b.w.settle();
+    b.w.clock.advance(29 * DAY);
+    stir(&b, &al);
+    assert_eq!(stands(&b, &al, &f), (false, true));
+    b.w.clock.advance(2 * DAY);
+    stir(&b, &al);
+    assert_eq!(stands(&b, &al, &f), (false, false));
+}
+
+#[test]
+fn nothing_is_deleted_for_good_while_that_is_switched_off() {
+    let b = bench(&[("@madar/files", json!({"never_purge": true, "keep_removed_days": 0}))]);
+    let al = who("alice");
+    let f = b.upload(&al, "a.png", None);
+    b.w.ok(&al, "files.remove", json!({"id": f}));
+    b.sweep(&al);
+    stir(&b, &al);
+    assert_eq!(stands(&b, &al, &f), (false, true));
+}
+
+#[test]
+fn a_file_of_a_release_goes_when_the_release_does() {
+    for in_project in [false, true] {
+        let b = bench(&[]);
+        let al = who("alice");
+        let p = b.project(&al, "Site", None);
+        let f = b.upload(&al, "a.png", in_project.then_some(p.as_str()));
+        let (prefix, mut at) = if in_project { ("knowledge", json!({"project": p})) } else { ("pages", json!({})) };
+        at["title"] = json!("News");
+        at["body"] = with_picture("x", &f);
+        let page = id(&b.w.ok(&al, &format!("{prefix}.create"), at));
+        let mut s = json!({"page": page});
+        if in_project { s["project"] = json!(p); }
+        let share = id(&b.w.ok(&al, "shares.create_page", s));
+        // the page goes, or its whole project: the release stays whole
+        if in_project { b.w.ok(&al, "projects.delete", json!({"project": p})); } else { b.w.ok(&al, "pages.delete", json!({"id": page})); }
+        b.w.settle();
+        b.w.clock.advance(365 * DAY);
+        stir(&b, &al);
+        b.shared_picture(&share, &f, "a.png").unwrap_or_else(|e| panic!("in a project: {in_project}: {e}"));
+        b.w.ok(&al, "shares.revoke", json!({"id": share}));
+        b.w.settle();
+        b.w.clock.advance(31 * DAY);
+        stir(&b, &al);
+        assert_eq!(stands(&b, &al, &f), (false, false), "in a project: {in_project}");
     }
 }
 
@@ -139,7 +213,6 @@ fn delete_space_with_projects(n: usize) {
     }
 }
 #[test]
-#[ignore = "Madar 0.3.0 fails this: the 1,001st project is left in no Space"]
 fn deleting_a_space_with_1001_projects_is_complete_or_refused() {
     delete_space_with_projects(1001);
 }
@@ -159,7 +232,6 @@ fn count_and_list_projects(n: usize) {
     assert!(got["projects"].as_array().unwrap().len() == n || says_more(&got), "{} of {n} projects listed, and nothing says so", got["projects"].as_array().unwrap().len());
 }
 #[test]
-#[ignore = "Madar 0.3.0 fails this: counts and lists only 1,000 projects"]
 fn a_space_that_is_not_empty_says_how_many_projects_it_holds() {
     count_and_list_projects(1001);
 }
@@ -200,7 +272,6 @@ fn list_and_delete_members(n: usize) {
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 #[test]
-#[ignore = "Madar 0.3.0 fails this: the 501st member is not listed, not told and not removed"]
 fn a_space_with_501_members_is_listed_and_deleted_whole() {
     list_and_delete_members(501);
 }
@@ -217,7 +288,6 @@ fn list_own_projects(n: usize) {
     assert!(got["projects"].as_array().unwrap().len() == n || says_more(&got), "{} of {n} listed, and nothing says so", got["projects"].as_array().unwrap().len());
 }
 #[test]
-#[ignore = "Madar 0.3.0 fails this: lists only 500"]
 fn a_person_with_501_own_projects_sees_them_all() {
     list_own_projects(501);
 }
@@ -241,7 +311,6 @@ fn publish_space(n: usize) {
     }
 }
 #[test]
-#[ignore = "Madar 0.3.0 fails this: publishes only 200 projects"]
 fn a_space_site_with_201_projects_shows_a_page_of_each() {
     publish_space(201);
 }
@@ -261,7 +330,6 @@ fn export_comments(n: usize) {
     assert!(g == n || says_more(&got), "{g} of {n} comments exported, and nothing says so");
 }
 #[test]
-#[ignore = "Madar 0.3.0 fails this: exports only 200 comments of a task"]
 fn an_export_holds_all_201_comments_of_a_task() {
     export_comments(201);
 }
@@ -272,7 +340,6 @@ fn export_comments_at_the_size_that_fits() {
 
 /// Seven comments of one millisecond, read three at a time, the way a client pages: ask again with the cursor the answer gave.
 #[test]
-#[ignore = "Madar 0.3.0 fails this: the next page skips comments of the same millisecond"]
 fn comments_of_the_same_moment_are_all_reached_page_by_page() {
     page_through(0);
 }
@@ -305,7 +372,6 @@ fn active(s: &Store, p: &str) -> usize {
 }
 
 #[test]
-#[ignore = "Madar 0.3.0 fails this: restoring, and finishing a repeating task, pass the limit"]
 fn a_full_project_takes_no_task_by_any_way() {
     let b = bench(&[("@madar/quota", json!({"max_tasks": 2}))]);
     let al = who("alice");
@@ -330,7 +396,6 @@ fn a_full_project_takes_no_task_by_any_way() {
 
 /// One place is left; one person creates while another restores. Twenty rounds, both starting at the same moment.
 #[test]
-#[ignore = "Madar 0.3.0 fails this: restoring passes the limit"]
 fn creating_and_restoring_at_once_never_take_the_same_last_place() {
     let b = bench(&[("@madar/quota", json!({"max_tasks": 2}))]);
     let al = who("alice");
@@ -365,4 +430,30 @@ fn two_creates_at_once_never_take_the_same_last_place() {
         std::thread::scope(|s| for _ in 0..2 { s.spawn(|| { gate.wait(); let _ = b.w.call(&al, "tasks.create", json!({"project": p, "title": "New"})); }); });
         assert_eq!(active(&b.store(), &p), 2);
     }
+}
+
+/// The same for the thread itself: pages of three over ten comments made in one moment and ten made later, none skipped and none twice.
+#[test]
+fn a_thread_is_read_whole_page_by_page_whatever_the_times() {
+    let b = bench(&[]);
+    let al = who("alice");
+    let p = b.project(&al, "Home", None);
+    let t = id(&b.w.ok(&al, "tasks.create", json!({"project": p, "title": "Talk"})));
+    let mut made = vec![];
+    for n in 0..20 {
+        made.push(id(&b.w.call(&al, "discussion.add", json!({"project": p, "task": t, "body": format!("c{n}")})).unwrap()));
+        if n >= 10 { b.w.clock.advance(1000); }
+    }
+    let mut seen: Vec<String> = vec![];
+    let mut ask = json!({"project": p, "task": t, "limit": 3});
+    for _ in 0..20 {
+        let got = b.w.ok(&al, "discussion.list", ask.clone());
+        seen.extend(got["comments"].as_array().unwrap().iter().map(id));
+        if got["next"].is_null() { break; }
+        ask["after"] = got["next"].clone();
+    }
+    assert_eq!(seen.len(), 20, "each one once");
+    made.sort();
+    seen.sort();
+    assert_eq!(seen, made);
 }

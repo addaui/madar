@@ -29,7 +29,7 @@ fn check_target(tx: &mut Tx, project: &str, kind: &str, id: &str) -> Result<()> 
     if kind == "task" {
         tx.call("tasks.get", json!({"project": project, "id": id}))?;
     } else {
-        tx.call("knowledge.get", json!({"project": project, "id": id}))?;
+        tx.import("pages", "knowledge.get", json!({"project": project, "id": id}))?;
     }
     Ok(())
 }
@@ -52,11 +52,12 @@ impl Plugin for Discussion {
     }
     fn manifest(&self) -> Manifest {
         let pr = json!({"type":"string"});
-        manifest(json!({
+        manifest_stoppable(json!({
             "id": "@madar/discussion", "version": "0.3.0", "name": "Discussion", "namespaces": ["discussion"],
             "description": "Comments on tasks and pages with threads (one level of replies), and updates",
             "provides": [{"extension_point": "timeline.source", "optional": true}, {"extension_point": "editor.element", "optional": true, "data": {"kinds": []}}],
-            "requires": {"plugins": ["@madar/projects", "@madar/tasks"], "capabilities": ["emit", "call"]},
+            "requires": {"plugins": ["@madar/projects", "@madar/tasks"], "capabilities": ["emit", "call:@madar/projects:projects.get", "call:@madar/tasks:tasks.get"]},
+            "imports": {"pages": {"plugin": "@madar/pages", "version": ">=0.1, <1", "operations": ["knowledge.get"], "optional": true}},
             // comments on a block, as a margin action, when an editor is on (ADR 0094)
             "browser": {"editor.element": "index.js"},
             "data": {"schema": schema(include_str!("../schema/discussion.json"))},
@@ -67,8 +68,8 @@ impl Plugin for Discussion {
                     "input": {"type":"object","required":["project","body"],"properties":{"project":pr,"task":pr,"page":pr,"block":{"type":"string","minLength":1,"maxLength":40},"body":{"type":["string","object"]},"kind":{"enum":["comment","update"]},"parent":{"type":["string","null"]}},"additionalProperties":false},
                     "output": {"type":"object","required":["id","body"]}},
                 "discussion.list": {"kind": "query", "description": "The comments on a task or page; roots only with roots=true, or the replies of one thread with parent", "permission": "projects.read", "resource": {"type":"projects.project","id":"project"},
-                    "input": {"type":"object","required":["project"],"properties":{"project":pr,"task":pr,"page":pr,"block":{"type":"string","minLength":1,"maxLength":40},"roots":{"type":"boolean"},"parent":pr,"before":{"type":"integer"},"limit":{"type":"integer","minimum":1,"maximum":500}},"additionalProperties":false},
-                    "output": {"type":"object","required":["comments"]}},
+                    "input": {"type":"object","required":["project"],"properties":{"project":pr,"task":pr,"page":pr,"block":{"type":"string","minLength":1,"maxLength":40},"roots":{"type":"boolean"},"parent":pr,"before":{"type":"integer"},"after":{"type":"string","maxLength":200,"description":"`next` of the page before"},"limit":{"type":"integer","minimum":1,"maximum":500}},"additionalProperties":false},
+                    "output": {"type":"object","required":["comments"],"properties":{"comments":{"type":"array"},"next":{"type":["string","null"]}}}},
                 "discussion.block_counts": {"kind": "query", "description": "How many threads each block of a page has", "permission": "projects.read", "resource": {"type":"projects.project","id":"project"},
                     "input": {"type":"object","required":["project","page"],"properties":{"project":pr,"page":pr},"additionalProperties":false},
                     "output": {"type":"object","required":["counts"]}},
@@ -77,7 +78,7 @@ impl Plugin for Discussion {
                     "input": {"type":"object","required":["project","id"],"properties":{"project":pr,"id":pr},"additionalProperties":false}}
             },
             "listeners": [{"id": "discussion.cleanup", "on": ["tasks.removed", "projects.deleted", "pages.*"], "handler": "discussion.cleanup"}]
-        }))
+        }), "discussion.")
     }
 
     fn bind(&self, b: &mut Bindings) {
@@ -137,22 +138,32 @@ impl Plugin for Discussion {
             if let Some(b) = i.get("before").and_then(|b| b.as_i64()) {
                 q = q.lt("at", b);
             }
-            let page = tx.query(COMMENTS, &q.asc("at").limit(limit))?;
+            let mut rows: Vec<Doc> = vec![];
+            if let Some(c) = i.get("after").and_then(|a| a.as_str()) {
+                // the rest of the moment the page before stopped in, then what came later
+                let (at, id) = cursor_of("after", c)?;
+                rows = all(tx, COMMENTS, q.clone().eq("at", at))?;
+                rows.retain(|d| d.id > id);
+                q = q.gt("at", at);
+            }
+            rows.extend(tx.query(COMMENTS, &q.asc("at").limit(limit + 1))?.items);
+            let next = if rows.len() > limit { cursor(&rows[limit - 1].body["at"], &rows[limit - 1].id) } else { Value::Null };
+            rows.truncate(limit);
             let me = tx.who().subject.clone();
             let manage = tx.call("projects.get", json!({"project": project}))?["can"].as_array().is_some_and(|c| c.iter().any(|x| x == "projects.manage"));
-            let rows: Vec<Value> = page.items.iter().map(|d| {
+            let rows: Vec<Value> = rows.iter().map(|d| {
                 let mut v = view(d);
                 v["can_remove"] = json!(manage || text(&d.body, "author") == me);
                 v
             }).collect();
-            Ok(json!({"comments": rows}))
+            Ok(json!({"comments": rows, "next": next}))
         });
         b.op("discussion.block_counts", |tx, i| {
             let (project, page) = (text(&i, "project").to_string(), text(&i, "page").to_string());
             check_target(tx, &project, "page", &page)?;
-            let rows = tx.query(COMMENTS, &Query::new().eq("page", page.as_str()).eq("parent", Value::Null).limit(500))?;
+            let rows = all(tx, COMMENTS, Query::new().eq("page", page.as_str()).eq("parent", Value::Null))?;
             let mut counts = serde_json::Map::new();
-            for d in rows.items {
+            for d in rows {
                 if let Some(b) = d.body.get("block").and_then(|b| b.as_str()) {
                     let n = counts.get(b).and_then(|n| n.as_u64()).unwrap_or(0) + 1;
                     counts.insert(b.to_string(), json!(n));
@@ -165,8 +176,15 @@ impl Plugin for Discussion {
             let (project, tt, id) = (text(&i, "project"), text(&i["target"], "type"), text(&i["target"], "id"));
             let field = match tt { "tasks.task" => "task", "pages.page" => "page", _ => return Ok(json!({"items": []})) };
             let before = i["before"].as_i64().unwrap_or(i64::MAX);
-            let page = tx.query(COMMENTS, &Query::new().eq(field, id).eq("project", project).eq("parent", Value::Null).lt("at", before).desc("at").limit(i["limit"].as_u64().unwrap_or(30) as usize))?;
-            Ok(json!({"items": page.items.iter().map(|d| json!({"at": d.body["at"], "source": "discussion", "kind": d.body["kind"], "block": d.body.get("block").cloned().unwrap_or(Value::Null), "id": d.id, "actor": d.body["author"],
+            let (q, limit) = (Query::new().eq(field, id).eq("project", project).eq("parent", Value::Null), i["limit"].as_u64().unwrap_or(30) as usize);
+            let mut rows: Vec<Doc> = vec![];
+            if let Some(tie) = i["tie"].as_str() {
+                rows = all(tx, COMMENTS, q.clone().eq("at", before))?;
+                rows.retain(|d| d.id.as_str() > tie);
+            }
+            rows.extend(tx.query(COMMENTS, &q.lt("at", before).desc("at").limit(limit))?.items);
+            rows.truncate(limit);
+            Ok(json!({"items": rows.iter().map(|d| json!({"at": d.body["at"], "source": "discussion", "kind": d.body["kind"], "block": d.body.get("block").cloned().unwrap_or(Value::Null), "id": d.id, "actor": d.body["author"],
                 "actor_display": d.body["author_display"], "body": d.body["body"], "reply_count": d.body.get("reply_count").cloned().unwrap_or(json!(0)),
                 "participants": d.body.get("participants").cloned().unwrap_or_else(|| json!([]))})).collect::<Vec<_>>()}))
         });
@@ -177,9 +195,8 @@ impl Plugin for Discussion {
             if !manage && text(&c.body, "author") != tx.who().subject {
                 return Err(Error::reason(Category::Denied, "discussion.not_yours", "Only the author or the project owner can remove a comment"));
             }
-            let replies = tx.query(COMMENTS, &Query::new().eq("parent", c.id.as_str()).limit(1000))?;
-            for r in replies.items {
-                tx.delete(COMMENTS, &r.id)?;
+            for r in all(tx, COMMENTS, Query::new().eq("parent", c.id.as_str()))? {
+                drop_with(tx, &r)?;
             }
             if let Some(pid) = c.body["parent"].as_str() {
                 if let Some(root) = tx.get(COMMENTS, pid)? {
@@ -213,13 +230,19 @@ impl Plugin for Discussion {
 }
 
 fn purge(tx: &mut Tx, field: &str, value: &str) -> Result<()> {
-    loop {
-        let page = tx.query(COMMENTS, &Query::new().eq(field, value).limit(200))?;
-        if page.items.is_empty() {
-            return Ok(());
-        }
-        for c in page.items {
-            tx.delete(COMMENTS, &c.id)?;
-        }
+    for c in all(tx, COMMENTS, Query::new().eq(field, value))? {
+        drop_with(tx, &c)?;
     }
+    Ok(())
+}
+
+/// A comment goes because what it belongs to does. What it referred to is let go of too.
+fn drop_with(tx: &mut Tx, c: &Doc) -> Result<()> {
+    tx.delete(COMMENTS, &c.id)?;
+    if c.body["body"].is_object() {
+        let project = text(&c.body, "project");
+        tx.emit("discussion.removed", Audience::scope("projects.members", project), json!({"project": project, "task": c.body["task"], "page": c.body["page"], "comment": c.id, "cascade": true,
+            "refs": richtext::refs_for("discussion.comment", &c.id, "", &Value::Null)}))?;
+    }
+    Ok(())
 }

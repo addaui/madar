@@ -180,7 +180,7 @@ impl Plugin for Projects {
                 "projects.get": {"kind": "query", "description": "One project", "resource": {"type":"projects.project","id":"project"}, "permission": "projects.read",
                     "input": {"type":"object","required":["project"],"properties":{"project":{"type":"string"}},"additionalProperties":false},
                     "output": project_out, "affordances": {"type":"projects.project","id":"id"}},
-                "projects.update": {"kind": "command", "description": "Rename a project or change its columns", "resource": {"type":"projects.project","id":"project"}, "permission": "projects.manage",
+                "projects.update": {"kind": "command", "hooks": {"before": {"reads": ["project", "statuses"], "veto": true}}, "description": "Rename a project or change its columns", "resource": {"type":"projects.project","id":"project"}, "permission": "projects.manage",
                                         "reasons": {"projects.key_taken": "Another project already uses that key"},
                                         "input": {"type":"object","required":["project"],"properties":{"project":{"type":"string"},"name":{"type":"string","minLength":1,"maxLength":100},"key":{"type":"string","maxLength":6},"statuses":statuses,"attributes":attrs,"expected_rev":{"type":"integer","minimum":1}},"additionalProperties":false},
                     "output": project_out, "affordances": {"type":"projects.project","id":"id"}},
@@ -244,14 +244,14 @@ impl Plugin for Projects {
         b.op("projects.list", |tx, _| {
             let me = tx.who().subject.clone();
             let mut found: std::collections::BTreeMap<String, Doc> = Default::default();
-            for m in tx.query(MEMBERS, &Query::new().eq("subject", me.as_str()).limit(500))?.items {
+            for m in all(tx, MEMBERS, Query::new().eq("subject", me.as_str()))? {
                 if let Some(p) = tx.get(PROJECTS, text(&m.body, "project"))? {
                     found.insert(p.id.clone(), p);
                 }
             }
             // and every project in a Space the person is in
-            for m in tx.query(SPACE_MEMBERS, &Query::new().eq("subject", me.as_str()).limit(500))?.items {
-                for p in tx.query(PROJECTS, &Query::new().eq("space", text(&m.body, "space")).limit(1000))?.items {
+            for m in all(tx, SPACE_MEMBERS, Query::new().eq("subject", me.as_str()))? {
+                for p in all(tx, PROJECTS, Query::new().eq("space", text(&m.body, "space")))? {
                     found.entry(p.id.clone()).or_insert(p);
                 }
             }
@@ -371,13 +371,13 @@ impl Plugin for Projects {
             let id = text(&i, "project");
             let p = tx.get(PROJECTS, id)?.ok_or_else(|| Error::not_found("project"))?;
             let mut rows: std::collections::BTreeMap<String, Value> = Default::default();
-            for d in tx.query(MEMBERS, &Query::new().eq("project", id).asc("subject").limit(500))?.items {
+            for d in all(tx, MEMBERS, Query::new().eq("project", id).asc("subject"))? {
                 rows.insert(text(&d.body, "subject").to_string(), json!({"subject": d.body["subject"], "level": d.body["access_level"], "display": d.body["display"], "via": "project"}));
             }
             // everyone in the project's Space is in the project too, at the level the Space gives (never lower than their own row)
             let space = space_of(&p.body);
             if space != PERSONAL {
-                for m in tx.query(SPACE_MEMBERS, &Query::new().eq("space", space).limit(500))?.items {
+                for m in all(tx, SPACE_MEMBERS, Query::new().eq("space", space))? {
                     let (who, level) = (text(&m.body, "subject").to_string(), spaces::level_for(text(&m.body, "access_level")));
                     match rows.get_mut(&who) {
                         Some(row) if rank(text(row, "level")) >= rank(level) => {}
@@ -395,14 +395,8 @@ impl Plugin for Projects {
         });
         b.listener("projects.cleanup", |tx, d| {
             let id = text(&d.event.data, "project");
-            loop {
-                let page = tx.query(MEMBERS, &Query::new().eq("project", id).limit(200))?;
-                if page.items.is_empty() {
-                    break;
-                }
-                for m in page.items {
-                    tx.delete(MEMBERS, &m.id)?;
-                }
+            for m in all(tx, MEMBERS, Query::new().eq("project", id))? {
+                tx.delete(MEMBERS, &m.id)?;
             }
             Ok(())
         });

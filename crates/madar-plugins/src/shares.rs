@@ -12,8 +12,9 @@
 //!
 //! [ADR 0084]: https://docs.addaui.com/nuah/adr/0084-pages-and-spaces-are-shared-through-releases-with-an-audience-one-face-reads-them-at-share-paths-and-subdomains/
 
+use crate::content::richtext;
 use crate::files::FILES;
-use crate::pages::PAGES;
+use crate::pages::{self, PAGES};
 use crate::projects::PROJECTS;
 use crate::spaces;
 use crate::util::*;
@@ -64,7 +65,11 @@ fn item_of(d: &Doc, project_name: Value) -> Value {
            "folder": b.get("folder").cloned().unwrap_or(json!(false)), "body": b["body"], "settings": b.get("settings").cloned().unwrap_or_else(|| json!({})), "rev": d.rev})
 }
 
-/// The pages a share covers, as they are now.
+fn too_big() -> Error {
+    Error::reason(Category::Invalid, "shares.too_big", "A share holds at most 2,000 pages")
+}
+
+/// The pages a share covers, as they are now. More than a share may hold is refused, so nobody takes a part for the whole.
 fn collect_live(tx: &Tx, share: &Doc) -> Result<Vec<Value>> {
     let b = &share.body;
     let mut out: Vec<Value> = vec![];
@@ -75,6 +80,10 @@ fn collect_live(tx: &Tx, share: &Doc) -> Result<Vec<Value>> {
             Some(p) => d.body["project"].as_str() == Some(p),
             None => d.body["project"].is_null() && text(&d.body, "owner") == owner,
         };
+        // a project that is gone takes what was shown of it along
+        if project.is_some_and(|p| !tx.get(PROJECTS, p).is_ok_and(|d| d.is_some())) {
+            return Ok(out);
+        }
         let Some(root) = tx.get(PAGES, text(b, "page"))?.filter(|d| ok(d)) else { return Ok(out) };
         let mut root_item = item_of(&root, Value::Null);
         root_item["parent"] = Value::Null;
@@ -82,9 +91,9 @@ fn collect_live(tx: &Tx, share: &Doc) -> Result<Vec<Value>> {
         if b["include_children"] == true {
             let mut queue = vec![root.id.clone()];
             while let Some(id) = queue.pop() {
-                for c in tx.query(PAGES, &Query::new().eq("parent", id.as_str()).limit(500))?.items.into_iter().filter(|c| ok(c)) {
+                for c in all(tx, PAGES, Query::new().eq("parent", id.as_str()))?.into_iter().filter(|c| ok(c)) {
                     if out.len() >= MAX_PAGES {
-                        return Ok(out);
+                        return Err(too_big());
                     }
                     queue.push(c.id.clone());
                     out.push(item_of(&c, Value::Null));
@@ -92,10 +101,10 @@ fn collect_live(tx: &Tx, share: &Doc) -> Result<Vec<Value>> {
             }
         }
     } else {
-        for p in tx.query(PROJECTS, &Query::new().eq("space", text(b, "space")).limit(200))?.items {
-            for d in tx.query(PAGES, &Query::new().eq("project", p.id.as_str()).limit(500))?.items {
+        for p in all(tx, PROJECTS, Query::new().eq("space", text(b, "space")))? {
+            for d in all(tx, PAGES, Query::new().eq("project", p.id.as_str()))? {
                 if out.len() >= MAX_PAGES {
-                    return Ok(out);
+                    return Err(too_big());
                 }
                 out.push(item_of(&d, p.body["name"].clone()));
             }
@@ -115,7 +124,7 @@ fn sig(items: &[Value]) -> String {
 
 fn pinned_items(tx: &Tx, share: &Doc) -> Result<Vec<Value>> {
     let n = share.body["release"].as_i64().unwrap_or(0);
-    Ok(tx.query(SNAPS, &Query::new().eq("rel", rel_key(&share.id, n).as_str()).limit(MAX_PAGES))?.items.into_iter().map(|d| d.body["item"].clone()).collect())
+    Ok(all(tx, SNAPS, Query::new().eq("rel", rel_key(&share.id, n).as_str()))?.into_iter().map(|d| d.body["item"].clone()).collect())
 }
 
 /// What a reader sees: the pinned release, or the pages as they are now.
@@ -140,6 +149,10 @@ fn publish(tx: &mut Tx, share: &Doc) -> Result<i64> {
         tx.put(SNAPS, &format!("{}:{}", rel_key(&share.id, n), text(it, "page")), json!({"share": share.id, "rel": rel_key(&share.id, n), "release": n, "item": it}), Expect::Absent)?;
     }
     tx.put(RELEASES, &rel_key(&share.id, n), json!({"share": share.id, "number": n, "at": now, "by": me, "count": items.len(), "sig": sig(&items)}), Expect::Absent)?;
+    // the pages may change or go; what the release shows must not
+    let files: BTreeSet<String> = items.iter().flat_map(|it| richtext::files_of(&pages::shown(it))).collect();
+    let me = Audience::subject(&tx.who().subject);
+    tx.emit("shares.released", me, json!({"share": share.id, "release": n, "files": files}))?;
     // only the last releases are kept, and never the one a share is pinned to
     let old = n - KEEP_RELEASES;
     if old > 0 && share.body["release"].as_i64() != Some(old) {
@@ -149,17 +162,17 @@ fn publish(tx: &mut Tx, share: &Doc) -> Result<i64> {
 }
 
 fn drop_release(tx: &mut Tx, share: &str, n: i64) -> Result<()> {
-    loop {
-        let page = tx.query(SNAPS, &Query::new().eq("rel", rel_key(share, n).as_str()).limit(200))?;
-        if page.items.is_empty() {
-            break;
+    let mut places: Vec<Value> = vec![];
+    for d in all(tx, SNAPS, Query::new().eq("rel", rel_key(share, n).as_str()))? {
+        let place = d.body["item"]["project"].clone();
+        if !places.contains(&place) {
+            places.push(place);
         }
-        for d in page.items {
-            tx.delete(SNAPS, &d.id)?;
-        }
+        tx.delete(SNAPS, &d.id)?;
     }
     tx.delete(RELEASES, &rel_key(share, n))?;
-    Ok(())
+    let me = Audience::subject(&tx.who().subject);
+    tx.emit("shares.dropped", me, json!({"share": share, "release": n, "places": places}))
 }
 
 fn find_share(tx: &Tx, i: &Value) -> Result<Doc> {
@@ -303,6 +316,10 @@ fn open_impl(tx: &mut Tx, i: &Value, signed: bool) -> Result<Value> {
     let who = signed.then(|| tx.who().subject.clone());
     check_access(tx, &share, who.as_deref(), i["pin"].as_str())?;
     let items = shown_items(tx, &share)?;
+    // the page was deleted, and no release kept it
+    if items.is_empty() && text(&share.body, "kind") == "page" {
+        return Err(Error::not_found("share"));
+    }
     // projects are told apart by a number, never by their id: a reader learns nothing of the instance
     let mut groups: BTreeMap<String, usize> = BTreeMap::new();
     for it in &items {
@@ -322,7 +339,7 @@ fn open_impl(tx: &mut Tx, i: &Value, signed: bool) -> Result<Value> {
     let page = chosen.map(|it| json!({"id": it["page"], "title": it["title"], "icon": it["icon"], "body": it["body"], "settings": it["settings"], "folder": it["folder"]}));
     // the font the page chose, with its faces, so a reader who is not signed in can draw it (ADR 0090); a page of a deployment with no font plugin has none
     let family = page.as_ref().and_then(|p| p["settings"]["font"].as_str()).map(|f| match f { "serif" => "fraunces", "mono" => "jetbrains-mono", other => other }.to_string());
-    let fonts = family.and_then(|f| tx.call("fonts.families", json!({"ids": [f]})).ok()).map(|o| o["families"].clone()).unwrap_or_else(|| json!([]));
+    let fonts = family.and_then(|f| tx.import("fonts", "fonts.families", json!({"ids": [f]})).ok()).map(|o| o["families"].clone()).unwrap_or_else(|| json!([]));
     Ok(json!({"share": {"id": share.id, "kind": share.body["kind"], "title": share.body["title"], "audience": share.body["audience"], "mode": share.body["mode"]}, "tree": tree, "page": page, "elements": elements_of(tx), "fonts": fonts}))
 }
 
@@ -344,7 +361,7 @@ fn file_impl(tx: &mut Tx, i: &Value, signed: bool) -> Result<Value> {
 
 /// What the editor needs to draw a shared page's elements (a reader has no sign-in to ask for them with): the kinds and Runners.
 fn elements_of(tx: &mut Tx) -> Value {
-    tx.call("editor.elements", json!({})).unwrap_or_else(|_| json!({"kinds": [], "runners": []}))
+    tx.import("editor", "editor.elements", json!({})).unwrap_or_else(|_| json!({"kinds": [], "runners": []}))
 }
 
 pub struct Shares;
@@ -362,18 +379,20 @@ impl Plugin for Shares {
             "shares.no_such_person": "Nobody signs in under that name",
             "shares.bad_subdomain": "Use 3 to 40 lowercase letters, digits and hyphens; some names are kept",
             "shares.subdomain_taken": "Another site already uses that name",
-            "shares.exists": "This Space already has a site"
+            "shares.exists": "This Space already has a site",
+            "shares.too_big": "A share holds at most 2,000 pages"
         });
         let read_reasons = json!({
             "shares.pin_required": "This needs a PIN", "shares.bad_pin": "That PIN is not right",
-            "shares.sign_in": "Sign in to read this", "shares.not_for_you": "This was not shared with you"
+            "shares.sign_in": "Sign in to read this", "shares.too_big": "A share holds at most 2,000 pages", "shares.not_for_you": "This was not shared with you"
         });
         let open_in = json!({"type":"object","properties":{"id":{"type":"string"},"subdomain":{"type":"string","maxLength":40},"page":{"type":"string"},"pin":{"type":"string","maxLength":64}},"additionalProperties":false});
         let file_in = json!({"type":"object","required":["file"],"properties":{"id":{"type":"string"},"subdomain":{"type":"string","maxLength":40},"file":{"type":"string"},"pin":{"type":"string","maxLength":64}},"additionalProperties":false});
         manifest(json!({
             "id": "@madar/shares", "version": "0.1.0", "name": "Sharing", "namespaces": ["shares"],
             "description": "Share a page, or a Space as a website, with anyone, people with a PIN, or people with an account; pinned to a release or kept live",
-            "requires": {"plugins": ["@madar/pages", "@madar/spaces", "@madar/files"], "capabilities": ["call"], "extension_points": ["files.store"]},
+            "requires": {"plugins": ["@madar/pages", "@madar/spaces", "@madar/files"], "capabilities": ["emit", "call:@madar/pages:knowledge.get", "call:@madar/pages:pages.get"], "extension_points": ["files.store"]},
+            "imports": {"editor": {"plugin": "@nuah/editor", "version": ">=0.1, <1", "operations": ["editor.elements"], "optional": true}, "fonts": {"plugin": "@nuah/fonts", "version": ">=0.1, <1", "operations": ["fonts.families"], "optional": true}},
             "settings_schema": {"type": "object", "additionalProperties": false, "properties": {
                 "base_domain": {"type": "string", "maxLength": 100, "title": "Base domain for Space sites", "x-tier": "owner", "x-apply": "live",
                     "description": "A Space site is shown at <name>.<this domain>. The operator points *.<this domain> at the server and allows it in the web server's host names."}}},
@@ -381,6 +400,7 @@ impl Plugin for Shares {
             "permissions": {"shares.create": {"description": "Share pages and manage your shares", "default": ["admin", "member"]},
                             "shares.read": {"description": "Read what was shared with the people who are signed in", "default": ["admin", "member", "viewer"]},
                             "shares.allow": {"description": "Allow or stop sharing from an instance that has no sign-in", "default": ["admin"]}},
+            "events": {"shares.released": {}, "shares.dropped": {}},
             "operations": {
                 "shares.options": {"kind": "query", "permission": "shares.create", "description": "What this instance can offer: whether people have accounts, and the base domain of Space sites", "output": crate::schemas::share_options()},
                 "shares.acknowledge": {"kind": "command", "permission": "shares.allow", "description": "An Admin allows sharing from an instance with no sign-in, knowing that anyone who can open its address can use the whole app", "output": crate::schemas::done()},
@@ -396,7 +416,7 @@ impl Plugin for Shares {
                 "shares.update": {"kind": "command", "permission": "shares.create", "description": "Change who may read a share, whether it is pinned or live, or what it includes", "reasons": reasons,
                     "input": {"type":"object","required":["id"],"properties":{"id":{"type":"string"},"audience":audience,"pin":pin,"people":people,"mode":mode,"include_children":{"type":"boolean"},"subdomain":{"type":"string","maxLength":40}},"additionalProperties":false},
                     "output": crate::schemas::share()},
-                "shares.publish": {"kind": "command", "permission": "shares.create", "description": "Pin a share to a new release made now, or to an earlier release", "input": {"type":"object","required":["id"],"properties":{"id":{"type":"string"},"release":{"type":"integer","minimum":1}},"additionalProperties":false},
+                "shares.publish": {"kind": "command", "permission": "shares.create", "description": "Pin a share to a new release made now, or to an earlier release", "reasons": {"shares.too_big": "A share holds at most 2,000 pages"}, "input": {"type":"object","required":["id"],"properties":{"id":{"type":"string"},"release":{"type":"integer","minimum":1}},"additionalProperties":false},
                     "output": crate::schemas::share()},
                 "shares.revoke": {"kind": "command", "permission": "shares.create", "description": "Stop sharing: the link and its releases are gone", "input": id, "output": crate::schemas::done()},
                 "shares.releases": {"kind": "query", "permission": "shares.create", "description": "The releases of a share, newest first", "input": id, "output": crate::schemas::share_releases()},
@@ -428,10 +448,10 @@ impl Plugin for Shares {
             let me = tx.who().subject.clone();
             let mut found = vec![];
             if let Some(p) = i["page"].as_str() {
-                found = tx.query(SHARES, &Query::new().eq("page", p).limit(50))?.items.into_iter().filter(|d| text(&d.body, "created_by") == me).collect();
+                found = all(tx, SHARES, Query::new().eq("page", p))?.into_iter().filter(|d| text(&d.body, "created_by") == me).collect();
             } else if let Some(s) = i["space"].as_str() {
                 if spaces::role_in_tx(tx, s, &me)?.as_deref() == Some("admin") {
-                    found = tx.query(SHARES, &Query::new().eq("space", s).limit(5))?.items;
+                    found = all(tx, SHARES, Query::new().eq("space", s))?;
                 }
             }
             Ok(json!({"shares": found.iter().map(|d| view(d, true)).collect::<Vec<_>>()}))
@@ -522,7 +542,7 @@ impl Plugin for Shares {
         });
         b.op("shares.releases", |tx, i| {
             let share = manage(tx, &i)?;
-            let rows = tx.query(RELEASES, &Query::new().eq("share", share.id.as_str()).desc("number").limit(100))?.items;
+            let rows = all(tx, RELEASES, Query::new().eq("share", share.id.as_str()).desc("number"))?;
             Ok(json!({"releases": rows.iter().map(|d| json!({"number": d.body["number"], "at": d.body["at"], "by": d.body["by"], "count": d.body["count"], "current": d.body["number"] == share.body["release"] && text(&share.body, "mode") == "pinned"})).collect::<Vec<_>>()}))
         });
         b.op("shares.space", |tx, i| {
@@ -540,7 +560,7 @@ impl Plugin for Shares {
         // a deleted Space takes its site with it (safe to repeat: each member is told, and the first delivery already removed it)
         b.listener("shares.cleanup", |tx, d| {
             let space = text(&d.event.data, "space");
-            for s in tx.query(SHARES, &Query::new().eq("space", space).limit(5))?.items {
+            for s in all(tx, SHARES, Query::new().eq("space", space))? {
                 remove_share(tx, &s.id)?;
             }
             Ok(())
@@ -561,7 +581,7 @@ fn finish(tx: &mut Tx, share: Doc) -> Result<Value> {
 }
 
 fn remove_share(tx: &mut Tx, id: &str) -> Result<()> {
-    for r in tx.query(RELEASES, &Query::new().eq("share", id).limit(200))?.items {
+    for r in all(tx, RELEASES, Query::new().eq("share", id))? {
         drop_release(tx, id, r.body["number"].as_i64().unwrap_or(0))?;
     }
     tx.delete(SHARES, id)?;

@@ -6,6 +6,7 @@ import { I18nProvider } from "../../i18n/i18n";
 
 const calls: { op: string; input: unknown }[] = [];
 let failDisable: { reason: string; message: string } | null = null;
+let asked: { id: string; needs: string[]; may: string[] }[] | null = null;
 
 vi.mock("../../api/link", () => ({
   link: {
@@ -23,6 +24,7 @@ vi.mock("../../api/link", () => ({
         };
       }
       if (op === "features.disable" && failDisable && !(input as { cascade?: boolean }).cascade) throw Object.assign(new Error(failDisable.message), failDisable);
+      if (op === "features.enable" && asked && !(input as { accept?: unknown }).accept) throw Object.assign(new Error("asks"), { reason: "features.asks", params: { plugins: asked } });
       return { saved: true, restart_required: true };
     },
   },
@@ -35,7 +37,7 @@ function show() {
   return render(<QueryClientProvider client={client}><I18nProvider lang="en"><Features onClose={() => undefined} /></I18nProvider></QueryClientProvider>);
 }
 
-beforeEach(() => { calls.length = 0; failDisable = null; });
+beforeEach(() => { calls.length = 0; failDisable = null; asked = null; });
 
 describe("the Features page", () => {
   it("shows features as cards, themes not at all, and platform plugins read-only with the reason", async () => {
@@ -65,5 +67,26 @@ describe("the Features page", () => {
     await userEvent.click(screen.getByRole("button", { name: "Switch all off" }));
     await waitFor(() => expect(calls.filter((c) => c.op === "features.disable")).toHaveLength(2));
     expect(calls.filter((c) => c.op === "features.disable")[1]!.input).toEqual({ id: "@nuah/gifs", cascade: true });
+  });
+
+  it("permissions it does not have are shown in words, and only the ones agreed to are given", async () => {
+    asked = [{ id: "@nuah/gifs-giphy", needs: ["call:@nuah/gifs:gifs.search"], may: ["event:@nuah/gifs:gifs.used", "net"] }];
+    show();
+    await userEvent.click(await screen.findByRole("switch", { name: "GIPHY" }));
+    expect(await screen.findByText("Use gifs.search of GIFs, with your rights")).toBeTruthy();
+    expect(screen.queryByText(/Start the app again/)).toBeNull();
+    await userEvent.click(screen.getByRole("checkbox", { name: "Hear about gifs.used from GIFs" }));
+    await userEvent.click(screen.getByRole("button", { name: "Allow and switch on" }));
+    await waitFor(() => expect(calls.filter((c) => c.op === "features.enable")).toHaveLength(2));
+    expect(calls.filter((c) => c.op === "features.enable")[1]!.input).toEqual({ id: "@nuah/gifs-giphy", accept: { "@nuah/gifs-giphy": ["call:@nuah/gifs:gifs.search", "event:@nuah/gifs:gifs.used"] } });
+    expect(await screen.findByText(/Start the app again/)).toBeTruthy();
+  });
+
+  it("saying no to the permissions changes nothing", async () => {
+    asked = [{ id: "@nuah/gifs-giphy", needs: ["net"], may: [] }];
+    show();
+    await userEvent.click(await screen.findByRole("switch", { name: "GIPHY" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+    expect(calls.filter((c) => c.op === "features.enable")).toHaveLength(1);
   });
 });

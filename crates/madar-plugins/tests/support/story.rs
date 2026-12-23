@@ -74,6 +74,8 @@ impl World {
         let mut p = profile_server(path, json!(accounts));
         p.enabled.retain(|e| e != "@nuah/clock-system" && !(fresh && e == "@nuah/ids-random") && e != "@nuah/log-console");
         p.enabled.push("@nuah/clock-fixed".into());
+        // what is removed is deleted for good at once, as every release up to 0.3.0 did, so one story describes them all
+        p.settings.insert("@madar/files".into(), json!({"keep_removed_days": 0}));
         if fresh {
             p.enabled.push("@nuah/ids-sequential".into());
         }

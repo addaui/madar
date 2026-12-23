@@ -121,12 +121,24 @@ fn urgency(priority: i64, due: Option<&str>, today: &str) -> f64 {
 }
 
 fn column(tx: &Tx, project: &str, status: &str, except: Option<&str>) -> Result<Vec<Doc>> {
-    let page = tx.query(TASKS, &Query::new().eq("project", project).eq("status", status).eq("archived", false).eq("parent", Value::Null).asc("position").limit(5000))?;
-    Ok(page.items.into_iter().filter(|d| Some(d.id.as_str()) != except).collect())
+    let rows = all(tx, TASKS, Query::new().eq("project", project).eq("status", status).eq("archived", false).eq("parent", Value::Null).asc("position"))?;
+    Ok(rows.into_iter().filter(|d| Some(d.id.as_str()) != except).collect())
 }
 
 fn end_of(tx: &Tx, project: &str, status: &str) -> Result<f64> {
     Ok(column(tx, project, status, None)?.last().and_then(|d| d.body["position"].as_f64()).map(|p| p + GAP).unwrap_or(GAP))
+}
+
+/// Every way for a task to become active (made new, restored, or the next one of a repeating task) asks here first, in the transaction
+/// that writes it. The plugins that answer `tasks.limit` say how many active tasks the project may hold; the smallest number counts.
+fn take_place(tx: &mut Tx, project: &str) -> Result<()> {
+    let said = tx.extension_call("tasks.limit", json!({"project": project}))?;
+    let Some(max) = said.as_array().into_iter().flatten().filter_map(|a| a["output"]["max"].as_u64()).min() else { return Ok(()) };
+    let eq = |field: &str, value: Value| Cond { field: field.into(), op: Cmp::Eq, value };
+    if tx.count(TASKS, &[eq("project", json!(project)), eq("archived", json!(false))])? >= max {
+        return Err(Error::reason(Category::Conflict, "quota.exceeded", "This project is full").with_params(json!({"max": max})));
+    }
+    Ok(())
 }
 
 /// A finished task that repeats leaves a fresh copy in the first column, due one interval later (ADR 0025).
@@ -137,6 +149,7 @@ fn spawn_next(tx: &mut Tx, p: &Value, done: Doc) -> Result<Doc> {
     if done.body["repeats_into"].is_string() || !done.body["parent"].is_null() {
         return Ok(done);
     }
+    take_place(tx, text(&done.body, "project"))?;
     let today = date_of(tx.now());
     let base = done.body["due"].as_str().filter(|d| *d > today.as_str()).map(String::from).unwrap_or(today);
     let due = add_interval(&base, every, unit);
@@ -166,11 +179,14 @@ impl Plugin for Tasks {
         let aff = json!({"type":"projects.project","id":"project"});
         let date = json!({"type":["string","null"]});
         let proj = json!({"type":"string"});
-        manifest(json!({
+        manifest_stoppable(json!({
             "id": "@madar/tasks", "version": "0.3.0", "name": "Tasks", "namespaces": ["tasks"],
-            "provides": [{"extension_point": "prefs.item", "optional": true}],
+            "provides": [{"extension_point": "prefs.item", "optional": true}, {"extension_point": "appearance.items", "optional": true}],
             "description": "Tasks on a board: columns, order, subtasks, labels, and a Today view",
-            "requires": {"plugins": ["@madar/projects"], "capabilities": ["emit", "call"]},
+            "requires": {"plugins": ["@madar/projects", "@madar/spaces"], "capabilities": ["emit", "call:@madar/projects:projects.get", "call:@madar/projects:projects.list", "call:@madar/projects:projects.members", "call:@madar/spaces:spaces.list"], "extension_points": ["tasks.limit"]},
+            "defines": {"extension_points": {"tasks.limit": {"policy": "many", "on_failure": "stop",
+                "description": "How many active tasks may this project hold? {max}. The smallest answer counts, for a new task, a restored one and the next one of a repeating task.",
+                "input": {"type":"object","required":["project"],"properties":{"project":{"type":"string"}}}, "output": {"type":"object","required":["max"],"properties":{"max":{"type":"integer","minimum":0}}}}}},
             "data": {"schema": schema(include_str!("../schema/tasks.json"))},
             "events": {
                 "tasks.created": {}, "tasks.recurred": {}, "tasks.updated": {}, "tasks.moved": {}, "tasks.removed": {},
@@ -231,10 +247,10 @@ impl Plugin for Tasks {
                 "tasks.labels.remove": {"kind": "command", "output": {"type":"object"}, "description": "Remove a label from a project and from its tasks", "permission": "projects.write", "resource": {"type":"projects.project","id":"project"},
                     "input": {"type":"object","required":["project","id"],"properties":{"project":proj,"id":{"type":"string"}},"additionalProperties":false}}
             },
-            "hooks": [{"stage": "before", "on": "projects.update", "order": 0, "handler": "tasks.guard_columns",
+            "hooks": [{"stage": "before", "on": "projects.update", "order": 0, "handler": "tasks.guard_columns", "access": {"reads": ["project", "statuses"], "veto": true},
                        "reasons": {"tasks.status_in_use": "A column that still holds tasks cannot be removed"}}],
             "listeners": [{"id": "tasks.on_project_event", "on": ["projects.deleted", "projects.unshared"], "handler": "tasks.on_project_event"}]
-        }))
+        }), "tasks.")
     }
 
     fn bind(&self, b: &mut Bindings) {
@@ -244,6 +260,7 @@ impl Plugin for Tasks {
                 json!({"key": "tasks.due_soon_days", "group": "behaviour", "type": "integer", "default": 3, "min": 0, "max": 30, "label": {"en": "Due soon window (days)", "ar": "نافذة الاستحقاق القريب (أيام)"}}),
             ]))
         });
+        b.provide("appearance.items", |_tx, _i| Ok(crate::look::options()));
         b.op("tasks.create", |tx, i| {
             let project = text(&i, "project").to_string();
             let p = project_of(tx, &project)?;
@@ -272,6 +289,7 @@ impl Plugin for Tasks {
             if !description.is_null() {
                 richtext::check("description", &description)?;
             }
+            take_place(tx, &project)?;
             let me = tx.who().subject.clone();
             let now = tx.now();
             let done = status == last_status(&p);
@@ -367,6 +385,9 @@ impl Plugin for Tasks {
             }
             if changes.is_empty() {
                 return Ok(view(&old));
+            }
+            if old.body["archived"] == true && body["archived"] == false {
+                take_place(tx, &project)?;
             }
             let last = last_status(&p);
             let was_done = text(&old.body, "status") == last;
@@ -464,8 +485,8 @@ impl Plugin for Tasks {
         b.op("tasks.remove", |tx, i| {
             let project = text(&i, "project").to_string();
             let t = must_get(tx, &project, text(&i, "id"))?;
-            let subs = tx.query(TASKS, &Query::new().eq("parent", t.id.as_str()).limit(1000))?;
-            let sub_ids: Vec<String> = subs.items.iter().map(|d| d.id.clone()).collect();
+            let subs = all(tx, TASKS, Query::new().eq("parent", t.id.as_str()))?;
+            let sub_ids: Vec<String> = subs.iter().map(|d| d.id.clone()).collect();
             for s in &sub_ids {
                 tx.delete(TASKS, s)?;
             }
@@ -508,9 +529,8 @@ impl Plugin for Tasks {
                 return Err(Error::invalid("sort", "cannot sort by that"));
             };
             q = if i["desc"] == true { q.desc(&field) } else { q.asc(&field) };
-            let q = q.limit(5000);
             let needle = text(&i, "q").to_lowercase();
-            let mut rows: Vec<Doc> = tx.query(TASKS, &q)?.items;
+            let mut rows: Vec<Doc> = all(tx, TASKS, q)?;
             if !needle.is_empty() {
                 rows.retain(|d| text(&d.body, "title").to_lowercase().contains(&needle) || richtext::text_of(d.body.get("description").unwrap_or(&Value::Null)).to_lowercase().contains(&needle));
             }
@@ -526,7 +546,7 @@ impl Plugin for Tasks {
             let p = project_of(tx, &project)?;
             let today = date_of(tx.now());
             let last = last_status(&p);
-            let rows = tx.query(TASKS, &Query::new().eq("project", project.as_str()).eq("archived", false).limit(5000))?.items;
+            let rows = all(tx, TASKS, Query::new().eq("project", project.as_str()).eq("archived", false))?;
             let mut by_status = serde_json::Map::new();
             for s in p["statuses"].as_array().cloned().unwrap_or_default() {
                 by_status.insert(text(&s, "id").to_string(), json!(0));
@@ -560,12 +580,13 @@ impl Plugin for Tasks {
             let today = i.get("today").and_then(|t| t.as_str()).map(String::from).unwrap_or_else(|| date_of(tx.now()));
             let me = tx.who().subject.clone();
             let projects = tx.call("projects.list", json!({}))?;
+            let off = crate::spaces::without(tx, "@madar/tasks")?;
             let mut scored: Vec<(f64, Value)> = vec![];
-            for p in projects["projects"].as_array().cloned().unwrap_or_default() {
+            for p in projects["projects"].as_array().into_iter().flatten().filter(|p| !off.contains(text(p, "space"))) {
                 let pid = text(&p, "id").to_string();
-                let last = last_status(&p);
-                let page = tx.query(TASKS, &Query::new().eq("project", pid.as_str()).eq("assignee", me.as_str()).eq("archived", false).limit(1000))?;
-                for d in page.items.iter().filter(|d| text(&d.body, "status") != last) {
+                let last = last_status(p);
+                let rows = all(tx, TASKS, Query::new().eq("project", pid.as_str()).eq("assignee", me.as_str()).eq("archived", false))?;
+                for d in rows.iter().filter(|d| text(&d.body, "status") != last) {
                     let score = urgency(d.body["priority"].as_i64().unwrap_or(0), d.body["due"].as_str(), &today);
                     let mut v = view(d);
                     v["project_name"] = p["name"].clone();
@@ -582,12 +603,13 @@ impl Plugin for Tasks {
             let today = i.get("today").and_then(|t| t.as_str()).map(String::from).unwrap_or_else(|| date_of(tx.now()));
             let me = tx.who().subject.clone();
             let projects = tx.call("projects.list", json!({}))?;
+            let off = crate::spaces::without(tx, "@madar/tasks")?;
             let mut out = vec![];
-            for p in projects["projects"].as_array().cloned().unwrap_or_default() {
+            for p in projects["projects"].as_array().into_iter().flatten().filter(|p| !off.contains(text(p, "space"))) {
                 let pid = text(&p, "id").to_string();
-                let last = last_status(&p);
-                let page = tx.query(TASKS, &Query::new().eq("project", pid.as_str()).eq("assignee", me.as_str()).eq("archived", false).limit(500))?;
-                for d in page.items.iter().filter(|d| text(&d.body, "status") != last) {
+                let last = last_status(p);
+                let rows = all(tx, TASKS, Query::new().eq("project", pid.as_str()).eq("assignee", me.as_str()).eq("archived", false))?;
+                for d in rows.iter().filter(|d| text(&d.body, "status") != last) {
                     let due = d.body["due"].as_str();
                     let bucket = match due {
                         None => "undated",
@@ -618,15 +640,14 @@ impl Plugin for Tasks {
             Ok(json!({"id": d.id, "name": name, "color": d.body["color"]}))
         });
         b.op("tasks.labels.list", |tx, i| {
-            let page = tx.query(LABELS, &Query::new().eq("project", text(&i, "project")).asc("name").limit(500))?;
-            Ok(json!({"labels": page.items.iter().map(|d| json!({"id": d.id, "name": d.body["name"], "color": d.body["color"]})).collect::<Vec<_>>()}))
+            let rows = all(tx, LABELS, Query::new().eq("project", text(&i, "project")).asc("name"))?;
+            Ok(json!({"labels": rows.iter().map(|d| json!({"id": d.id, "name": d.body["name"], "color": d.body["color"]})).collect::<Vec<_>>()}))
         });
         b.op("tasks.labels.remove", |tx, i| {
             let project = text(&i, "project").to_string();
             let id = text(&i, "id").to_string();
             let l = tx.get(LABELS, &id)?.filter(|l| text(&l.body, "project") == project).ok_or_else(|| Error::not_found("label"))?;
-            let page = tx.query(TASKS, &Query::new().eq("project", project.as_str()).has("labels", id.as_str()).limit(2000))?;
-            for t in page.items {
+            for t in all(tx, TASKS, Query::new().eq("project", project.as_str()).has("labels", id.as_str()))? {
                 let mut body = t.body.clone();
                 body["labels"] = json!(ids_of(&t.body["labels"]).into_iter().filter(|x| *x != id).collect::<Vec<_>>());
                 tx.put(TASKS, &t.id, body, Expect::Rev(t.rev))?;
@@ -658,22 +679,22 @@ impl Plugin for Tasks {
             let project = text(&d.event.data, "project").to_string();
             match d.event.kind.as_str() {
                 "projects.deleted" => {
-                    for coll in [TASKS, LABELS] {
-                        loop {
-                            let page = tx.query(coll, &Query::new().eq("project", project.as_str()).limit(200))?;
-                            if page.items.is_empty() {
-                                break;
-                            }
-                            for t in page.items {
-                                tx.delete(coll, &t.id)?;
-                            }
-                        }
+                    for l in all(tx, LABELS, Query::new().eq("project", project.as_str()))? {
+                        tx.delete(LABELS, &l.id)?;
                     }
+                    // the index, and what counts the files a task shows, are told of each one
+                    for some in all(tx, TASKS, Query::new().eq("project", project.as_str()))?.chunks(200) {
+                        for t in some {
+                            tx.delete(TASKS, &t.id)?;
+                        }
+                        let gone: Vec<Value> = some.iter().map(|t| json!({"kind": "tasks.task", "id": t.id, "removed": true})).collect();
+                        tx.emit("tasks.removed", Audience::scope("projects.members", &project), json!({"project": project, "cascade": true, "entities": gone}))?;
+                    }
+                    tx.delete(COUNTERS, &project)?;
                 }
                 "projects.unshared" => {
                     let who = text(&d.event.data, "subject").to_string();
-                    let page = tx.query(TASKS, &Query::new().eq("project", project.as_str()).eq("assignee", who.as_str()).limit(1000))?;
-                    for t in page.items {
+                    for t in all(tx, TASKS, Query::new().eq("project", project.as_str()).eq("assignee", who.as_str()))? {
                         let mut body = t.body.clone();
                         body["assignee"] = Value::Null;
                         let nd = tx.put(TASKS, &t.id, body, Expect::Rev(t.rev))?;

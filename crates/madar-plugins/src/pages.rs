@@ -103,7 +103,7 @@ fn get(tx: &Tx, s: &Scope, id: &str) -> Result<Doc> {
 }
 
 fn children(tx: &Tx, s: &Scope, parent: &Value) -> Result<Vec<Doc>> {
-    Ok(tx.query(PAGES, &s.query().eq("parent", parent.clone()).asc("position").limit(5000))?.items)
+    all(tx, PAGES, s.query().eq("parent", parent.clone()).asc("position"))
 }
 
 /// How many pages deep this page sits (a root page is 1).
@@ -213,10 +213,10 @@ fn read(tx: &mut Tx, i: &Value, personal: bool) -> Result<Value> {
 
 fn list(tx: &mut Tx, i: &Value, personal: bool) -> Result<Value> {
     let s = Scope::of(tx, i, personal);
-    let page = tx.query(PAGES, &s.query().asc("position").limit(2000))?;
+    let pages = all(tx, PAGES, s.query().asc("position"))?;
     // your own pages of one Space (a page from before Spaces belongs to the default one)
     let want = i.get("space").and_then(|x| x.as_str());
-    Ok(json!({"pages": page.items.iter().filter(|d| want.is_none_or(|w| space_of(&d.body) == w)).map(|d| view(d, false)).collect::<Vec<_>>()}))
+    Ok(json!({"pages": pages.iter().filter(|d| want.is_none_or(|w| space_of(&d.body) == w)).map(|d| view(d, false)).collect::<Vec<_>>()}))
 }
 
 /// Mark the page's present state as a Version before a change, when nobody changed it for ten minutes (or always, with `force`).
@@ -528,7 +528,7 @@ fn elements_ok(v: &Value) -> bool {
 }
 
 /// What a page shows, for the references that keep uploaded files alive: its text and its background image.
-fn shown(b: &Value) -> Value {
+pub fn shown(b: &Value) -> Value {
     let pic = |k: &str| b.get("settings").and_then(|s| s.get(k)).cloned().unwrap_or(Value::Null);
     json!({"type": "doc", "content": [b["body"].clone(), {"type": "background", "attrs": {"src": pic("bg_image")}}, {"type": "background", "attrs": {"src": pic("sheet_image")}}]})
 }
@@ -677,7 +677,7 @@ fn move_page(tx: &mut Tx, i: &Value, personal: bool) -> Result<Value> {
 /// The node types that are tasks (ADR 0075), from what element kinds declare: `{node: {done, due, priority, notes}}` (the names of the
 /// attributes). With no editor, none.
 fn task_nodes(tx: &mut Tx) -> std::collections::BTreeMap<String, Value> {
-    let kinds = tx.call("editor.elements", json!({})).ok().and_then(|b| b["kinds"].as_array().cloned()).unwrap_or_default();
+    let kinds = tx.import("editor", "editor.elements", json!({})).ok().and_then(|b| b["kinds"].as_array().cloned()).unwrap_or_default();
     kinds
         .into_iter()
         .filter(|k| k["task"].is_object())
@@ -687,7 +687,7 @@ fn task_nodes(tx: &mut Tx) -> std::collections::BTreeMap<String, Value> {
 
 /// The element kinds the enabled plugins declare (ADR 0094), by name; none without an editor.
 fn element_kinds(tx: &mut Tx) -> std::collections::BTreeMap<String, Value> {
-    tx.call("editor.elements", json!({})).map(|all| nuah_editor::kinds_of(&all)).unwrap_or_default()
+    tx.import("editor", "editor.elements", json!({})).map(|all| nuah_editor::kinds_of(&all)).unwrap_or_default()
 }
 
 /// Checks a body: its structure, and its elements against their kinds (ADR 0094).
@@ -744,18 +744,19 @@ fn page_tasks(tx: &mut Tx, i: &Value) -> Result<Value> {
             }
         }
     };
-    for d in tx.query(PAGES, &Query::new().eq("owner", me.as_str()).eq("project", Value::Null).limit(2000))?.items {
+    for d in all(tx, PAGES, Query::new().eq("owner", me.as_str()).eq("project", Value::Null))? {
         if want.is_none_or(|w| space_of(&d.body) == w) {
             take(&d, None, &mut rows);
         }
     }
     // a project's pages belong to the Space the project is in
     let projects = tx.call("projects.list", json!({}))?;
+    let off = crate::spaces::without(tx, "@madar/pages")?;
     for p in projects["projects"].as_array().cloned().unwrap_or_default() {
-        if want.is_some_and(|w| text(&p, "space") != w) {
+        if want.is_some_and(|w| text(&p, "space") != w) || off.contains(text(&p, "space")) {
             continue;
         }
-        for d in tx.query(PAGES, &Query::new().eq("project", text(&p, "id")).limit(2000))?.items {
+        for d in all(tx, PAGES, Query::new().eq("project", text(&p, "id")))? {
             take(&d, Some(&p), &mut rows);
         }
     }
@@ -845,12 +846,16 @@ fn remove(tx: &mut Tx, i: &Value, personal: bool) -> Result<Value> {
     let page = get(tx, &s, text(i, "id"))?;
     let all = subtree(tx, &s, &page)?;
     for d in all.iter().rev() {
-        tx.delete(PAGES, &d.id)?;
-        LIVE.remove(tx, &d.id)?;
-        let aud = s.audience();
-        tx.emit("pages.removed", aud, s.event_data(json!({"page": d.id, "title": d.body["title"], "files": richtext::files_of(&shown(&d.body)), "entity": {"kind": KIND, "id": d.id, "removed": true}, "refs": richtext::refs_for(KIND, &d.id, "", &Value::Null)})))?;
+        drop_page(tx, &s, d, false)?;
     }
     Ok(json!({"removed": all.len()}))
+}
+
+/// One page and its history go. `cascade`: because its project did, so nothing is left to keep a record of it in.
+fn drop_page(tx: &mut Tx, s: &Scope, d: &Doc, cascade: bool) -> Result<()> {
+    tx.delete(PAGES, &d.id)?;
+    LIVE.remove(tx, &d.id)?;
+    tx.emit("pages.removed", s.audience(), s.event_data(json!({"page": d.id, "title": d.body["title"], "files": richtext::files_of(&shown(&d.body)), "entity": {"kind": KIND, "id": d.id, "removed": true}, "refs": richtext::refs_for(KIND, &d.id, "", &Value::Null), "cascade": cascade})))
 }
 
 fn search(tx: &mut Tx, i: &Value, personal: bool) -> Result<Value> {
@@ -858,18 +863,18 @@ fn search(tx: &mut Tx, i: &Value, personal: bool) -> Result<Value> {
     let raw = text(i, "q").trim().to_lowercase();
     // `#name` means the tag
     let (q, by_tag) = match raw.strip_prefix('#') { Some(t) => (t.to_string(), true), None => (raw, false) };
-    let page = tx.query(PAGES, &s.query().limit(2000))?;
+    let pages = all(tx, PAGES, s.query())?;
     let tagged = |d: &Doc| d.body["tags"].as_array().is_some_and(|t| t.iter().any(|x| x.as_str().is_some_and(|x| if by_tag { x.to_lowercase() == q } else { x.to_lowercase().contains(&q) })));
-    let hits: Vec<Value> = page.items.iter().filter(|d| d.body.get("folder") != Some(&json!(true)) && ((!by_tag && text(&d.body, "title").to_lowercase().contains(&q)) || tagged(d))).take(30).map(|d| view(d, false)).collect();
+    let hits: Vec<Value> = pages.iter().filter(|d| d.body.get("folder") != Some(&json!(true)) && ((!by_tag && text(&d.body, "title").to_lowercase().contains(&q)) || tagged(d))).take(30).map(|d| view(d, false)).collect();
     Ok(json!({"pages": hits}))
 }
 
 /// The tags in use on these pages, most used first, for suggestions and filtering.
 fn tags(tx: &mut Tx, i: &Value, personal: bool) -> Result<Value> {
     let s = Scope::of(tx, i, personal);
-    let page = tx.query(PAGES, &s.query().limit(2000))?;
+    let pages = all(tx, PAGES, s.query())?;
     let mut count: std::collections::BTreeMap<String, (String, u32)> = Default::default();
-    for d in &page.items {
+    for d in &pages {
         for t in d.body["tags"].as_array().into_iter().flatten().filter_map(|t| t.as_str()) {
             count.entry(t.to_lowercase()).or_insert_with(|| (t.to_string(), 0)).1 += 1;
         }
@@ -1012,16 +1017,28 @@ impl Plugin for Pages {
     fn manifest(&self) -> Manifest {
         let mut ops = ops_for("knowledge", false).as_object().cloned().unwrap();
         ops.extend(ops_for("pages", true).as_object().cloned().unwrap());
-        manifest(json!({
+        manifest_stoppable(json!({
             "id": "@madar/pages", "version": "0.1.0", "name": "Pages", "namespaces": ["knowledge", "pages"],
             "description": "A tree of rich-text pages: a project's Knowledge (knowledge.*) and your own Pages (pages.*)",
-            "requires": {"plugins": ["@madar/projects", "@madar/spaces"], "capabilities": ["emit", "call"]},
+            "requires": {"plugins": ["@madar/projects", "@madar/spaces"], "capabilities": ["emit", "call:@madar/projects:projects.list", "call:@madar/spaces:spaces.list"]},
+            "imports": {"editor": {"plugin": "@nuah/editor", "version": ">=0.1, <1", "operations": ["editor.elements"], "optional": true}},
             "data": {"schema": schema(include_str!("../schema/pages.json"))},
+            "listeners": [{"id": "pages.project_gone", "on": ["projects.deleted"], "handler": "pages.project_gone"}],
             "events": {"pages.created": {}, "pages.updated": {}, "pages.moved": {}, "pages.removed": {}, "pages.style.saved": {}, "pages.style.removed": {}},
             "operations": ops
-        }))
+        }), "knowledge.")
     }
     fn bind(&self, b: &mut Bindings) {
+        // a deleted project takes its pages with it
+        b.listener("pages.project_gone", |tx, d| {
+            let project = text(&d.event.data, "project").to_string();
+            let s = Scope { project: Some(project.clone()), me: d.actor.clone() };
+            for p in all(tx, PAGES, s.query())? {
+                drop_page(tx, &s, &p, true)?;
+            }
+            tx.delete(COUNTERS, &project)?;
+            Ok(())
+        });
         b.op("pages.set_space", |tx, i| set_space(tx, &i));
         b.op("pages.styles", |tx, i| styles(tx, &i));
         b.op("pages.style_save", |tx, i| style_save(tx, &i));

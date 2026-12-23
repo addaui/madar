@@ -16,7 +16,18 @@ type Feature = FeaturesListOutput["features"][number];
 interface Prop { type?: string | string[]; enum?: string[]; items?: { enum?: string[] }; title?: string; description?: string; minimum?: number; maximum?: number; default?: unknown; "x-secret"?: boolean }
 interface Schema { properties?: Record<string, Prop> }
 const isMarker = (v: unknown) => !!v && typeof v === "object" && (v as { $secret?: boolean }).$secret === true;
-const errorOf = (e: unknown) => e as { reason?: string | null; message?: string };
+interface Asked { id: string; needs: string[]; may: string[] }
+const errorOf = (e: unknown) => e as { reason?: string | null; message?: string; params?: { plugins?: Asked[] } | null };
+
+/** One permission in a person's words. `call:@madar/tasks:tasks.list` is what the Core checks; the name of the plugin is what people know. */
+function Permission({ grant, names }: { grant: string; names: Map<string, string> }) {
+  const { t } = useI18n();
+  const parts = /^(call|event|hook:\w+):(@[^:]+):([^:]+)/.exec(grant);
+  if (!parts) return <>{t("featuresAskOther", { what: grant })}</>;
+  const [, kind, plugin, what] = parts;
+  const words = { plugin: names.get(plugin!) ?? plugin!, what: what! };
+  return <>{kind === "call" ? t("featuresAskCall", words) : kind === "event" ? t("featuresAskEvent", words) : t("featuresAskHook", words)}</>;
+}
 
 /** What the Owner may switch (ADR 0080). The Core says which plugins are features; this page only shows what it was told. */
 export function Features({ onClose }: { onClose: () => void }) {
@@ -26,6 +37,8 @@ export function Features({ onClose }: { onClose: () => void }) {
   const [pending, setPending] = useState(false);
   const [restart, setRestart] = useState(false);
   const [confirm, setConfirm] = useState<{ id: string; message: string } | null>(null);
+  const [asks, setAsks] = useState<{ id: string; plugins: Asked[] } | null>(null);
+  const [extra, setExtra] = useState<string[]>([]);
   const [error, setError] = useState("");
 
   const run = async (act: () => Promise<unknown>, id = "") => {
@@ -35,11 +48,15 @@ export function Features({ onClose }: { onClose: () => void }) {
       await act();
       setRestart(true);
       await qc.invalidateQueries({ queryKey: ["features.list"] });
+      return true;
     } catch (e) {
       const x = errorOf(e);
       // others need it: the Core named them and saved nothing; the Owner decides whether to switch those off too
       if (x.reason === "features.needed_by") setConfirm({ id, message: x.message ?? "" });
+      // it asks for permissions it does not have: nothing was saved, and only what the Owner agrees to here is given
+      else if (x.reason === "features.asks" && x.params?.plugins) { setExtra([]); setAsks({ id, plugins: x.params.plugins }); }
       else setError(x.message ?? String(e));
+      return false;
     } finally {
       setPending(false);
     }
@@ -62,7 +79,14 @@ export function Features({ onClose }: { onClose: () => void }) {
   // what came with a newer version of the product and was never switched either way (features the Owner may turn on now; platform plugins wait for the operator)
   const fresh = shown.filter((f) => f.new && !f.enabled);
   const freshPlatform = (data?.platform ?? []).filter((p) => p.new && !p.enabled);
-  const turnOnNew = () => void run(async () => { for (const f of fresh) await link.call("features.enable", { id: f.id }); });
+  const turnOnNew = () => void (async () => { for (const f of fresh) if (!(await run(() => link.call("features.enable", { id: f.id }), f.id))) return; })();
+  const names = new Map([...(data?.features ?? []), ...(data?.platform ?? [])].map((p) => [p.id, p.name || p.id]));
+  const agree = () => {
+    const a = asks!;
+    setAsks(null);
+    const accept = Object.fromEntries(a.plugins.map((p) => [p.id, [...p.needs, ...p.may.filter((g) => extra.includes(`${p.id} ${g}`))]]));
+    void run(() => link.call("features.enable", { id: a.id, accept }), a.id);
+  };
   return (
     <Window title={t("features")} onClose={onClose} wide>
       <p className="m-0 mb-3 text-muted-foreground">{t("featuresIntro")}</p>
@@ -74,6 +98,29 @@ export function Features({ onClose }: { onClose: () => void }) {
           <div className="flex gap-2">
             <Button kind="primary" onPress={() => { const c = confirm; setConfirm(null); void run(() => link.call("features.disable", { id: c.id, cascade: true })); }}>{t("featuresSwitchAllOff")}</Button>
             <Button onPress={() => setConfirm(null)}>{t("cancel")}</Button>
+          </div>
+        </div>
+      )}
+      {asks && (
+        <div role="alert" aria-label={t("featuresAsks")} className="mb-3 rounded-md border border-line p-3">
+          {asks.plugins.map((p) => (
+            <div key={p.id} className="mb-3">
+              <p className="m-0 mb-1 font-medium">{t("featuresAsksFor", { name: names.get(p.id) ?? p.id })}</p>
+              <ul className="m-0 ps-5">{p.needs.map((g) => <li key={g} title={g}><Permission grant={g} names={names} /></li>)}</ul>
+              {p.may.length > 0 && (
+                <fieldset className="m-0 mt-2 grid gap-1 border-0 p-0">
+                  <legend className="mb-1 text-muted-foreground">{t("featuresAsksMay")}</legend>
+                  {p.may.map((g) => {
+                    const key = `${p.id} ${g}`;
+                    return <Checkbox key={g} isSelected={extra.includes(key)} onChange={(on) => setExtra((x) => (on ? [...x, key] : x.filter((k) => k !== key)))}><Permission grant={g} names={names} /></Checkbox>;
+                  })}
+                </fieldset>
+              )}
+            </div>
+          ))}
+          <div className="flex gap-2">
+            <Button kind="primary" onPress={agree}>{t("featuresAllow")}</Button>
+            <Button onPress={() => setAsks(null)}>{t("cancel")}</Button>
           </div>
         </div>
       )}

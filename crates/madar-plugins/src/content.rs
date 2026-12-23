@@ -226,7 +226,7 @@ impl Plugin for Refs {
         manifest(json!({
             "id": "@madar/refs", "version": "0.2.0", "name": "References", "namespaces": ["refs"],
             "description": "Shows what refers to an item, from everything you can see",
-            "requires": {"plugins": ["@madar/projects", "@nuah/entities"], "capabilities": ["call"]},
+            "requires": {"plugins": ["@madar/projects", "@nuah/entities"], "capabilities": ["call:@nuah/entities:entities.backlinks"]},
             // mentions of pages and tasks in text, when an editor is on (ADR 0094); backlinks work without one
             "provides": [{"extension_point": "editor.element", "optional": true, "data": serde_json::from_str::<Value>(REFS_KINDS).expect("kinds.json is JSON")}],
             "browser": {"editor.element": "index.js"},

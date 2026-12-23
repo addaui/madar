@@ -13,6 +13,40 @@ pub fn manifest(v: Value) -> Manifest {
     serde_json::from_value(v).expect("madar manifest")
 }
 
+/// The manifest of a plugin whose work in a project others may stop: every Operation under `prefix` that names a project lets them see
+/// which one it is before it runs, and refuse. They see nothing else and change nothing.
+pub fn manifest_stoppable(v: Value, prefix: &str) -> Manifest {
+    let mut m = manifest(v);
+    for (name, op) in &mut m.operations {
+        if name.starts_with(prefix) && op.input["properties"].get("project").is_some() {
+            op.hooks.insert(Stage::Before, HookAccess { reads: vec!["project".into()], veto: true, ..Default::default() });
+        }
+    }
+    m
+}
+
+/// Every document that matches, however many there are.
+pub fn all(tx: &Tx, collection: &str, q: Query) -> Result<Vec<Doc>> {
+    let (mut out, mut from) = (vec![], 0);
+    loop {
+        let page = tx.query(collection, &q.clone().limit(1000).offset(from))?;
+        out.extend(page.items);
+        match page.next {
+            Some(n) => from = n,
+            None => return Ok(out),
+        }
+    }
+}
+
+/// Where a list by time stopped: the time and id of its last entry. The id tells entries of the same moment apart.
+pub fn cursor(at: &Value, id: &str) -> Value {
+    json!(format!("{}:{id}", at.as_i64().unwrap_or(0)))
+}
+
+pub fn cursor_of(field: &str, v: &str) -> Result<(i64, String)> {
+    v.split_once(':').and_then(|(at, id)| Some((at.parse().ok()?, id.to_string()))).ok_or_else(|| Error::invalid(field, "is not a place in this list"))
+}
+
 pub fn text<'a>(v: &'a Value, key: &str) -> &'a str {
     v.get(key).and_then(|x| x.as_str()).unwrap_or("")
 }

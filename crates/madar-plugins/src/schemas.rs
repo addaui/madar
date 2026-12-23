@@ -6,6 +6,12 @@
 
 use serde_json::{json, Value};
 
+/// An object that may be missing: the same fields, or null.
+fn or_null(mut object: Value) -> Value {
+    object["type"] = json!(["object", "null"]);
+    object
+}
+
 fn nullable(t: &str) -> Value {
     json!({"type": [t, "null"]})
 }
@@ -110,7 +116,7 @@ pub fn labels() -> Value {
 }
 
 pub fn space() -> Value {
-    obj(&["id", "name", "builtin", "role"], json!({"id": s(), "name": s(), "builtin": boolean(), "role": s()}))
+    obj(&["id", "name", "builtin", "role"], json!({"id": s(), "name": s(), "builtin": boolean(), "role": s(), "off": strings()}))
 }
 
 pub fn spaces() -> Value {
@@ -128,7 +134,7 @@ pub fn space_members() -> Value {
 pub fn inbox() -> Value {
     obj(
         &["messages", "unread"],
-        json!({"unread": int(), "messages": list(obj(&["id", "text", "read", "at"], json!({"id": s(), "text": s(), "link": {}, "read": boolean(), "at": int()})))}),
+        json!({"unread": int(), "more": boolean(), "messages": list(obj(&["id", "text", "read", "at"], json!({"id": s(), "text": s(), "link": {}, "read": boolean(), "at": int()})))}),
     )
 }
 
@@ -252,7 +258,7 @@ pub fn share_status() -> Value {
 }
 
 pub fn share_site() -> Value {
-    obj(&["share", "status"], json!({"share": {"anyOf": [share(), {"type": "null"}]}, "status": {"anyOf": [share_status(), {"type": "null"}]}, "admin": boolean()}))
+    obj(&["share", "status"], json!({"share": or_null(share()), "status": or_null(share_status()), "admin": boolean()}))
 }
 
 pub fn share_opened() -> Value {
@@ -263,7 +269,7 @@ pub fn share_opened() -> Value {
             "tree": list(obj(&["id", "title"], json!({"id": s(), "parent": nullable(STR), "title": s(), "icon": nullable(STR), "position": num(), "folder": boolean(), "group": int(), "group_name": nullable(STR)}))),
             "elements": {"type": "object", "description": "The element kinds and Runners the editor needs to draw the page (editor.elements; a reader is not signed in to ask)"},
             "fonts": {"type": "array"},
-            "page": {"anyOf": [obj(&["id", "title", "body"], json!({"id": s(), "title": s(), "icon": nullable(STR), "body": {"type": "object"}, "settings": {"type": "object"}, "folder": boolean()})), {"type": "null"}]},
+            "page": or_null(obj(&["id", "title", "body"], json!({"id": s(), "title": s(), "icon": nullable(STR), "body": {"type": "object"}, "settings": {"type": "object"}, "folder": boolean()}))),
         }),
     )
 }

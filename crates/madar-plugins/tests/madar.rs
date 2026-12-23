@@ -256,7 +256,7 @@ fn a_column_that_holds_tasks_cannot_be_removed() {
 }
 
 #[test]
-fn the_quota_is_a_hook_the_task_plugin_knows_nothing_about() {
+fn the_quota_is_a_number_another_plugin_sets_and_the_task_plugin_keeps() {
     let a = app();
     let al = who("alice");
     let p = a.project(&al, "Home");
@@ -297,6 +297,7 @@ fn comments_replies_and_who_may_remove_them() {
     a.ok(&al, "projects.share", json!({"project": p, "subject": "bob", "level": "editor"}));
     let t = a.task(&al, &p, "x");
     let c = a.ok(&bo, "discussion.add", json!({"project": p, "task": t["id"], "body": "hello"}));
+    a.clock.advance(1000); // two comments of one moment have no order of their own
     let r = a.ok(&al, "discussion.add", json!({"project": p, "task": t["id"], "body": "hi", "parent": c["id"]}));
     assert_eq!(a.err(&al, "discussion.add", json!({"project": p, "task": t["id"], "body": "deep", "parent": r["id"]})).reason.as_deref(), Some("discussion.bad_parent"));
     let list = a.ok(&bo, "discussion.list", json!({"project": p, "task": t["id"]}));
@@ -500,7 +501,7 @@ fn a_viewer_role_sees_what_they_may_do_in_describe() {
     assert_eq!(kinds["@nuah/theme-phantom-onyx"], "theme");
     assert_eq!(kinds["@nuah/db-memory"], "adapter");
     assert_eq!(kinds["@madar/tasks"], "feature");
-    assert_eq!(d["themes"].as_array().unwrap().len(), 11);
+    assert_eq!(d["themes"].as_array().unwrap().len(), 13);
     // fonts are data plugins too (ADR 0090): the open-licence families and Satoshi, with their faces
     let sets: Vec<&str> = d["fonts"].as_array().unwrap().iter().map(|f| f["id"].as_str().unwrap()).collect();
     assert_eq!(sets, ["@nuah/fonts-fontshare", "@nuah/fonts-google"]);
@@ -1212,9 +1213,9 @@ fn the_timeline_merges_comments_and_history_newest_first_and_pages_through_them(
     let first = a.ok(&al, "timeline.feed", json!({"project": p, "target": target, "limit": 3}));
     let kinds: Vec<&str> = first["items"].as_array().unwrap().iter().map(|x| x["kind"].as_str().unwrap()).collect();
     assert_eq!(kinds, ["tasks.updated", "comment", "comment"], "newest first, the owner sees history too");
-    let next = first["next"].as_i64().expect("there is more");
+    let (next, last) = (first["next"].clone(), first["items"][2]["at"].as_i64().unwrap());
     let rest = a.ok(&al, "timeline.feed", json!({"project": p, "target": target, "limit": 10, "before": next}));
-    assert!(rest["items"].as_array().unwrap().iter().all(|x| x["at"].as_i64().unwrap() < next));
+    assert!(rest["items"].as_array().unwrap().iter().all(|x| x["at"].as_i64().unwrap() < last));
     assert!(rest["next"].is_null());
     // an editor who is not an owner sees the comments but not the history
     let for_bob = a.ok(&bo, "timeline.feed", json!({"project": p, "target": target}));

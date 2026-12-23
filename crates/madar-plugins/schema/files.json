@@ -1,5 +1,9 @@
 {
-  "version": 1,
+  "version": 2,
+  "upgrades_from": 1,
+  "steps": [
+    2
+  ],
   "collections": {
     "files.files": {
       "type": "object",
@@ -27,6 +31,22 @@
         },
         "created_at": {
           "type": "integer"
+        },
+        "removed_at": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "index": true,
+          "description": "When it was taken out of sight; its bytes are deleted later"
+        },
+        "unsure": {
+          "type": "boolean",
+          "description": "Uploaded before older versions and releases were recorded, so it is never deleted by itself"
+        },
+        "adrift": {
+          "type": "boolean",
+          "description": "Its project is gone, and something else still shows it"
         }
       },
       "required": [
@@ -46,7 +66,11 @@
         },
         "file": {
           "type": "string",
-          "index": true
+          "index": true,
+          "x-ref": {
+            "to": "files.files",
+            "as": "retains"
+          }
         }
       },
       "required": [

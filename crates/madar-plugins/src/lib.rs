@@ -12,6 +12,8 @@ pub mod small;
 pub mod taskblock;
 pub mod tasks;
 pub mod files;
+pub mod grants;
+pub mod look;
 pub mod search;
 pub mod timeline;
 pub mod shares;
@@ -55,22 +57,8 @@ fn base_profile(name: &str, adapters: &[&str]) -> Profile {
     enabled.extend(["@nuah/net-public".to_string(), "@nuah/fonts".to_string()]);
     enabled.extend(nuah_fonts::font_set_ids());
     let mut p = Profile { name: name.into(), enabled, ..Default::default() };
-    p.grants.insert("@madar/projects".into(), vec!["emit".into()]);
-    p.grants.insert("@madar/tasks".into(), vec!["emit".into(), "call".into()]);
-    p.grants.insert("@madar/discussion".into(), vec!["emit".into(), "call".into()]);
-    p.grants.insert("@nuah/prefs".into(), vec!["emit".into()]);
-    p.grants.insert("@nuah/appearance".into(), vec!["emit".into()]);
-    p.grants.insert("@nuah/fonts".into(), vec!["net".into(), "call".into()]);
-    p.grants.insert("@madar/pages".into(), vec!["emit".into(), "call".into()]);
-    p.grants.insert("@madar/search".into(), vec!["call".into()]);
-    p.grants.insert("@madar/refs".into(), vec!["call".into()]);
-    p.grants.insert("@nuah/emoji".into(), vec!["call".into()]);
-    p.grants.insert("@madar/files".into(), vec!["call".into()]);
-    p.grants.insert("@madar/timeline".into(), vec!["call".into()]);
-    p.grants.insert("@madar/spaces".into(), vec!["emit".into(), "call".into()]);
-    p.grants.insert("@madar/shares".into(), vec!["call".into()]);
-    p.grants.insert("@madar/export".into(), vec!["call".into()]);
-    p.grants.insert("@madar/notify-inbox".into(), vec!["emit".into()]);
+    p.grants = grants::grants();
+    p.protections = grants::protections();
     p
 }
 

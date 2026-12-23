@@ -11,6 +11,10 @@ pub const FILES: &str = "files.files";
 pub const BLOBS: &str = "files-db.blobs";
 pub const USES: &str = "files.uses";
 const DAY_MS: i64 = 86_400_000;
+/// How many days a removed file's bytes are kept when the setting `keep_removed_days` is not set.
+const KEEP_REMOVED_DAYS: i64 = 30;
+/// Files purged in one go, so the work that sets it off stays short.
+const PURGE_AT_ONCE: usize = 50;
 pub const MAX_BYTES: usize = 4 * 1024 * 1024;
 
 /// What the bytes really are, by their first bytes. The declared type is never trusted.
@@ -52,6 +56,103 @@ fn info(d: &Doc) -> Value {
         "owner": d.body["owner"], "created_at": d.body["created_at"], "url": format!("/files/{}", d.id)})
 }
 
+/// A file people can still see: there, and not removed.
+fn shown(tx: &Tx, id: &str) -> Result<Doc> {
+    tx.get(FILES, id)?.filter(|d| !is_removed(d)).ok_or_else(|| Error::not_found("file"))
+}
+
+fn is_removed(d: &Doc) -> bool {
+    !d.body["removed_at"].is_null()
+}
+
+/// Nobody knows yet whether an older version or a release shows it: it was uploaded before those were recorded.
+fn is_unsure(d: &Doc) -> bool {
+    d.body["unsure"] == true
+}
+
+fn used(tx: &Tx, id: &str) -> Result<bool> {
+    Ok(tx.count(USES, &[Cond { field: "file".into(), op: Cmp::Eq, value: json!(id) }])? > 0)
+}
+
+fn set(tx: &mut Tx, d: &Doc, key: &str, v: Value) -> Result<()> {
+    let mut b = d.body.clone();
+    b[key] = v;
+    tx.put(FILES, &d.id, b, Expect::Rev(d.rev))?;
+    Ok(())
+}
+
+/// Take a file out of sight. Its bytes stay until [`purge`], and it comes back when something shows it again.
+fn retire(tx: &mut Tx, d: &Doc) -> Result<()> {
+    let now = tx.now();
+    set(tx, d, "removed_at", json!(now))
+}
+
+/// Delete for good what was removed long enough ago, and nothing that is still shown somewhere or may be.
+fn purge(tx: &mut Tx) -> Result<usize> {
+    let settings = tx.settings();
+    if settings["never_purge"] == true {
+        return Ok(0);
+    }
+    let cutoff = tx.now() - settings["keep_removed_days"].as_i64().unwrap_or(KEEP_REMOVED_DAYS) * DAY_MS;
+    let old = all(tx, FILES, Query::new().gt("removed_at", 0).lte("removed_at", cutoff).asc("removed_at"))?;
+    let mut gone = 0;
+    for d in old.iter().filter(|d| is_removed(d) && !is_unsure(d)) {
+        if gone == PURGE_AT_ONCE {
+            break;
+        }
+        if used(tx, &d.id)? {
+            continue;
+        }
+        match tx.delete(FILES, &d.id) {
+            // the Core knows of someone who still needs it, or was told to keep it
+            Err(e) if e.category == Category::Conflict => continue,
+            other => other?,
+        };
+        tx.extension_call("files.store", json!({"action": "delete", "id": d.id}))?;
+        gone += 1;
+    }
+    Ok(gone)
+}
+
+/// Remember that an item shows these files. A file that was removed comes back.
+fn hold(tx: &mut Tx, from_key: &str, files: &[String]) -> Result<()> {
+    for f in files {
+        let Some(d) = tx.get(FILES, f)? else { continue };
+        tx.put(USES, &format!("{from_key}>{f}"), json!({"from_key": from_key, "file": f}), Expect::Any)?;
+        if is_removed(&d) {
+            set(tx, &d, "removed_at", Value::Null)?;
+        }
+    }
+    Ok(())
+}
+
+/// Forget what an item showed; answers which files those were.
+fn let_go(tx: &mut Tx, from_key: &str) -> Result<Vec<String>> {
+    let rows = all(tx, USES, Query::new().eq("from_key", from_key))?;
+    for r in &rows {
+        tx.delete(USES, &r.id)?;
+    }
+    Ok(rows.iter().map(|r| text(&r.body, "file").to_string()).collect())
+}
+
+/// An item is gone: the files only it showed go with it, when they belong to one of the same `places` (a project, or null for the
+/// person's own) or to a project that no longer exists.
+fn retire_unused(tx: &mut Tx, files: &[String], places: &[Value], actor: &str) -> Result<()> {
+    for f in files {
+        let Some(d) = tx.get(FILES, f)?.filter(|d| !is_removed(d) && !is_unsure(d)) else { continue };
+        let project = &d.body["project"];
+        let same_place = places.contains(project) && (!project.is_null() || text(&d.body, "owner") == actor);
+        if (same_place || d.body["adrift"] == true) && !used(tx, f)? {
+            retire(tx, &d)?;
+        }
+    }
+    Ok(())
+}
+
+fn strings(v: &Value) -> Vec<String> {
+    v.as_array().into_iter().flatten().filter_map(|f| f.as_str()).map(String::from).collect()
+}
+
 pub struct Files;
 const FILES_FILES: &[(&str, &[u8])] = include!("../browser/files/files.rs");
 const FILES_KINDS: &str = include_str!("../browser/files/kinds.json");
@@ -64,7 +165,7 @@ impl Plugin for Files {
         manifest(json!({
             "id": "@madar/files", "version": "0.1.0", "name": "Files", "namespaces": ["files"],
             "description": "Uploaded images, PDFs and text files, kept by whichever plugin provides files.store",
-            "requires": {"plugins": ["@madar/projects"], "capabilities": ["call"], "extension_points": ["files.store"]},
+            "requires": {"plugins": ["@madar/projects"], "capabilities": ["call:@madar/projects:projects.get"], "extension_points": ["files.store"]},
             // its elements, when an editor is on (ADR 0094)
             "browser": {"editor.element": "index.js"},
             "provides": [{"extension_point": "editor.element", "optional": true, "data": serde_json::from_str::<Value>(FILES_KINDS).expect("kinds.json is JSON")}],
@@ -72,7 +173,13 @@ impl Plugin for Files {
                 "description": "Keep and return bytes. {action: put|get|delete, id, data (base64, for put)}; get answers {data}.",
                 "input": {"type":"object","required":["action","id"]}}}},
             "data": {"schema": schema(include_str!("../schema/files.json"))},
+            "settings_schema": {"type": "object", "additionalProperties": false, "properties": {
+                "keep_removed_days": {"type": "integer", "minimum": 0, "maximum": 3650, "default": 30, "title": "Days a removed file is kept", "x-tier": "owner", "x-apply": "live",
+                    "description": "A file that nothing shows any more is out of sight at once. Its contents are deleted for good after this many days."},
+                "never_purge": {"type": "boolean", "default": false, "title": "Never delete files for good", "x-tier": "owner", "x-apply": "live",
+                    "description": "Keep the contents of every file, whatever is removed. Turn this on while moving or restoring this instance."}}},
             "listeners": [{"id": "files.track", "on": ["pages.*", "tasks.*", "discussion.*"], "handler": "files.track"},
+                           {"id": "files.releases", "on": ["shares.released", "shares.dropped"], "handler": "files.releases"},
                            {"id": "files.project_gone", "on": ["projects.deleted"], "handler": "files.project_gone"}],
             "operations": {
                 "files.upload": {"kind": "command", "description": "Upload a file (base64, at most 4 MiB): an image, a PDF or plain text. With `project` it is shared with the project's members.",
@@ -86,10 +193,11 @@ impl Plugin for Files {
                 "files.list": {"kind": "query", "description": "The pictures uploaded in one place, newest first: a project's (shared with its members), or your own",
                     "input": {"type":"object","properties":{"project":{"type":"string"},"limit":{"type":"integer","minimum":1,"maximum":200}},"additionalProperties":false},
                     "output": {"type":"object","required":["files"]}},
-                "files.sweep": {"kind": "command", "description": "Delete your own uploads that no page, task or comment shows (older than `older_than_days`, default 1)",
+                "files.sweep": {"kind": "command", "description": "Remove your own uploads that no page, older version, release, task or comment shows (older than `older_than_days`, default 1)",
                     "input": {"type":"object","properties":{"older_than_days":{"type":"integer","minimum":0,"maximum":365}},"additionalProperties":false},
-                    "output": {"type":"object","required":["removed"]}},
-                "files.remove": {"kind": "command", "output": {"type":"object"}, "description": "Delete a file (its uploader, or a project owner)",
+                    "output": {"type":"object","required":["removed","purged"]}},
+                "files.remove": {"kind": "command", "output": {"type":"object"}, "description": "Remove a file that nothing shows (its uploader, or a project owner)",
+                    "reasons": {"files.in_use": "Something still shows this file"},
                     "input": {"type":"object","required":["id"],"properties":{"id":{"type":"string"}},"additionalProperties":false}}
             }
         }))
@@ -115,7 +223,7 @@ impl Plugin for Files {
             Ok(info(&d))
         });
         b.op("files.info", |tx, i| {
-            let d = tx.get(FILES, text(&i, "id"))?.filter(|d| !d.deleted).ok_or_else(|| Error::not_found("file"))?;
+            let d = shown(tx, text(&i, "id"))?;
             if !allowed(tx, &d, false) { return Err(Error::not_found("file")); }
             Ok(info(&d))
         });
@@ -130,85 +238,111 @@ impl Plugin for Files {
                 }
                 None => Query::new().eq("owner", me.as_str()).eq("project", Value::Null),
             };
-            let rows = tx.query(FILES, &q.desc("created_at").limit(200))?.items;
-            let files: Vec<Value> = rows.iter().filter(|d| !d.deleted && text(&d.body, "type").starts_with("image/")).take(limit).map(info).collect();
-            Ok(json!({"files": files}))
+            let q = q.eq("removed_at", Value::Null).desc("created_at").limit(200);
+            let (mut files, mut from) = (vec![], Some(0));
+            while let Some(at) = from.filter(|_| files.len() <= limit) {
+                let page = tx.query(FILES, &q.clone().offset(at))?;
+                files.extend(page.items.iter().filter(|d| text(&d.body, "type").starts_with("image/")).map(info));
+                from = page.next;
+            }
+            let more = files.len() > limit;
+            files.truncate(limit);
+            Ok(json!({"files": files, "more": more}))
         });
         b.op("files.download", |tx, i| {
-            let d = tx.get(FILES, text(&i, "id"))?.filter(|d| !d.deleted).ok_or_else(|| Error::not_found("file"))?;
+            let d = shown(tx, text(&i, "id"))?;
             if !allowed(tx, &d, false) { return Err(Error::not_found("file")); }
             let got = tx.extension_call("files.store", json!({"action": "get", "id": d.id}))?;
             Ok(json!({"name": d.body["name"], "type": d.body["type"], "size": d.body["size"], "data": got["data"]}))
         });
-        // Keeps `files.uses` (which item shows which file) and, when an item is deleted, deletes the files
-        // only it showed (ADR 0026). Safe to repeat: row ids come from both ends.
+        // Keeps `files.uses` (which item shows which file) and, when an item is deleted, removes the files only it showed (ADR 0026).
+        // Safe to repeat: row ids come from both ends. A page keeps every file it ever showed, because an older version can be read and
+        // brought back for as long as the page is there.
         b.listener("files.track", |tx, d| {
+            // an event may say that several items are gone (a task with its subtasks, the tasks of a project)
+            for gone in d.event.data["entities"].as_array().into_iter().flatten().filter(|e| e["removed"] == true && d.event.kind.ends_with(".removed")) {
+                let files = let_go(tx, &format!("{}:{}", text(gone, "kind"), text(gone, "id")))?;
+                retire_unused(tx, &files, &[d.event.data["project"].clone()], &d.actor)?;
+            }
             let l = &d.event.data["refs"];
             let (kind, id) = (text(&l["from"], "type"), text(&l["from"], "id"));
             if l.is_null() || kind.is_empty() || id.is_empty() {
                 return Ok(());
             }
             let from_key = format!("{kind}:{id}");
-            let now_used: Vec<String> = l["to"].as_array().into_iter().flatten().filter(|t| text(t, "type") == "files.file").map(|t| text(t, "id").to_string()).collect();
-            loop {
-                let old = tx.query(USES, &Query::new().eq("from_key", from_key.as_str()).limit(200))?;
-                if old.items.is_empty() { break; }
-                for o in old.items { tx.delete(USES, &o.id)?; }
-            }
-            for f in &now_used {
-                tx.put(USES, &format!("{from_key}>{f}"), json!({"from_key": from_key, "file": f}), Expect::Any)?;
-            }
-            if !d.event.kind.ends_with(".removed") {
+            if d.event.kind.ends_with(".removed") {
+                let mut files = let_go(tx, &from_key)?;
+                files.extend(strings(&d.event.data["files"]));
+                files.sort();
+                files.dedup();
+                retire_unused(tx, &files, &[d.event.data["project"].clone()], &d.actor)?;
+                purge(tx)?;
                 return Ok(());
             }
-            // The item is gone. Its files go too, unless another item still shows them.
-            for f in d.event.data["files"].as_array().into_iter().flatten().filter_map(|f| f.as_str()) {
-                if !tx.query(USES, &Query::new().eq("file", f).limit(1))?.items.is_empty() { continue; }
-                let Some(meta) = tx.get(FILES, f)?.filter(|m| !m.deleted) else { continue };
-                let same_place = match d.event.data["project"].as_str() {
-                    Some(p) => meta.body["project"].as_str() == Some(p),
-                    None => meta.body["project"].is_null() && text(&meta.body, "owner") == d.actor,
-                };
-                if same_place {
-                    tx.extension_call("files.store", json!({"action": "delete", "id": meta.id}))?;
-                    tx.delete(FILES, &meta.id)?;
-                }
+            if kind != "pages.page" {
+                let_go(tx, &from_key)?;
             }
+            let now_used: Vec<String> = l["to"].as_array().into_iter().flatten().filter(|t| text(t, "type") == "files.file").map(|t| text(t, "id").to_string()).collect();
+            hold(tx, &from_key, &now_used)
+        });
+        // A release shows the files its pages showed, whatever happens to the pages, until the release itself is dropped.
+        b.listener("files.releases", |tx, d| {
+            let e = &d.event.data;
+            let from_key = format!("shares.release:{}:{}", text(e, "share"), e["release"]);
+            if d.event.kind == "shares.released" {
+                return hold(tx, &from_key, &strings(&e["files"]));
+            }
+            let files = let_go(tx, &from_key)?;
+            retire_unused(tx, &files, e["places"].as_array().map(Vec::as_slice).unwrap_or_default(), &d.actor)?;
+            purge(tx)?;
             Ok(())
         });
-        // A deleted project takes its uploads with it.
+        // A deleted project takes its uploads with it, except one that something outside it still shows: that one goes with the last of those.
         b.listener("files.project_gone", |tx, d| {
-            let project = text(&d.event.data, "project").to_string();
-            loop {
-                let page = tx.query(FILES, &Query::new().eq("project", project.as_str()).limit(100))?;
-                let live: Vec<Doc> = page.items.into_iter().filter(|m| !m.deleted).collect();
-                if live.is_empty() { return Ok(()); }
-                for m in live {
-                    tx.extension_call("files.store", json!({"action": "delete", "id": m.id}))?;
-                    tx.delete(FILES, &m.id)?;
+            for m in all(tx, FILES, Query::new().eq("project", text(&d.event.data, "project")))? {
+                if is_removed(&m) || is_unsure(&m) {
+                    continue;
+                }
+                if used(tx, &m.id)? {
+                    set(tx, &m, "adrift", json!(true))?;
+                } else {
+                    retire(tx, &m)?;
                 }
             }
+            purge(tx)?;
+            Ok(())
         });
         b.op("files.sweep", |tx, i| {
             let me = tx.who().subject.clone();
             let cutoff = tx.now() - i.get("older_than_days").and_then(|v| v.as_i64()).unwrap_or(1) * DAY_MS;
             let mut removed = 0;
-            for m in tx.query(FILES, &Query::new().eq("owner", me.as_str()).limit(500))?.items {
-                if m.deleted || m.body["created_at"].as_i64().unwrap_or(0) > cutoff { continue; }
-                if !tx.query(USES, &Query::new().eq("file", m.id.as_str()).limit(1))?.items.is_empty() { continue; }
-                tx.extension_call("files.store", json!({"action": "delete", "id": m.id}))?;
-                tx.delete(FILES, &m.id)?;
+            for m in all(tx, FILES, Query::new().eq("owner", me.as_str()))? {
+                if is_removed(&m) || is_unsure(&m) || m.body["created_at"].as_i64().unwrap_or(0) > cutoff || used(tx, &m.id)? {
+                    continue;
+                }
+                retire(tx, &m)?;
                 removed += 1;
             }
-            Ok(json!({"removed": removed}))
+            Ok(json!({"removed": removed, "purged": purge(tx)?}))
         });
         b.op("files.remove", |tx, i| {
-            let d = tx.get(FILES, text(&i, "id"))?.filter(|d| !d.deleted).ok_or_else(|| Error::not_found("file"))?;
+            let d = shown(tx, text(&i, "id"))?;
             if !allowed(tx, &d, true) { return Err(Error::not_found("file")); }
-            tx.extension_call("files.store", json!({"action": "delete", "id": d.id}))?;
-            tx.delete(FILES, &d.id)?;
+            if used(tx, &d.id)? {
+                return Err(Error::reason(Category::Conflict, "files.in_use", "A page, an older version of one, a release, a task or a comment still shows this file"));
+            }
+            retire(tx, &d)?;
             Ok(json!({}))
         });
+    }
+    /// Data version 2: what was uploaded before is marked, because which older versions and releases show it was never recorded.
+    fn upgrade(&self, _to: u32, collection: &str, batch: &mut Vec<(String, Value)>, _tx: &mut Tx) -> Result<()> {
+        if collection == FILES {
+            for (_, b) in batch {
+                b["unsure"] = json!(true);
+            }
+        }
+        Ok(())
     }
 }
 
