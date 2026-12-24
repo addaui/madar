@@ -160,6 +160,8 @@ describe("the Settings page", () => {
     expect(mine["a.number"]).toBe(3);
 
     await userEvent.type(field("Text"), "!{Tab}");
+    // the field is the last control: the window takes the focus back a moment after it leaves
+    await waitFor(() => expect(document.activeElement?.tagName).not.toBe("SPAN"));
     await userEvent.type(field("Text"), "{Backspace}{Tab}");
     expect(field("Text").value).toBe("hi");
     await next();

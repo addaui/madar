@@ -1,11 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { apca, apply, resolve, type Preset } from "@nuah/theme-engine";
-import { useEffect, useState } from "react";
-import { link } from "../../api/link";
-import { useRead } from "../../api/hooks";
+import { useEffect, useRef, useState } from "react";
+import { FACE } from "../../api/face";
+import { invalidate, useRead } from "../../api/hooks";
 import { themesOf, useDescribe, useOverrides, usePrefs } from "../../api/session";
 import { DEFAULT_THEME } from "../../app/appearance";
-import { useI18n, type Key } from "../../i18n/i18n";
+import { inLang, useI18n, type Key, type Label } from "../../i18n/i18n";
 import { cn } from "../../lib/cn";
 import { Button, IconButton } from "../../ui/Button";
 import { Checkbox } from "../../ui/Check";
@@ -17,78 +17,194 @@ import { Slider } from "../../ui/Slider";
 import { ToggleChip } from "../../ui/Toggle";
 import { toast } from "../../ui/overlays";
 import { Window } from "./Dialog";
+import { drawn, keep, plain, saveLook, type Obj, type Preview, type SaveProblem, type Value } from "./look";
+import { PasteLook, type Comparison } from "./PasteLook";
+import { saverOf } from "./prefsSaver";
+import { SettingControl, type Setting } from "./SettingControl";
 
-type Value = string | number | boolean;
-interface Item { key: string; group: string; type: "color" | "bool" | "choice" | "number" | "number_or_auto"; label: { en: string; ar?: string }; per_scheme?: boolean; basic?: boolean; choices?: string[]; min?: number; max?: number }
-interface Schema { groups: { id: string; label: { en: string; ar?: string } }[]; items: Item[] }
+interface Item { key: string; group: string; type: "color" | "bool" | "choice" | "number" | "number_or_auto"; label: Label; per_scheme?: boolean; basic?: boolean; choices?: string[]; min?: number; max?: number; locked?: boolean; used?: boolean }
+interface Schema { groups: { id: string; label: Label }[]; items: Item[] }
 
-/** The customizer (Nuah ADR 0028): the theme's tokens, changed live and saved as the person's overrides. */
+/**
+ * The customizer (Nuah ADR 0028): the theme's tokens, changed live and saved as the person's overrides. It shows what this app draws;
+ * what the owner locked has no control and is never put into the draft or sent.
+ */
 export function Appearance({ onClose }: { onClose: () => void }) {
   const { t, lang } = useI18n();
   const qc = useQueryClient();
   const describe = useDescribe();
-  const prefs = usePrefs();
+  const prefs = usePrefs() as Obj & { theme?: string; scheme?: "auto" | "light" | "dark" };
   const saved = useOverrides();
-  const schema = useRead("appearance.schema").data as Schema;
+  const schema = useRead("appearance.schema", { face: FACE }).data as Schema;
+  const declared = (useRead("prefs.schema", { face: FACE }).data as { items: Setting[] }).items;
   const themes = themesOf(describe);
-  const [theme, setTheme] = useState<string>(prefs.theme ?? DEFAULT_THEME);
-  const [scheme, setScheme] = useState<string>(prefs.scheme ?? "auto");
-  const preset: Preset = (themes.find((x) => x.id === "@nuah/theme-" + theme) ?? themes[0])!.tokens;
-  const [draft, setDraft] = useState<Record<string, Value>>({ ...saved });
+  const items = schema.items.filter((i) => i.used !== false);
+  const locked = new Set(schema.items.filter((i) => i.locked).map((i) => i.key));
+  const shown = new Set(items.filter((i) => !i.locked).map((i) => i.key));
+  const themeLocked = !!declared.find((i) => i.key === "theme")?.locked;
+  /** The declared settings about looks. */
+  const settings = declared.filter((i) => i.plugin && i.about === "looks" && i.used !== false);
+  const unlocked = (all: Record<string, Value>) => keep(all, (k) => !locked.has(plain(k)));
+
+  // only what the person chose here; the rest follows what is stored
+  const [pickedTheme, setTheme] = useState<string>();
+  const [pickedScheme, setScheme] = useState<"auto" | "light" | "dark">();
+  const [picked, setPicked] = useState<Obj>({});
+  const theme = (!themeLocked && pickedTheme) || (prefs.theme ?? DEFAULT_THEME);
+  const scheme = pickedScheme ?? prefs.scheme ?? "auto";
+  const current = (i: Setting) => picked[i.key] ?? prefs[i.key] ?? i.default;
+  const themeOf = (name: string) => themes.find((x) => x.id === "@nuah/theme-" + name) ?? themes[0]!;
+  const preset: Preset = themeOf(theme).tokens;
+  // until something is changed here, the draft is the stored look, so one read anew replaces what was kept
+  const [edited, setEdited] = useState<Record<string, Value>>();
+  const draft = edited ?? saved;
+  const setDraft = (next: Record<string, Value> | ((d: Record<string, Value>) => Record<string, Value>)) => setEdited((d) => (typeof next === "function" ? next(d ?? saved) : next));
   const [advanced, setAdvanced] = useState(false);
-  const [importing, setImporting] = useState<string | null>(null);   // the text to import (or to copy by hand), while the box is open
+  const [pasting, setPasting] = useState(false);
+  const [byHand, setByHand] = useState<string | null>(null);   // the copy to take by hand, when the clipboard is refused
+  const [saving, setSaving] = useState(false);
+  const [problem, setProblem] = useState<SaveProblem | null>(null);
+  const pasteButton = useRef<HTMLButtonElement>(null);
   const rtl = lang === "ar";
-  const T = resolve(preset, draft, scheme, rtl);
+  const look = unlocked(draft);
+  const T = resolve(preset, look, scheme, rtl);
   const sc = T.sc;
 
-  // the draft is shown live; closing without saving puts the saved look back
-  useEffect(() => { apply(preset, draft, scheme, rtl); }, [preset, draft, scheme, rtl]);
-  useEffect(() => () => { apply(preset, saved, prefs.scheme, rtl); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // the draft is shown live; closing puts the stored look back, which after saving is the new one
+  useEffect(() => { apply(preset, look, scheme, rtl); }, [preset, look, scheme, rtl]);
+  const putBack = useRef<() => void>(() => undefined);
+  const open = useRef(true);
+  useEffect(() => { putBack.current = () => apply(themeOf(prefs.theme ?? DEFAULT_THEME).tokens, saved, prefs.scheme, rtl); });
+  useEffect(() => { open.current = true; return () => { open.current = false; putBack.current(); }; }, []);
+
+  // the owner may have locked or freed a part since these were last read
+  useEffect(() => { void invalidate(qc, ["appearance.schema", "appearance.get", "prefs.schema"]); }, [qc]);
 
   const baseOf = (k: string): Value => {
     const [s, n] = k.includes(":") ? (k.split(":") as [string, string]) : [null, k];
     if (s) return (preset[s as "light" | "dark"] as unknown as Record<string, string>)[n]!;
     if (k.startsWith("sig.")) return !!preset.sig?.[k.slice(4)];
     if (k === "dpct") return 100;
-    return preset.tokens[k] as Value;
+    // a theme may leave an option out: it then has the first choice
+    return (preset.tokens[k] ?? schema.items.find((i) => i.key === k)?.choices?.[0]) as Value;
   };
   const val = (k: string) => draft[k] ?? baseOf(k);
-  const set = (k: string, v: Value) => setDraft((d) => { const n = { ...d }; if (v === baseOf(k)) delete n[k]; else n[k] = v; return n; });
+  const set = (k: string, v: Value) => setDraft((d) => { const n = { ...d }; if (v === drawn(k, baseOf(k))) delete n[k]; else n[k] = v; return n; });
   const clear = (k: string) => setDraft((d) => { const n = { ...d }; delete n[k]; return n; });
+  // Reset and another theme clear what is shown here; what is hidden or locked stays as stored
+  const reset = () => setDraft((d) => keep(d, (k) => !shown.has(plain(k))));
+
+  const choiceName = (c: string) => (t(("tok_" + c) as Key) === "tok_" + c ? c : t(("tok_" + c) as Key));
+  const themeName = (name: string) => themeOf(name).name ?? name;
+  const schemeName = (s: string) => (s === "light" ? t("modeLight") : s === "dark" ? t("modeDark") : t("modeAuto"));
+  const tokenLabel = (key: string) => {
+    const it = schema.items.find((i) => i.key === plain(key));
+    if (!it) return key;
+    const scheme = key === plain(key) ? "" : ` (${schemeName(key.slice(0, key.indexOf(":")))})`;
+    return inLang(it.label, lang) + scheme;
+  };
+  const tokenValue = (key: string, v: Value | undefined) => {
+    const k = plain(key), x = drawn(k, v);
+    if (x === undefined) return t("fromTheme");
+    if (typeof x === "boolean") return x ? t("yes") : t("no");
+    if (x === "auto") return t("auto");
+    if ((k === "rbtn" || k === "rchip") && Number(x) >= 40) return t("pill");
+    return schema.items.find((i) => i.key === k)?.type === "choice" ? choiceName(String(x)) : String(x);
+  };
+  const settingValue = (it: Setting, v: unknown) => {
+    if (typeof v === "boolean") return v ? t("yes") : t("no");
+    const choice = it.choices?.find((c) => c.value === v);
+    return choice ? inLang(choice.label, lang) : String(v);
+  };
+
+  /** The draft and choices a pasted look gives: it replaces what is shown here; what it left out stays as on screen. */
+  const taken = (p: Preview) => {
+    const left = new Set(p.left_out.map((o) => o.key));
+    const next = { ...draft };
+    for (const k of new Set([...Object.keys(draft), ...Object.keys(p.overrides)])) {
+      if (!shown.has(plain(k)) || left.has(k)) continue;
+      if (p.overrides[k] === undefined) delete next[k]; else next[k] = p.overrides[k]!;
+    }
+    // the server does not know which settings the owner holds
+    const mine = settings.filter((i) => p.settings[i.key] !== undefined);
+    return {
+      draft: next,
+      theme: themeLocked ? undefined : p.theme,
+      scheme: p.scheme as "auto" | "light" | "dark" | undefined,
+      settings: Object.fromEntries(mine.filter((i) => !i.locked).map((i) => [i.key, p.settings[i.key]])),
+      held: mine.filter((i) => i.locked).map((i) => i.key),
+    };
+  };
+  const compare = (p: Preview): Comparison => {
+    const next = taken(p);
+    const changes: Comparison["changes"] = [];
+    const change = (key: string, label: string, from: string, to: string) => changes.push({ key, label, from, to });
+    if (next.theme && next.theme !== theme) change("theme", t("preset"), themeName(theme), themeName(next.theme));
+    if (next.scheme && next.scheme !== scheme) change("scheme", t("mode"), schemeName(scheme), schemeName(next.scheme));
+    // in the order of the page
+    const place = (k: string) => schema.items.findIndex((i) => i.key === plain(k));
+    for (const k of [...new Set([...Object.keys(draft), ...Object.keys(next.draft)])].sort((a, b) => place(a) - place(b) || a.localeCompare(b))) {
+      if (drawn(plain(k), draft[k]) !== drawn(plain(k), next.draft[k])) change(k, tokenLabel(k), tokenValue(k, draft[k]), tokenValue(k, next.draft[k]));
+    }
+    for (const i of settings) {
+      const to = next.settings[i.key];
+      if (to !== undefined && to !== current(i)) change(i.key, inLang(i.label, lang), settingValue(i, current(i)), settingValue(i, to));
+    }
+    const label = (key: string) => {
+      if (key === "theme") return t("preset");
+      if (key === "scheme") return t("mode");
+      const i = declared.find((d) => d.key === key);
+      return i ? inLang(i.label, lang) : tokenLabel(key);
+    };
+    const leftOut = [...p.left_out, ...next.held.map((key) => ({ key, why: "locked" as const }))];
+    return { changes, leftOut: leftOut.map((o) => ({ key: o.key, label: label(o.key), why: t(("why_" + o.why) as Key) })) };
+  };
+  const closePaste = () => { pasteButton.current?.focus(); setPasting(false); };
+  const use = (p: Preview) => {
+    const next = taken(p);
+    setDraft(next.draft);
+    if (next.theme) setTheme(next.theme);
+    if (next.scheme) setScheme(next.scheme);
+    setPicked((all) => ({ ...all, ...next.settings }));
+    closePaste();
+  };
+
+  const why = (x: SaveProblem) => (x.kind === "locked" ? t("lookLocked") : t(x.kind === "half" ? "lookHalf" : x.kind === "undone" ? "lookUndone" : "lookRefused", { why: x.why }));
   const save = async () => {
-    await link.call("appearance.save", { overrides: draft } as never);
-    const changed: Record<string, string> = {};
-    if (theme !== (prefs.theme ?? DEFAULT_THEME)) changed.theme = theme;
-    if (scheme !== (prefs.scheme ?? "auto")) changed.scheme = scheme;
-    if (Object.keys(changed).length) qc.setQueryData(["prefs.get", {}], await link.call("prefs.set", changed as never));
+    setSaving(true);
+    setProblem(null);
+    const wanted: Obj = keep(picked, (k) => settings.some((i) => i.key === k && !i.locked));
+    if (pickedTheme && !themeLocked) wanted.theme = pickedTheme;
+    if (pickedScheme) wanted.scheme = pickedScheme;
+    // in the queue of the Settings saves, so the two never cross
+    const done = await saverOf(qc).after(async (live) => ({ problem: await saveLook(qc, { overrides: look, previous: unlocked(saved), wanted }, live), live: live() }));
+    if (!done?.live) return;
     await qc.invalidateQueries({ queryKey: ["appearance.get"] });
-    onClose();
+    if (done.problem?.kind === "locked") await Promise.all([qc.invalidateQueries({ queryKey: ["appearance.schema"] }), qc.invalidateQueries({ queryKey: ["prefs.schema"] })]);
+    if (!open.current) {
+      // the window was closed meanwhile: a failure is still said
+      if (done.problem) toast(why(done.problem));
+      return;
+    }
+    setSaving(false);
+    if (done.problem) setProblem(done.problem); else onClose();
   };
-  const known = new Set(schema.items.map((i) => i.key));
   const exportLook = async () => {
-    const text = JSON.stringify({ theme, scheme, overrides: draft }, null, 2);
-    try { await navigator.clipboard.writeText(text); toast(t("lookCopied")); } catch { setImporting(text); }
-  };
-  const applyImport = () => {
-    try {
-      const j = JSON.parse(importing ?? "") as { theme?: string; scheme?: string; overrides?: Record<string, Value> };
-      if (!j || typeof j !== "object" || typeof j.overrides !== "object" || j.overrides === null) throw new Error("not a look");
-      if (j.theme && themes.some((x) => x.id === "@nuah/theme-" + j.theme)) setTheme(j.theme);
-      if (j.scheme && ["auto", "light", "dark"].includes(j.scheme)) setScheme(j.scheme);
-      setDraft(Object.fromEntries(Object.entries(j.overrides).filter(([k]) => known.has(k.replace(/^(light|dark):/, "")))));
-      setImporting(null);
-    } catch { toast(t("lookBad")); }
+    const overrides = Object.fromEntries(Object.entries(draft).filter(([k]) => shown.has(plain(k))).map(([k, v]) => [k, drawn(k, v)]));
+    const text = JSON.stringify({ format: "look/2", theme, scheme, overrides, settings: Object.fromEntries(settings.filter((i) => !i.locked).map((i) => [i.key, current(i)])) }, null, 2);
+    try { await navigator.clipboard.writeText(text); toast(t("lookCopied")); setByHand(null); } catch { setByHand(text); }
   };
 
   const p = T.pal;
   const rows: [string, string, string, number][] = [[t("cBody"), p.text, p.surface, 75], [t("cMuted"), p.muted, p.surface, 60], [t("cButton"), T.on(p.primary), p.primary, 60], [t("cAccent"), p.accent, p.surface, 45]];
+  const byOwner = <span className="text-[13px] font-normal normal-case tracking-normal text-muted-foreground">{t("setByOwner")}</span>;
 
   const control = (it: Item) => {
     const k = it.per_scheme ? sc + ":" + it.key : it.key, v = val(k);
-    const name = (lang === "ar" && it.label.ar) || it.label.en;
+    const name = inLang(it.label, lang);
     if (it.type === "color") return <span className="inline-flex items-center gap-1.5"><ColorField live label={name} value={String(v)} onChange={(x) => set(k, x)} />{draft[k] !== undefined && <IconButton icon="close" size="sm" label={t("clear")} onPress={() => clear(k)} />}</span>;
     if (it.type === "bool") return <Checkbox aria-label={name} isSelected={!!v} onChange={(x) => set(k, x)} />;
-    if (it.type === "choice") return <Select label={name} value={String(v)} onChange={(x) => set(k, x)} options={(it.choices ?? []).map((c) => ({ value: c, label: t(("tok_" + c) as Key) === "tok_" + c ? c : t(("tok_" + c) as Key) }))} />;
+    if (it.type === "choice") return <Select label={name} value={String(drawn(k, v))} onChange={(x) => set(k, x)} options={(it.choices ?? []).map((c) => ({ value: c, label: choiceName(c) }))} />;
     const auto = it.type === "number_or_auto" && v === "auto";
     return (
       <span className="inline-flex items-center gap-2">
@@ -105,30 +221,35 @@ export function Appearance({ onClose }: { onClose: () => void }) {
         <div className="mb-1 text-muted-foreground">{t("contrast")}</div>
         {rows.map(([n, a, b, goal]) => { const lc = Math.round(apca(a, b)); return <div key={n} className="flex justify-between"><span>{n}</span><span dir="ltr" className={lc >= goal ? "text-ok" : "text-danger"}>Lc {lc} / {t("target")} {goal}</span></div>; })}
       </div>
-      <div className="mb-3 grid gap-1.5"><b className="text-[13px]">{t("preset")}</b>
-        <div className="flex flex-wrap gap-1.5">{themes.map((th) => { const val = th.id.replace(/^@nuah\/theme-/, ""); return <span key={th.id}><ToggleChip isSelected={theme === val} onChange={() => { setTheme(val); setDraft({}); }}>{th.name ?? val}</ToggleChip></span>; })}</div></div>
+      {themeLocked
+        ? <div className="mb-3 flex items-center justify-between gap-3"><b className="text-[13px]">{t("preset")}</b>{byOwner}</div>
+        : <div className="mb-3 grid gap-1.5"><b className="text-[13px]">{t("preset")}</b>
+            <div className="flex flex-wrap gap-1.5">{themes.map((th) => { const name = th.id.replace(/^@nuah\/theme-/, ""); return <span key={th.id}><ToggleChip isSelected={theme === name} onChange={() => { setTheme(name); reset(); }}>{th.name ?? name}</ToggleChip></span>; })}</div></div>}
       <div className="mb-3 grid gap-1.5"><b className="text-[13px]">{t("mode")}</b>
-        <Segmented label={t("mode")} value={scheme} onChange={setScheme} options={[{ value: "auto", label: t("modeAuto") }, { value: "light", label: t("modeLight") }, { value: "dark", label: t("modeDark") }]} className="justify-self-start" /></div>
+        <Segmented label={t("mode")} value={scheme} onChange={(x) => setScheme(x as "auto" | "light" | "dark")} options={[{ value: "auto", label: t("modeAuto") }, { value: "light", label: t("modeLight") }, { value: "dark", label: t("modeDark") }]} className="justify-self-start" /></div>
       <Checkbox className="mb-3 text-[13px]" isSelected={advanced} onChange={setAdvanced}>{t("advanced")}</Checkbox>
       <div className="max-h-[52vh] overflow-auto">
         {schema.groups.map((g) => {
-          const items = schema.items.filter((i) => i.group === g.id && (advanced || i.basic));
-          if (!items.length) return null;
+          const group = items.filter((i) => i.group === g.id && (advanced || i.basic));
+          if (!group.length) return null;
           return (
             <section key={g.id} className="mb-3">
-              <h3 className="m-0 mb-1 text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">{(lang === "ar" && g.label.ar) || g.label.en}</h3>
-              {items.map((it) => { const k = it.per_scheme ? sc + ":" + it.key : it.key; return <div key={it.key} className={cn("flex items-center justify-between gap-3 py-1.5", draft[k] !== undefined && "font-semibold")}><span>{(lang === "ar" && it.label.ar) || it.label.en}</span>{control(it)}</div>; })}
+              <div className="mb-1 flex items-center justify-between gap-3"><h3 className="m-0 text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">{inLang(g.label, lang)}</h3>{group.some((i) => i.locked) && byOwner}</div>
+              {group.filter((i) => !i.locked).map((it) => { const k = it.per_scheme ? sc + ":" + it.key : it.key; return <div key={it.key} className={cn("flex items-center justify-between gap-3 py-1.5", draft[k] !== undefined && "font-semibold")}><span>{inLang(it.label, lang)}</span>{control(it)}</div>; })}
             </section>
           );
         })}
+        {settings.length > 0 && (
+          <section className="mb-3">
+            <h3 className="m-0 mb-1 text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">{t("lookSettings")}</h3>
+            {settings.map((it) => <div key={it.key} className="flex items-center justify-between gap-3 py-1.5"><span>{inLang(it.label, lang)}</span><SettingControl item={it} value={current(it)} onChange={(x) => setPicked((all) => ({ ...all, [it.key]: x }))} /></div>)}
+          </section>
+        )}
       </div>
-      {importing !== null && (
-        <div className="mt-3 grid gap-2">
-          <TextArea rows={6} dir="ltr" value={importing} onChange={setImporting} placeholder={t("importPh")} label={t("importLook")} />
-          <div><Button size="sm" onPress={applyImport}>{t("applyImport")}</Button></div>
-        </div>
-      )}
-      <div className="mt-4 flex flex-wrap justify-end gap-2"><Button kind="ghost" onPress={() => { setDraft({}); }}>{t("resetLook")}</Button><Button kind="ghost" onPress={() => void exportLook()}>{t("exportLook")}</Button><Button kind="ghost" onPress={() => setImporting(importing === null ? "" : null)}>{t("importLook")}</Button><span className="grow" /><Button onPress={onClose}>{t("cancel")}</Button><Button kind="primary" onPress={() => void save()}>{t("saveLook")}</Button></div>
+      {byHand !== null && <TextArea className="mt-3" rows={6} dir="ltr" isReadOnly showLabel value={byHand} label={t("lookByHand")} />}
+      {pasting && <PasteLook onUse={use} onCancel={closePaste} compare={compare} />}
+      {problem && <p role="alert" className="m-0 mt-3 text-[13px] text-danger">{why(problem)}</p>}
+      <div className="mt-4 flex flex-wrap justify-end gap-2"><Button kind="ghost" onPress={reset}>{t("resetLook")}</Button><Button kind="ghost" onPress={() => void exportLook()}>{t("exportLook")}</Button><Button ref={pasteButton} kind="ghost" aria-expanded={pasting} onPress={() => setPasting(!pasting)}>{t("importLook")}</Button><span className="grow" /><Button onPress={onClose}>{t("cancel")}</Button><Button kind="primary" isPending={saving} onPress={() => void save()}>{t("saveLook")}</Button></div>
     </Window>
   );
 }
