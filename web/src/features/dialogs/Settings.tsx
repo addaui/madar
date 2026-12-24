@@ -6,6 +6,7 @@ import { Button } from "../../ui/Button";
 import { useUnavailableEmojiSets } from "../../ui/emoji";
 import { About } from "./About";
 import { ApiKeys } from "./ApiKeys";
+import { DeviceSchemeChoice } from "./DeviceSchemeChoice";
 import { Window } from "./Dialog";
 import { usePrefsSaver } from "./prefsSaver";
 import { SettingControl, type Setting } from "./SettingControl";
@@ -46,6 +47,7 @@ export function Settings({ onClose, onAppearance, onFeatures }: { onClose: () =>
                 <SettingControl item={drawn(it)} value={drafts[it.key] ?? prefs[it.key] ?? it.default} onChange={(x) => save(it.key, x)} />
               </div>
               {refused[it.key] !== undefined && <p role="alert" className="m-0 text-end text-[13px] text-danger">{t("notSaved")}: <bdi>{refused[it.key]}</bdi></p>}
+              {it.key === "scheme" && <DeviceSchemeChoice />}
             </div>
           ))}
           {g === "appearance" && describe.operations["appearance.schema"] && <div className="flex items-center justify-between gap-3 py-1.5"><label>{t("customize")}</label><Button onPress={onAppearance}>{t("customizeBtn")}</Button></div>}

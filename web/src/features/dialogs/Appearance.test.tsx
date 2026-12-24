@@ -16,6 +16,7 @@ let items: Obj[] = [];
 let declared: Obj[] = [];
 let overrides: Obj = {};
 let mine: Obj = {};
+let who: { subject: string } | null = null;
 /** What the next calls of an operation do instead: each entry is used once. */
 let next: Record<string, ((input: Input) => unknown)[]> = {};
 
@@ -28,7 +29,7 @@ const refusal = (message: string, reason?: string) => () => { throw Object.assig
 
 vi.mock("../../api/link", () => ({
   link: {
-    describe: async () => ({ themes, operations: {} }),
+    describe: async () => ({ themes, operations: {}, who }),
     call: async (op: string, input: Input) => {
       calls.push({ op, input });
       const instead = next[op]?.shift();
@@ -116,7 +117,7 @@ const preview = () => screen.findByRole("region", { name: "What will change" });
 const look = (parts: Obj) => JSON.stringify({ format: "look/2", theme: "shadcn", scheme: "auto", overrides: {}, settings: {}, ...parts });
 
 beforeEach(() => {
-  calls.length = 0; toasts.length = 0; next = {}; device.dark = false; overrides = {}; mine = { theme: "shadcn", scheme: "light", "a.marks": false };
+  calls.length = 0; toasts.length = 0; next = {}; device.dark = false; who = null; localStorage.clear(); overrides = {}; mine = { theme: "shadcn", scheme: "light", "a.marks": false };
   items = base(); declared = basePrefs(); closed.mockClear();
 });
 
@@ -238,6 +239,37 @@ describe("the Appearance page", () => {
     expect(dark).not.toBe(light);
     await act(async () => { device.to(false); });
     expect(css("--muted")).toBe(light);
+  });
+
+  it("offers no device choice when nobody is signed in", async () => {
+    show();
+    await ready();
+    expect(screen.queryByRole("radiogroup", { name: "On this device" })).toBeNull();
+  });
+
+  it("shows the device's own mode at once, edits its colours, and leaves it out of Save and copy", async () => {
+    who = { subject: "ann" };
+    mine = { ...mine, scheme: "dark" };
+    overrides = { "light:primary": "#112233", "dark:primary": "#445566" };
+    show();
+    await ready();
+    const here = screen.getByRole("radiogroup", { name: "On this device" });
+    expect(screen.queryByText(/does not show on this device/)).toBeNull();
+    await userEvent.click(within(here).getByRole("radio", { name: "Light" }));
+    await waitFor(() => expect(document.documentElement.dataset.scheme).toBe("light"));
+    expect(css("--primary")).toBe("#112233");
+    expect(screen.getByRole("button", { name: "Primary" }).textContent).toContain("#112233");
+    expect(screen.getByText(/does not show on this device/)).toBeTruthy();
+    expect(localStorage.getItem("madar.scheme.ann")).toBe("light");
+    expect(writes()).toEqual([]);
+    const u = user();
+    await u.click(screen.getByRole("button", { name: "Copy as JSON" }));
+    expect(JSON.parse(await navigator.clipboard.readText()).scheme).toBe("dark");
+    await press("Save");
+    await waitFor(() => expect(closed).toHaveBeenCalled());
+    expect(sent("prefs.set")).toEqual([]);
+    // it is not undone by closing
+    expect(document.documentElement.dataset.scheme).toBe("light");
   });
 
   it("leaves the saved look on screen after saving", async () => {

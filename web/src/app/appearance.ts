@@ -3,6 +3,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { themesOf, useDescribe, useOverrides, usePrefs } from "../api/session";
 import { applyUiFont, useFontLibrary } from "../api/fonts";
 import type { Lang } from "../i18n/i18n";
+import { effectiveScheme, useDeviceScheme } from "./deviceScheme";
 
 export const DEFAULT_THEME = "shadcn";
 
@@ -50,7 +51,10 @@ export function useApplyAppearance(): void {
   const preset = (themes.find((t) => t.id === "@nuah/theme-" + name || t.id === name) ?? themes.find((t) => t.id === "@nuah/theme-" + DEFAULT_THEME) ?? themes[0])?.tokens;
 
   // while a look is shown live, a change of the stored one applies nothing
-  const look = shown?.preset ?? preset, own = shown ? shown.overrides : overrides, scheme = shown ? shown.scheme : prefs.scheme;
+  const look = shown?.preset ?? preset, own = shown ? shown.overrides : overrides;
+  // this device may say light or dark for itself, over the account's mode
+  const [device] = useDeviceScheme(describe.who?.subject ?? "");
+  const scheme = effectiveScheme(device, shown ? shown.scheme : prefs.scheme);
   useEffect(() => {
     if (look) apply(look, own, scheme, lang === "ar");
   }, [look, own, scheme, lang, dark]);

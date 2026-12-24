@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Suspense } from "react";
+import "@testing-library/jest-dom/vitest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider, type Lang } from "../../i18n/i18n";
 
@@ -16,7 +17,7 @@ const l = (en: string, ar?: string) => ({ en, ar });
 
 vi.mock("../../api/link", () => ({
   link: {
-    describe: async () => ({ themes: [], operations: {} }),
+    describe: async () => ({ themes: [], operations: {}, who: { subject: "ann" } }),
     call: async (op: string, input: unknown) => {
       calls.push({ op, input });
       if (op === "prefs.schema") return { items };
@@ -43,9 +44,26 @@ function show(lang: Lang = "en") {
 }
 const saved = () => calls.filter((c) => c.op === "prefs.set").map((c) => c.input);
 
-beforeEach(() => { calls.length = 0; refuse = null; hold = false; held = []; mine = {}; items = []; });
+beforeEach(() => { calls.length = 0; refuse = null; hold = false; held = []; mine = {}; items = []; localStorage.clear(); });
 
 describe("the Settings page", () => {
+  it("offers light or dark for this device next to the mode, kept here and never sent", async () => {
+    items = [{ key: "scheme", type: "choice", group: "appearance", label: l("Mode"), default: "auto", choices: [{ value: "auto", label: l("Auto") }, { value: "dark", label: l("Dark") }] }];
+    show();
+    const here = await screen.findByRole("radiogroup", { name: "On this device" });
+    expect(within(here).getByRole("radio", { name: "Follow my account" })).toBeChecked();
+    expect(screen.getByText("Light or dark for this device only. Your account stays as it is.")).toBeTruthy();
+    await userEvent.click(within(here).getByRole("radio", { name: "Dark" }));
+    expect(localStorage.getItem("madar.scheme.ann")).toBe("dark");
+    expect(saved()).toEqual([]);
+  });
+
+  it("names the device choice in Arabic", async () => {
+    items = [{ key: "scheme", type: "choice", group: "appearance", label: l("Mode", "الوضع"), default: "auto", choices: [{ value: "auto", label: l("Auto") }] }];
+    show("ar");
+    expect(await screen.findByRole("radiogroup", { name: "على هذا الجهاز" })).toBeTruthy();
+  });
+
   it("asks what Madar uses, and shows and saves a setting of a plugin it does not know", async () => {
     items = [{ key: "reading.show_time", plugin: "@x/reading", type: "boolean", group: "behaviour", label: l("Show reading time"), default: true, used: true }];
     show();

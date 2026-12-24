@@ -5,6 +5,7 @@ import { FACE } from "../../api/face";
 import { invalidate, useRead } from "../../api/hooks";
 import { themesOf, useDescribe, useOverrides, usePrefs } from "../../api/session";
 import { DEFAULT_THEME, showLook, useDeviceDark } from "../../app/appearance";
+import { effectiveScheme, useDeviceScheme } from "../../app/deviceScheme";
 import { inLang, useI18n, type Key, type Label } from "../../i18n/i18n";
 import { cn } from "../../lib/cn";
 import { Button, IconButton } from "../../ui/Button";
@@ -16,6 +17,7 @@ import { Select } from "../../ui/Select";
 import { Slider } from "../../ui/Slider";
 import { ToggleChip } from "../../ui/Toggle";
 import { toast } from "../../ui/overlays";
+import { DeviceSchemeChoice } from "./DeviceSchemeChoice";
 import { Window } from "./Dialog";
 import { drawn, keep, patched, plain, saveLook, type Obj, type Patch, type Preview, type SaveProblem, type Value } from "./look";
 import { PasteLook, type Comparison } from "./PasteLook";
@@ -67,8 +69,10 @@ export function Appearance({ onClose }: { onClose: () => void }) {
   const rtl = lang === "ar";
   const look = unlocked(draft);
   // the mode on screen, whose colours are edited here
+  const [device] = useDeviceScheme(describe.who?.subject ?? "");
   const deviceDark = useDeviceDark();
-  const onScreen = scheme === "auto" ? (deviceDark ? "dark" : "light") : scheme;
+  const effective = effectiveScheme(device, scheme);
+  const onScreen = effective === "auto" ? (deviceDark ? "dark" : "light") : effective;
   const T = resolve(preset, look, onScreen, rtl);
   const sc = T.sc;
 
@@ -238,6 +242,7 @@ export function Appearance({ onClose }: { onClose: () => void }) {
               <div className="flex flex-wrap gap-1.5">{themes.map((th) => { const name = th.id.replace(/^@nuah\/theme-/, ""); return <span key={th.id}><ToggleChip isSelected={theme === name} onChange={() => { setTheme(name); reset(); }}>{th.name ?? name}</ToggleChip></span>; })}</div></div>}
         <div className="mb-3 grid gap-1.5"><b className="text-[13px]">{t("mode")}</b>
           <Segmented label={t("mode")} value={scheme} onChange={(x) => setScheme(x as "auto" | "light" | "dark")} options={[{ value: "auto", label: t("modeAuto") }, { value: "light", label: t("modeLight") }, { value: "dark", label: t("modeDark") }]} className="justify-self-start" /></div>
+        <div className="mb-3 text-[13px]"><DeviceSchemeChoice /></div>
         <Checkbox className="mb-3 text-[13px]" isSelected={advanced} onChange={setAdvanced}>{t("advanced")}</Checkbox>
         <div className="max-h-[52vh] overflow-auto">
           {schema.groups.map((g) => {
