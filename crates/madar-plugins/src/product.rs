@@ -119,6 +119,9 @@ pub fn full_catalog() -> Catalog {
     c.0.push(Arc::new(Http::new().with_routes(routes())));
     c.0.push(Arc::new(WebReact));
     c.0.push(Arc::new(nuah_console::Console));
+    // what the console shows of the instance itself: its map and parts, and what is stored
+    c.0.push(Arc::new(nuah_console::Inspect));
+    c.0.push(Arc::new(nuah_console::Storage));
     c
 }
 
@@ -167,7 +170,7 @@ impl nuah_shell::Product for Madar {
         let db = home.join("madar.db");
         let mut p = crate::profile_server(&db.to_string_lossy(), json!([]));
         save_copies(&mut p);
-        p.enabled.extend(["@nuah/http", "@madar/web-react", "@nuah/console", "@nuah/features"].map(String::from));
+        p.enabled.extend(["@nuah/http", "@madar/web-react", "@nuah/console", "@nuah/features", "@nuah/inspect", "@nuah/storage"].map(String::from));
         p.grants.insert("@nuah/http".into(), vec!["serve".into()]);
         // the app is the React Face, at `/`; `/share/<id>` opens the same Face in its reader (ADR 0084)
         let http = p.settings.entry("@nuah/http".into()).or_insert_with(|| json!({}));
@@ -175,6 +178,8 @@ impl nuah_shell::Product for Madar {
         http["face_paths"] = json!({"/share": "web-react"});
         // the console changes the identity file (administrators only) and asks the shell to restart
         p.grants.insert("@nuah/console".into(), vec!["shell".into()]);
+        p.grants.insert("@nuah/inspect".into(), vec!["inspect".into()]);
+        p.grants.insert("@nuah/storage".into(), vec!["storage".into()]);
         // the Owner switches feature plugins from the app's settings (ADR 0080); the plugin refuses every platform plugin itself
         p.grants.insert("@nuah/features".into(), vec!["shell".into()]);
         p

@@ -117,3 +117,17 @@ fn the_web_app_says_a_new_version_since_what_it_declares_changed() {
     let m = full_catalog().0.iter().map(|p| p.manifest()).find(|m| m.id == "@madar/web-react").unwrap();
     assert_ne!(m.version.to_string(), "0.1.0");
 }
+
+/// A new Madar shows its administrator what it is made of and what it stores: the console's map, its inspection and its storage page.
+/// Each is a plugin like any other, so an instance that is already there keeps what it chose and may switch them on.
+#[test]
+fn a_new_madar_can_be_looked_into() {
+    let p = Madar.starting_point(std::path::Path::new("/data"));
+    for (id, grant) in [("@nuah/inspect", "inspect"), ("@nuah/storage", "storage")] {
+        assert!(p.enabled.iter().any(|e| e == id), "{id} is on");
+        assert_eq!(p.grants.get(id), Some(&vec![grant.to_string()]));
+        let plugin = Madar.catalog().0.iter().map(|x| x.manifest()).find(|m| m.id == id).expect("it is in the program");
+        // only the administrator sees the whole of it
+        assert!(plugin.permissions.iter().any(|(_, d)| d.default == ["admin"]));
+    }
+}

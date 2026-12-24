@@ -2159,12 +2159,16 @@ fn the_face_contract_snapshot_is_made_from_a_profile_with_every_plugin_on() {
 }
 
 /// What a change may report about Madar's web app (ADR FACE-01): only what it really does not show. It has no place for a plugin's button on a
-/// project; everything else the plugins offer, it has.
+/// project, and what is for the administrator (the Inspection) is shown by the console; everything else the plugins offer, it has.
 #[test]
 fn only_what_the_web_app_does_not_show_is_reported_as_a_gap() {
     let manifests: Vec<Manifest> = full_catalog().0.iter().map(|p| p.manifest()).collect();
     let gaps: Vec<(String, String)> = nuah_kernel::face::gaps(&manifests).into_iter().filter(|g| g.face == "web-react").map(|g| (g.item, g.why)).collect();
-    assert_eq!(gaps, [("export.project".to_string(), "web-react does not offer the slot project.actions".to_string())]);
+    let expected = [
+        ("export.project", "web-react does not offer the slot project.actions"),
+        ("inspect.parts", "web-react does not list the area administration, so it is not found there"),
+    ];
+    assert_eq!(gaps, expected.map(|(item, why)| (item.to_string(), why.to_string())));
 }
 
 #[test]
