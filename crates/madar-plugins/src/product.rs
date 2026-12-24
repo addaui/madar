@@ -142,26 +142,32 @@ fn save_copies(p: &mut Profile) -> Option<String> {
 
 /// What Madar kept itself until 0.6.0 and a plugin for any product keeps now.
 struct TakenOver {
-    /// The part of Madar that kept it, the plugin that does now, and the one that hands the old ones over.
+    /// The part of Madar that did it, the plugin that does now, and the one that hands over what was kept, if anything was.
     was: &'static str,
-    now: [&'static str; 2],
+    now: &'static [&'static str],
     /// Of what the old one was granted, what it has no use for.
     done_with: fn(&str) -> bool,
     note: &'static str,
 }
 
-const TAKEN_OVER: [TakenOver; 2] = [
+const TAKEN_OVER: [TakenOver; 3] = [
     TakenOver {
         was: "@madar/discussion",
-        now: [crate::grants::COMMENTS, crate::grants::COMMENTS_MOVE],
+        now: &[crate::grants::COMMENTS, crate::grants::COMMENTS_MOVE],
         done_with: |g| g.starts_with("event:") || g.contains("knowledge.get") || g.contains("tasks.get"),
         note: "comments are kept by @nuah/comments now; the ones written before are moved there at this start",
     },
     TakenOver {
         was: "@madar/audit",
-        now: [crate::grants::HISTORY, crate::grants::HISTORY_MOVE],
+        now: &[crate::grants::HISTORY, crate::grants::HISTORY_MOVE],
         done_with: |g| g.starts_with("event:"),
         note: "the history is kept by @nuah/history now; what was recorded before is moved there at this start",
+    },
+    TakenOver {
+        was: "@madar/timeline",
+        now: &[crate::grants::ACTIVITY],
+        done_with: |g| g.contains("projects.get"),
+        note: "the timeline is put together by @nuah/activity now",
     },
 ];
 
@@ -171,7 +177,7 @@ fn taken_over(p: &mut Profile, t: &TakenOver) -> Vec<String> {
     use crate::grants::{grants, protections};
     let on = p.enabled.iter().any(|e| e == t.was);
     if on {
-        p.enabled.extend(t.now.map(String::from));
+        p.enabled.extend(t.now.iter().map(|x| x.to_string()));
     }
     let names = |g: &str, who: &str| g.contains(&format!(":{who}:"));
     for (who, needed) in grants() {

@@ -101,7 +101,7 @@ impl Plugin for Discussion {
         manifest_stoppable(json!({
             "id": "@madar/discussion", "version": "0.6.0", "name": "Discussion", "namespaces": ["discussion"],
             "description": "Comments on tasks and pages with threads (one level of replies), and updates",
-            "provides": [{"extension_point": "comments.item"}, {"extension_point": "timeline.source", "optional": true}, {"extension_point": "editor.element", "optional": true, "data": {"kinds": []}}],
+            "provides": [{"extension_point": "comments.item"}, {"extension_point": "editor.element", "optional": true, "data": {"kinds": []}}],
             "requires": {"plugins": ["@madar/projects", "@madar/tasks", "@nuah/comments"], "extension_points": ["comments.item@^1"],
                 "capabilities": ["emit", "call:@madar/projects:projects.get",
                     "call:@nuah/comments:comments.add", "call:@nuah/comments:comments.list", "call:@nuah/comments:comments.counts", "call:@nuah/comments:comments.remove", "call:@nuah/comments:comments.import"]},
@@ -183,22 +183,6 @@ impl Plugin for Discussion {
             let Some(project) = tx.get("tasks.tasks", text(on, "id"))?.and_then(|d| d.body["project"].as_str().map(String::from)) else { return Ok(Value::Null) };
             let rights = tx.call("discussion.rights", json!({"project": project}));
             item(&project, "task", &on["id"], rights)
-        });
-        // The timeline asks every source for its newest items before a moment (ADR 0024).
-        b.provide("timeline.source", |tx, i| {
-            let on = json!({"type": i["target"]["type"], "id": i["target"]["id"]});
-            if project_of(tx, &on)?.as_deref() != i["project"].as_str() {
-                return Ok(json!({"items": []}));
-            }
-            let mut ask = json!({"on": on, "roots": true, "newest": true, "limit": i["limit"].as_u64().unwrap_or(30)});
-            for k in ["before", "tie"] {
-                if !i[k].is_null() {
-                    ask[k] = i[k].clone();
-                }
-            }
-            let got = tx.call("comments.list", ask)?;
-            Ok(json!({"items": got["comments"].as_array().into_iter().flatten().map(|c| json!({"at": c["at"], "source": "discussion", "kind": c["kind"], "block": c["place"], "id": c["id"], "actor": c["author"],
-                "actor_display": c["author_display"], "body": c["body"], "reply_count": c["reply_count"], "participants": c["participants"]})).collect::<Vec<_>>()}))
         });
         b.op("discussion.move", |tx, _| {
             let mut going = tx.query(COMMENTS, &Query::new().eq("parent", Value::Null).limit(STEP))?.items;

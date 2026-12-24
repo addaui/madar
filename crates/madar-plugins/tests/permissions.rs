@@ -51,7 +51,7 @@ fn a_rule_cannot_wait_for(grant: &str) -> bool {
 fn the_written_permissions_are_the_ones_the_plugins_ask_for() {
     let p = everything();
     let all = manifests(&p);
-    let told = |m: &Manifest| serde_json::to_value(m).unwrap()["provides"].as_array().into_iter().flatten().filter(|x| x["extension_point"] == "history.event").flat_map(|x| x["data"]["events"].as_array().cloned().unwrap()).map(|e| e["kind"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+    let told = |m: &Manifest| serde_json::to_value(m).unwrap()["provides"].as_array().into_iter().flatten().filter(|x| x["extension_point"] == "history.event").flat_map(|x| x["data"]["events"].as_array().cloned().unwrap()).map(|e| e["kind"].as_str().unwrap().to_string()).filter(|k| !k.starts_with("discussion.")).collect::<Vec<_>>();
     let remembered: BTreeSet<String> = all.iter().flat_map(told).collect();
     assert!(remembered.len() > 20, "{remembered:?}");
     let not_given = |who: &str, grant: &str| -> bool {
@@ -395,6 +395,16 @@ fn asking_for_the_history_directly_opens_nothing_a_project_keeps_shut() {
         assert_eq!(refused(person, "audit.move", json!({})), Category::Denied);
     }
     assert_eq!(refused(&al, "history.list", json!({"in": {"type": "pages.page", "id": diary}})), Category::NotFound, "your own pages have none");
+    // the feed about anything, asked directly, is no wider either
+    w.ok(&al, "discussion.add", json!({"project": p, "task": t, "body": "hello"}));
+    let sources = |who: &Identity| w.ok(who, "activity.feed", json!({"on": task}))["items"].as_array().unwrap().iter().map(|x| x["source"].as_str().unwrap().to_string()).collect::<std::collections::BTreeSet<_>>().into_iter().collect::<Vec<_>>();
+    assert_eq!((sources(&al), sources(&bo)), (vec!["comments".to_string(), "history".to_string()], vec!["comments".to_string()]));
+    for on in [&task, &whole] {
+        assert_eq!(refused(&eve, "activity.feed", json!({"on": on})), Category::NotFound);
+    }
+    assert_eq!(refused(&bo, "activity.feed", json!({"on": whole})), Category::NotFound);
+    let other = id(&w.ok(&al, "projects.create", json!({"name": "Other"})));
+    assert_eq!(w.ok(&al, "timeline.feed", json!({"project": other, "target": task}))["items"], json!([]), "a task is not read through another project");
     // a Space without history has none by the side door either
     w.ok(&al, "spaces.set_features", json!({"space": space, "features": ["@madar/tasks", "@madar/timeline"]}));
     assert_eq!(refused(&al, "history.list", json!({"in": whole})), Category::NotFound);

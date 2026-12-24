@@ -1,5 +1,5 @@
 {
-  "contract": "ab6d68b9b07ad632",
+  "contract": "befe793f30b31322",
   "operations": {
     "actions.check": {
       "allowed": true,
@@ -368,6 +368,125 @@
       },
       "permission": "actions.use",
       "plugin": "@nuah/actions",
+      "public": false,
+      "reasons": {},
+      "resource": null,
+      "rules": []
+    },
+    "activity.feed": {
+      "allowed": true,
+      "description": "The newest about an item, from every plugin that has something to tell; pass `next` as `before` for older ones (a time works too). `incomplete` when one of them failed",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "before": {
+            "maxLength": 300,
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "in": {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "type": {
+                "maxLength": 80,
+                "minLength": 3,
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "id"
+            ],
+            "type": "object"
+          },
+          "limit": {
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "on": {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "type": {
+                "maxLength": 80,
+                "minLength": 3,
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "id"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "type": "object"
+      },
+      "kind": "query",
+      "output": {
+        "properties": {
+          "incomplete": {
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "properties": {
+                "actor": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": "integer"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "source": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "at",
+                "source",
+                "kind",
+                "id"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "permission": "activity.read",
+      "plugin": "@nuah/activity",
       "public": false,
       "reasons": {},
       "resource": null,
@@ -3441,7 +3560,7 @@
             "items": {
               "type": "string"
             },
-            "maxItems": 20,
+            "maxItems": 200,
             "type": "array"
           }
         },

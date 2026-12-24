@@ -1,21 +1,42 @@
 // SPDX-License-Identifier: Apache-2.0
-//! `timeline`: one feed about an item (a task or a page), merged from whatever provides `timeline.source`.
-//! ADR 0024. The Face decides how to draw it; the feed is newest first and loads a page at a time.
+//! `timeline`: what happened to a task or a page and what was said on it, newest first, asked for through its project (ADR 0024). The feed
+//! itself is made by `@nuah/activity`, which knows neither: every plugin with something to tell answers there, and decides who may see it.
 
 use crate::util::*;
 use nuah_kernel::*;
 use serde_json::{json, Value};
 
+/// A line as a project sees it, with the names its callers know; nothing for one that says it is of another project.
+fn view(project: &str, x: &Value) -> Option<Value> {
+    if x["about"]["project"].as_str().or(x["in"]["id"].as_str()).is_some_and(|p| p != project) {
+        return None;
+    }
+    let mut v = x.clone();
+    let o = v.as_object_mut()?;
+    let place = o.remove("place");
+    for k in ["on", "in", "about"] {
+        o.remove(k);
+    }
+    match text(x, "source") {
+        "comments" => {
+            o.insert("source".into(), json!("discussion"));
+            o.insert("block".into(), place.unwrap_or(Value::Null));
+        }
+        "history" => {
+            o.insert("source".into(), json!("audit"));
+        }
+        _ => {}
+    }
+    Some(v)
+}
+
 pub struct Timeline;
 impl Plugin for Timeline {
     fn manifest(&self) -> Manifest {
         manifest_stoppable(json!({
-            "id": "@madar/timeline", "version": "0.1.0", "name": "Timeline", "namespaces": ["timeline"],
+            "id": "@madar/timeline", "version": "0.2.0", "name": "Timeline", "namespaces": ["timeline"],
             "description": "One feed about a task or page: comments, updates and (for owners) history, newest first",
-            "requires": {"plugins": ["@madar/projects"], "capabilities": ["call:@madar/projects:projects.get"], "extension_points": ["timeline.source"]},
-            "defines": {"extension_points": {"timeline.source": {"policy": "many",
-                "description": "A plugin answers with its newest items about a target before a moment: {items: [{at, source, kind, id, actor, ..}]}, newest first and by id within a moment. With `tie`, also the items of exactly that moment whose id sorts after it.",
-                "input": {"type":"object","required":["project","target"]}}}},
+            "requires": {"plugins": ["@madar/projects", "@nuah/activity"], "capabilities": ["call:@nuah/activity:activity.feed"]},
             "operations": {
                 "timeline.feed": {"kind": "query", "description": "The newest items about a task or page; pass `next` as `before` for older ones (a time works too)",
                     "permission": "projects.read", "resource": {"type":"projects.project","id":"project"},
@@ -28,26 +49,19 @@ impl Plugin for Timeline {
     }
     fn bind(&self, b: &mut Bindings) {
         b.op("timeline.feed", |tx, i| {
-            let project = text(&i, "project").to_string();
-            let limit = i.get("limit").and_then(|l| l.as_u64()).unwrap_or(30) as usize;
-            let manage = tx.call("projects.get", json!({"project": project}))?["can"].as_array().is_some_and(|c| c.iter().any(|x| x == "projects.manage"));
-            let mut ask = json!({"project": project, "target": i["target"], "before": i.get("before").cloned().unwrap_or(Value::Null), "limit": limit + 1, "manage": manage});
-            if let Some(c) = i["before"].as_str() {
-                let (at, id) = cursor_of("before", c)?;
-                ask["before"] = json!(at);
-                ask["tie"] = json!(id);
-            }
-            let mut items: Vec<Value> = vec![];
-            for a in tx.extension_call("timeline.source", ask)?.as_array().cloned().unwrap_or_default() {
-                if a["ok"] == true {
-                    items.extend(a["output"]["items"].as_array().cloned().unwrap_or_default());
+            let project = text(&i, "project");
+            let mut ask = json!({"on": i["target"], "in": {"type": "projects.project", "id": project}});
+            for k in ["before", "limit"] {
+                if !i[k].is_null() {
+                    ask[k] = i[k].clone();
                 }
             }
-            items.sort_by(|a, b| b["at"].as_i64().cmp(&a["at"].as_i64()).then_with(|| text(a, "id").cmp(text(b, "id"))));
-            let more = items.len() > limit;
-            items.truncate(limit);
-            let next = if more { items.last().map(|x| cursor(&x["at"], text(x, "id"))).unwrap_or(Value::Null) } else { Value::Null };
-            Ok(json!({"items": items, "next": next}))
+            let got = match tx.call("activity.feed", ask) {
+                // the project may be read, and there is nothing to tell
+                Err(e) if e.category == Category::NotFound => return Ok(json!({"items": [], "next": null})),
+                got => got?,
+            };
+            Ok(json!({"items": got["items"].as_array().into_iter().flatten().filter_map(|x| view(project, x)).collect::<Vec<_>>(), "next": got["next"]}))
         });
     }
 }
