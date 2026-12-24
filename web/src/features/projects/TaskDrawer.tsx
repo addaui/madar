@@ -134,7 +134,7 @@ export function TaskDrawer({ project, task, members, labels, subtasks, writer, o
             )}
               </>
             ),
-            a: <Suspense fallback={<SkeletonLines rows={4} />}><Activity project={project.id} target={{ type: "tasks.task", id: task.id }} writer={writer} /></Suspense>,
+            a: <Suspense fallback={<SkeletonLines rows={4} />}><Activity project={project.id} columns={project.statuses} target={{ type: "tasks.task", id: task.id }} writer={writer} /></Suspense>,
           }} />
         {writer && dirty && (
           <div className="flex items-center gap-2 border-t border-line bg-surface px-3 py-2.5">

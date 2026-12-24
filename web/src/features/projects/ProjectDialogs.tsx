@@ -4,13 +4,14 @@ import { link } from "../../api/link";
 import { useRead } from "../../api/hooks";
 import { askConfirm } from "../../ui/overlays";
 import type { Project, Task } from "../../api/types";
-import { useI18n, translate, type Key } from "../../i18n/i18n";
+import { useI18n, type Key } from "../../i18n/i18n";
 import { useDateFormat } from "../../lib/format";
 import { Avatar } from "../../ui/Avatar";
 import { Button, IconButton } from "../../ui/Button";
 import { TextField } from "../../ui/Field";
 import { Select } from "../../ui/Select";
 import { Window } from "../dialogs/Dialog";
+import { historyLine } from "./history";
 
 export type ProjectDialog = "members" | "settings" | "archived" | "history";
 
@@ -115,18 +116,10 @@ export function History({ project, onClose }: { project: Project; onClose: () =>
   const f = useDateFormat();
   const members = useRead("projects.members", { project: project.id }).data.members;
   const { data } = useQuery({ queryKey: ["audit.list", { project: project.id, limit: 50 }], queryFn: () => link.call("audit.list", { project: project.id, limit: 50 } as never) as Promise<{ entries: Entry[] }> });
-  const who = (s: string) => members.find((m) => m.subject === s)?.display ?? s;
-  const sentence = (e: Entry) => {
-    const key = "h" + e.kind.charAt(0).toUpperCase() + e.kind.slice(1).replace(/\./g, "_");
-    const d = e.data ?? {};
-    const task = (d.task as { title?: string } | undefined)?.title ?? (d.title as string | undefined) ?? t("aTask"), name = String((d.name as string | undefined) ?? (d.project as string | undefined) ?? "");
-    const s = translate(lang, key, { actor: who(e.actor), task, name });
-    return s === key ? `${who(e.actor)} · ${e.kind}` : s;
-  };
   return (
     <Window title={t("audit")} onClose={onClose} wide>
       <ul className="m-0 grid max-h-[60vh] list-none gap-1 overflow-auto p-0">
-        {(data?.entries ?? []).map((e) => <li key={e.id} className="flex gap-3 rounded-md px-2 py-1.5"><span className="grow" dir="auto">{sentence(e)}</span><span className="shrink-0 text-xs text-muted-foreground">{f.time(e.at)}</span></li>)}
+        {(data?.entries ?? []).map((e) => <li key={e.id} className="flex gap-3 rounded-md px-2 py-1.5"><span className="grow" dir="auto">{historyLine(lang, e, members, project.statuses)}</span><span className="shrink-0 text-xs text-muted-foreground">{f.time(e.at)}</span></li>)}
       </ul>
     </Window>
   );

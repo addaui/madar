@@ -20,6 +20,15 @@ it("shows what was said on a task, written plainly or with formatting, and by wh
   for (const words of ["Plain words", "Rich words", "Ada", "Ben"]) expect(await screen.findByText(words)).toBeTruthy();
 });
 
+it("tells what happened to it in words, with the name of whoever did it", async () => {
+  vi.spyOn(link, "call").mockImplementation((async (op: string) => op === "projects.members" ? { members: [{ subject: "u1", display: "Ada", level: "owner" }] } : { items: [
+    { id: "h1", source: "audit", kind: "tasks.updated", at: 2000, actor: "u1", data: { task: { id: "t", title: "Bed" }, changes: { due: [null, "x"] } } },
+  ] }) as never);
+  render(<QueryClientProvider client={new QueryClient()}><I18nProvider lang="en"><Suspense><Activity project="p" target={{ type: "tasks.task", id: "t" }} writer={false} /></Suspense></I18nProvider></QueryClientProvider>);
+  expect(await screen.findByText("Ada changed Bed (Due)")).toBeTruthy();
+  expect(screen.queryByText(/u1|tasks\.updated/)).toBeNull();
+});
+
 /** The task panel is a form. A form inside a form never hears its own submit in a browser: the page reloads and the words are lost. */
 it("adds a comment from inside the task's form, without touching that form", async () => {
   const sent: [string, unknown][] = [];
