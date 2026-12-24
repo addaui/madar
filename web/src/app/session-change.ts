@@ -1,4 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
+import { saverOf } from "../features/dialogs/prefsSaver";
 import { forgetStored } from "./offline";
 
 type Who = { who?: unknown } | undefined;
@@ -7,8 +8,10 @@ const keepWho = (q: { queryKey: readonly unknown[] }) => q.queryKey[0] !== "desc
 /**
  * Who is signed in changed: what was read for one session is never shown in another. Reads still on their way are cancelled first,
  * so a late answer (a refusal from before signing in) cannot land in the emptied cache; then only "who is signed in" is kept.
+ * Settings still waiting to be saved are dropped, so none is sent under another account.
  */
 export async function startSession(qc: QueryClient): Promise<void> {
+  saverOf(qc).forgetSession();
   await qc.cancelQueries();
   qc.removeQueries({ predicate: keepWho });
   await qc.refetchQueries({ queryKey: ["describe"] });
@@ -19,6 +22,7 @@ export async function startSession(qc: QueryClient): Promise<void> {
  * through the query the app watches (never a cleared cache, which the app would not notice).
  */
 export async function endSession(qc: QueryClient): Promise<void> {
+  saverOf(qc).forgetSession();
   await qc.cancelQueries();
   qc.removeQueries({ predicate: keepWho });
   await forgetStored();
