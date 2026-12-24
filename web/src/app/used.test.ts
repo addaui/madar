@@ -11,7 +11,7 @@ import contract from "../../contract/offers.json";
 interface Token { key: string; type: string; choices?: string[]; min?: number; max?: number; per_scheme?: boolean }
 // the signature flags a product does not list are still tokens of a theme, so the engine's own list of them is added
 const listed = contract.tokens as Token[];
-const tokens = [...listed, ...SIG.map((s) => ({ key: `sig.${s}`, type: "bool" })).filter((s) => !listed.some((t) => t.key === s.key))];
+const tokens: Token[] = [...listed, ...SIG.map((s) => ({ key: `sig.${s}`, type: "bool" })).filter((s) => !listed.some((t) => t.key === s.key))];
 const offered = contract.offers.settings as Record<string, true | string[]>;
 const presets = (shipped as unknown as { theme: Preset }[]).map((p) => p.theme);
 
@@ -33,10 +33,11 @@ function search(name: string): boolean {
   return new RegExp(`${name}(?![\\w-])`).test(sources);
 }
 
-/** Options whose variable a stylesheet names but no screen shows. */
+/** Options whose variable Madar reads but whose change no screen shows. */
 const NEVER_SHOWN: Record<string, string> = {
   tt: "--tt styles page headings and the block list's groups, and a later rule sets the case of both",
   "sig.r_tier": "--raised is only the colour `bg-raised`, which nothing uses",
+  headface: "`pixel` puts Pixelify Sans into --head, a font Madar does not load, so headings show the system font instead",
 };
 
 const values = (t: Token): unknown[] =>
@@ -55,19 +56,30 @@ function moves(t: Token, a: unknown, b: unknown): boolean {
   })));
 }
 
-/** Does a value of an option look different from its first one (`none`, `off`, the low end) anywhere Madar reads? If no value does, none differ
- *  from each other either. */
-const shows = (t: Token, v: unknown): boolean => !(t.key in NEVER_SHOWN) && moves(t, values(t)[0], v);
-const works = (t: Token): boolean => values(t).slice(1).some((v) => shows(t, v));
+/** Do two values of an option look different anywhere Madar reads? */
+const shows = (t: Token, a: unknown, b: unknown): boolean => !(t.key in NEVER_SHOWN) && moves(t, a, b);
+/** Does any value look different from the first one (`none`, `off`, the low end)? If none does, none differ from each other either. */
+const works = (t: Token): boolean => values(t).slice(1).some((v) => shows(t, values(t)[0], v));
 
 describe("the look options Madar offers", () => {
-  it("every offered option, and every offered choice, changes something Madar reads", () => {
-    const dead = Object.entries(offered).flatMap(([key, how]) => {
-      const t = tokens.find((x) => x.key === key);
-      if (!t) return [`${key}: no plugin declares it`];
-      return works(t) && (how === true || how.every((v) => v === values(t)[0] || shows(t, v))) ? [] : [key];
-    });
+  it("every offered option changes something Madar reads", () => {
+    const dead = Object.keys(offered).filter((key) => !tokens.some((t) => t.key === key && works(t)));
     expect(dead).toEqual([]);
+  });
+
+  it("offers only choices the option declares", () => {
+    const unknown = Object.entries(offered).flatMap(([key, how]) =>
+      how === true ? [] : how.filter((v) => !tokens.find((t) => t.key === key)?.choices?.includes(v)).map((v) => `${key}: ${v}`));
+    expect(unknown).toEqual([]);
+  });
+
+  it("every offered choice looks different from every other offered choice", () => {
+    const alike = Object.entries(offered).flatMap(([key, how]) => {
+      const t = tokens.find((x) => x.key === key);
+      const choices = how === true ? t?.choices ?? [] : how;
+      return choices.flatMap((a, i) => choices.slice(i + 1).filter((b) => !(t && shows(t, a, b))).map((b) => `${key}: ${a} = ${b}`));
+    });
+    expect(alike).toEqual([]);
   });
 
   it("no option that works is hidden", () => {

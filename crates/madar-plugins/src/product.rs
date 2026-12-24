@@ -77,14 +77,18 @@ pub fn routes() -> impl Fn(Core) -> Router + Send + Sync + 'static {
 /// against what the app reads, and each was looked at in a browser.
 const DRAWS: &[&str] = &[
     "primary", "accent", "bg", "text", "side", "surface", "sunk", "muted", "line", "warn", "ok", "contrast",
-    "material", "layout", "r", "rcard", "rbtn", "rchip", "bw", "depth", "alpha",
-    "dpct", "gap", "frame", "fs", "font", "head", "headface",
+    "layout", "r", "rcard", "rbtn", "rchip", "bw", "depth", "alpha",
+    "dpct", "gap", "frame", "fs", "font", "head",
     "sig.r_tint", "sig.r_harmony",
 ];
 
+/// The materials that look different here: `hairline` draws what `flat` does, as the web app does not read the card shadow that tells them apart.
+const MATERIALS: &[&str] = &["flat", "clay", "glass", "elite", "brutal", "terminal"];
+
 /// What the web app can show, so that a change can tell what it cannot: its editor point and the look options it draws.
 fn offers() -> serde_json::Value {
-    let settings: serde_json::Map<_, _> = DRAWS.iter().map(|k| (k.to_string(), json!(true))).collect();
+    let mut settings: serde_json::Map<_, _> = DRAWS.iter().map(|k| (k.to_string(), json!(true))).collect();
+    settings.insert("material".into(), json!(MATERIALS));
     json!({"areas": ["product"], "openers": false, "points": ["face.editor"], "settings": settings})
 }
 

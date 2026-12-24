@@ -21,10 +21,16 @@
       "fs": true,
       "gap": true,
       "head": true,
-      "headface": true,
       "layout": true,
       "line": true,
-      "material": true,
+      "material": [
+        "flat",
+        "clay",
+        "glass",
+        "elite",
+        "brutal",
+        "terminal"
+      ],
       "muted": true,
       "ok": true,
       "primary": true,
