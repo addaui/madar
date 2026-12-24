@@ -564,6 +564,8 @@ export const en = {
   "lookRefused": "Not saved: {why}",
   "lookUndone": "Not saved: {why}. Your earlier look is back.",
   "lookHalf": "Not saved: {why}. The earlier look could not be put back: check your look and save again.",
+  "lookHeld": "The owner has locked part of the look, so those changes were not saved.",
+  "lockedPart": "the owner has locked part of the look",
   "lookByHand": "Copy this text",
   "lookSettings": "More look settings",
   "tok_flush": "Edge to edge",

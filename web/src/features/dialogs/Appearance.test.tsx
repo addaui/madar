@@ -47,6 +47,12 @@ vi.mock("../../api/link", () => ({
 const toasts: string[] = [];
 vi.mock("../../ui/overlays", () => ({ toast: (s: string) => toasts.push(s) }));
 
+vi.mock("@nuah/theme-engine", async (original) => {
+  const real = await original<typeof import("@nuah/theme-engine")>();
+  return { ...real, apply: vi.fn(real.apply) };
+});
+
+const { apply } = await import("@nuah/theme-engine");
 const { Appearance } = await import("./Appearance");
 const { saverOf } = await import("./prefsSaver");
 
@@ -293,7 +299,7 @@ describe("the Appearance page", () => {
     const u = user();
     show();
     await ready();
-    vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("no"));
+    vi.spyOn(navigator.clipboard, "writeText").mockRejectedValueOnce(new Error("no"));
     await u.click(screen.getByRole("button", { name: "Copy as JSON" }));
     expect((await screen.findByRole("textbox", { name: "Copy this text" }) as HTMLTextAreaElement).value).toContain("look/2");
   });
@@ -409,6 +415,176 @@ describe("the Appearance page", () => {
     await act(async () => answer());
     await waitFor(() => expect(closed).toHaveBeenCalled());
     expect(writes().map((c) => c.op)).toEqual(["prefs.set", "appearance.save", "prefs.set"]);
+  });
+
+  /** An answer that waits until the test gives it. */
+  function hold(op: string) {
+    let answer!: (with_?: (input: Input) => unknown) => void;
+    (next[op] ??= []).push((input) => new Promise((res, rej) => {
+      answer = (give) => { try { res(give?.(input)); } catch (e) { rej(e as Error); } };
+    }));
+    return async (give?: (input: Input) => unknown) => { await waitFor(() => expect(answer).toBeTruthy()); await act(async () => answer(give)); };
+  }
+  const chooseStronger = async () => {
+    await userEvent.click(screen.getByRole("combobox", { name: "Contrast" }));
+    await userEvent.click(await screen.findByRole("option", { name: "Stronger" }));
+  };
+  const save = async () => { await press("Save"); await waitFor(() => expect(closed).toHaveBeenCalled()); };
+  const overridesSent = () => sent("appearance.save").map((i) => i.overrides);
+
+  it("keeps the stored colours of a lock that ended while the window was open, with nothing edited", async () => {
+    items = base().map((i) => ({ ...i, locked: i.key === "primary" }));
+    show();
+    await ready();
+    items = base();
+    overrides = { "light:primary": "#112233" };
+    await save();
+    expect(overridesSent()).toEqual([{ "light:primary": "#112233" }]);
+  });
+
+  it("changes only what this person touched when another tab changed the rest", async () => {
+    overrides = { r: 5 };
+    show();
+    await ready();
+    await chooseStronger();
+    overrides = { r: 9, "light:accent": "#010101" };
+    await save();
+    expect(overridesSent()).toEqual([{ r: 9, "light:accent": "#010101", contrast: "strong" }]);
+  });
+
+  it("an edit made before the fresh read arrives does not write the old look back", async () => {
+    overrides = { r: 5 };
+    const first = show();
+    await ready();
+    first.unmount();
+    overrides = { r: 9 };
+    const read = hold("appearance.get");
+    show("en", true);
+    await ready();
+    await chooseStronger();
+    await save();
+    expect(overridesSent()).toEqual([{ r: 9, contrast: "strong" }]);
+    await read(() => ({ overrides }));
+  });
+
+  it("a refused save puts back what was stored at Save, not what was read at opening", async () => {
+    overrides = { r: 5 };
+    show();
+    await ready();
+    overrides = { r: 9 };
+    await userEvent.click(screen.getByRole("checkbox", { name: "Show marks" }));
+    next["prefs.set"] = [refusal("busy")];
+    await press("Save");
+    await screen.findByRole("alert");
+    expect(overridesSent()).toEqual([{ r: 9 }, { r: 9 }]);
+  });
+
+  it("does not send a change to a part the owner locked meanwhile, and says so", async () => {
+    show();
+    await ready();
+    await showAll();
+    await userEvent.click(screen.getByRole("combobox", { name: "Material" }));
+    await userEvent.click(await screen.findByRole("option", { name: "Glass" }));
+    await chooseStronger();
+    items = base().map((i) => ({ ...i, locked: i.key === "material" }));
+    await save();
+    expect(overridesSent()).toEqual([{ contrast: "strong" }]);
+    expect(toasts).toEqual(["The owner has locked part of the look, so those changes were not saved."]);
+  });
+
+  it("writes nothing into the cache when the session ended before the answer came", async () => {
+    show();
+    await ready();
+    await userEvent.click(screen.getByRole("checkbox", { name: "Show marks" }));
+    const answer = hold("prefs.set");
+    await press("Save");
+    await waitFor(() => expect(sent("prefs.set")).toHaveLength(1));
+    const before = client.getQueryData(["prefs.get", {}]);
+    saverOf(client).forgetSession();
+    await answer(() => ({ theme: "another person's" }));
+    expect(client.getQueryData(["prefs.get", {}])).toBe(before);
+  });
+
+  it("writes nothing into the cache from a late answer while putting settings back", async () => {
+    const many = Array.from({ length: 45 }, (_, i) => `a.n${i}`);
+    declared = [...basePrefs(), ...many.map((key) => ({ key, plugin: "@x/a", about: "looks", type: "boolean", label: l(key), default: false, used: true }))];
+    mine = { ...mine, ...Object.fromEntries(many.map((k) => [k, false])) };
+    next["appearance.preview"] = [() => ({ overrides: {}, settings: Object.fromEntries(many.map((k) => [k, true])), changes: [], left_out: [] })];
+    show();
+    await ready();
+    await paste("{}");
+    await userEvent.click(within(await preview()).getByRole("button", { name: "Use this look" }));
+    next["prefs.set"] = [(i) => (mine = { ...mine, ...i }), refusal("busy")];
+    const undo = hold("prefs.set");
+    await press("Save");
+    await waitFor(() => expect(sent("prefs.set")).toHaveLength(3));
+    const before = client.getQueryData(["prefs.get", {}]);
+    saverOf(client).forgetSession();
+    await undo(() => ({ theme: "another person's" }));
+    expect(client.getQueryData(["prefs.get", {}])).toBe(before);
+    expect(sent("appearance.save")).toHaveLength(1);
+  });
+
+  it("says in plain words that the owner locked the theme during a save, and the next try works", async () => {
+    show();
+    await ready();
+    await press(themes[1]!.name);
+    const answer = hold("prefs.set");
+    await press("Save");
+    await waitFor(() => expect(sent("prefs.set")).toHaveLength(1));
+    declared = basePrefs().map((i) => (i.key === "theme" ? { ...i, locked: true } : i));
+    await answer(refusal("theme is locked", "prefs.locked"));
+    expect((await screen.findByRole("alert")).textContent).toBe("Not saved: the owner has locked part of the look.");
+    await waitFor(() => expect(screen.queryByRole("button", { name: themes[1]!.name })).toBeNull());
+    await save();
+    expect(sent("prefs.set")).toHaveLength(1);
+  });
+
+  it("copies no picture and no picture backdrop, which this app does not use", async () => {
+    items = [...base(), { key: "texture", group: "look", type: "choice", label: l("Backdrop"), choices: ["none", "media"], used: false }, { key: "backdrop_media", group: "look", type: "id", label: l("Own backdrop"), used: false }];
+    overrides = { texture: "media", backdrop_media: "abc", r: 9 };
+    const u = user();
+    show();
+    await ready();
+    await u.click(screen.getByRole("button", { name: "Copy as JSON" }));
+    expect(JSON.parse(await navigator.clipboard.readText()).overrides).toEqual({ r: 9 });
+  });
+
+  it("holds the controls still while a save is on its way", async () => {
+    show();
+    await ready();
+    const marks = screen.getByRole("checkbox", { name: "Show marks" });
+    expect(marks.closest("[inert]")).toBeNull();
+    const answer = hold("appearance.save");
+    await press("Save");
+    await waitFor(() => expect(marks.closest("[inert]")).not.toBeNull());
+    expect(screen.getByRole("button", { name: themes[1]!.name }).closest("[inert]")).not.toBeNull();
+    for (const name of ["Reset to preset", "Paste a look…"]) expect(screen.getByRole("button", { name })).toBeDisabled();
+    await answer(refusal("busy"));
+    await waitFor(() => expect(marks.closest("[inert]")).toBeNull());
+    expect(screen.getByRole("button", { name: "Reset to preset" })).not.toBeDisabled();
+  });
+
+  it("does not apply the look again when nothing about it changed", async () => {
+    overrides = { r: 9 };
+    show();
+    await ready();
+    await act(async () => {});
+    const calls = vi.mocked(apply).mock.calls.length;
+    await showAll();
+    await showAll();
+    expect(vi.mocked(apply).mock.calls.length).toBe(calls);
+  });
+
+  it.each([["en", "Save", "Not saved: You are offline. Page text is saved on this device; other changes need a connection."], ["ar", "حفظ", ""]] as const)("says a save without a connection in plain words (%s)", async (lang, button, words) => {
+    show(lang);
+    await screen.findByRole("button", { name: button });
+    next["appearance.get"] = [() => { throw Object.assign(new Error("The server cannot be reached."), { category: "unavailable" }); }];
+    await press(button);
+    const said = (await screen.findByRole("alert")).textContent!;
+    if (words) expect(said).toBe(words);
+    else expect(said).toMatch(/^لم يُحفظ: (?!.*[A-Za-z]).+/);
+    expect(writes()).toEqual([]);
   });
 
   it("speaks Arabic", async () => {

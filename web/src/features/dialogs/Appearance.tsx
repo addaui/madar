@@ -17,7 +17,7 @@ import { Slider } from "../../ui/Slider";
 import { ToggleChip } from "../../ui/Toggle";
 import { toast } from "../../ui/overlays";
 import { Window } from "./Dialog";
-import { drawn, keep, plain, saveLook, type Obj, type Preview, type SaveProblem, type Value } from "./look";
+import { drawn, keep, patched, plain, saveLook, type Obj, type Patch, type Preview, type SaveProblem, type Value } from "./look";
 import { PasteLook, type Comparison } from "./PasteLook";
 import { saverOf } from "./prefsSaver";
 import { SettingControl, type Setting } from "./SettingControl";
@@ -55,10 +55,9 @@ export function Appearance({ onClose }: { onClose: () => void }) {
   const current = (i: Setting) => picked[i.key] ?? prefs[i.key] ?? i.default;
   const themeOf = (name: string) => themes.find((x) => x.id === "@nuah/theme-" + name) ?? themes[0]!;
   const preset: Preset = themeOf(theme).tokens;
-  // until something is changed here, the draft is the stored look, so one read anew replaces what was kept
-  const [edited, setEdited] = useState<Record<string, Value>>();
-  const draft = edited ?? saved;
-  const setDraft = (next: Record<string, Value> | ((d: Record<string, Value>) => Record<string, Value>)) => setEdited((d) => (typeof next === "function" ? next(d ?? saved) : next));
+  // only the changes are kept here, so the rest of the draft is the stored look as it is read
+  const [patch, setPatch] = useState<Patch>({});
+  const draft = patched(saved, patch);
   const [advanced, setAdvanced] = useState(false);
   const [pasting, setPasting] = useState(false);
   const [byHand, setByHand] = useState<string | null>(null);   // the copy to take by hand, when the clipboard is refused
@@ -70,8 +69,9 @@ export function Appearance({ onClose }: { onClose: () => void }) {
   const T = resolve(preset, look, scheme, rtl);
   const sc = T.sc;
 
-  // the draft is shown live; closing puts the stored look back, which after saving is the new one
-  useEffect(() => { apply(preset, look, scheme, rtl); }, [preset, look, scheme, rtl]);
+  // the draft is shown live, applied again only when what it says changes; closing puts the stored look back, which after saving is the new one
+  const lookText = JSON.stringify(look);
+  useEffect(() => { apply(preset, JSON.parse(lookText) as Record<string, Value>, scheme, rtl); }, [preset, lookText, scheme, rtl]);
   const putBack = useRef<() => void>(() => undefined);
   const open = useRef(true);
   useEffect(() => { putBack.current = () => apply(themeOf(prefs.theme ?? DEFAULT_THEME).tokens, saved, prefs.scheme, rtl); });
@@ -89,10 +89,12 @@ export function Appearance({ onClose }: { onClose: () => void }) {
     return (preset.tokens[k] ?? schema.items.find((i) => i.key === k)?.choices?.[0]) as Value;
   };
   const val = (k: string) => draft[k] ?? baseOf(k);
-  const set = (k: string, v: Value) => setDraft((d) => { const n = { ...d }; if (v === drawn(k, baseOf(k))) delete n[k]; else n[k] = v; return n; });
-  const clear = (k: string) => setDraft((d) => { const n = { ...d }; delete n[k]; return n; });
+  const set = (k: string, v: Value) => setPatch((all) => ({ ...all, [k]: v === drawn(k, baseOf(k)) ? null : v }));
+  const clear = (k: string) => setPatch((all) => ({ ...all, [k]: null }));
+  /** The keys of what is shown here and unlocked: a colour has one for each scheme. */
+  const shownKeys = () => items.filter((i) => !i.locked).flatMap((i) => (i.per_scheme ? ["light:" + i.key, "dark:" + i.key] : [i.key]));
   // Reset and another theme clear what is shown here; what is hidden or locked stays as stored
-  const reset = () => setDraft((d) => keep(d, (k) => !shown.has(plain(k))));
+  const reset = () => setPatch((all) => ({ ...all, ...Object.fromEntries(shownKeys().map((k) => [k, null])) }));
 
   const choiceName = (c: string) => (t(("tok_" + c) as Key) === "tok_" + c ? c : t(("tok_" + c) as Key));
   const themeName = (name: string) => themeOf(name).name ?? name;
@@ -117,18 +119,14 @@ export function Appearance({ onClose }: { onClose: () => void }) {
     return choice ? inLang(choice.label, lang) : String(v);
   };
 
-  /** The draft and choices a pasted look gives: it replaces what is shown here; what it left out stays as on screen. */
+  /** The changes and choices a pasted look gives: it replaces what is shown here; what it left out stays as on screen. */
   const taken = (p: Preview) => {
     const left = new Set(p.left_out.map((o) => o.key));
-    const next = { ...draft };
-    for (const k of new Set([...Object.keys(draft), ...Object.keys(p.overrides)])) {
-      if (!shown.has(plain(k)) || left.has(k)) continue;
-      if (p.overrides[k] === undefined) delete next[k]; else next[k] = p.overrides[k]!;
-    }
+    const changes: Patch = Object.fromEntries(shownKeys().filter((k) => !left.has(k)).map((k) => [k, p.overrides[k] ?? null]));
     // the server does not know which settings the owner holds
     const mine = settings.filter((i) => p.settings[i.key] !== undefined);
     return {
-      draft: next,
+      patch: changes,
       theme: themeLocked ? undefined : p.theme,
       scheme: p.scheme as "auto" | "light" | "dark" | undefined,
       settings: Object.fromEntries(mine.filter((i) => !i.locked).map((i) => [i.key, p.settings[i.key]])),
@@ -137,14 +135,15 @@ export function Appearance({ onClose }: { onClose: () => void }) {
   };
   const compare = (p: Preview): Comparison => {
     const next = taken(p);
+    const after = patched(draft, next.patch);
     const changes: Comparison["changes"] = [];
     const change = (key: string, label: string, from: string, to: string) => changes.push({ key, label, from, to });
     if (next.theme && next.theme !== theme) change("theme", t("preset"), themeName(theme), themeName(next.theme));
     if (next.scheme && next.scheme !== scheme) change("scheme", t("mode"), schemeName(scheme), schemeName(next.scheme));
     // in the order of the page
     const place = (k: string) => schema.items.findIndex((i) => i.key === plain(k));
-    for (const k of [...new Set([...Object.keys(draft), ...Object.keys(next.draft)])].sort((a, b) => place(a) - place(b) || a.localeCompare(b))) {
-      if (drawn(plain(k), draft[k]) !== drawn(plain(k), next.draft[k])) change(k, tokenLabel(k), tokenValue(k, draft[k]), tokenValue(k, next.draft[k]));
+    for (const k of [...new Set([...Object.keys(draft), ...Object.keys(after)])].sort((a, b) => place(a) - place(b) || a.localeCompare(b))) {
+      if (drawn(plain(k), draft[k]) !== drawn(plain(k), after[k])) change(k, tokenLabel(k), tokenValue(k, draft[k]), tokenValue(k, after[k]));
     }
     for (const i of settings) {
       const to = next.settings[i.key];
@@ -162,14 +161,20 @@ export function Appearance({ onClose }: { onClose: () => void }) {
   const closePaste = () => { pasteButton.current?.focus(); setPasting(false); };
   const use = (p: Preview) => {
     const next = taken(p);
-    setDraft(next.draft);
+    setPatch((all) => ({ ...all, ...next.patch }));
     if (next.theme) setTheme(next.theme);
     if (next.scheme) setScheme(next.scheme);
     setPicked((all) => ({ ...all, ...next.settings }));
     closePaste();
   };
 
-  const why = (x: SaveProblem) => (x.kind === "locked" ? t("lookLocked") : t(x.kind === "half" ? "lookHalf" : x.kind === "undone" ? "lookUndone" : "lookRefused", { why: x.why }));
+  const why = (x: SaveProblem) => {
+    const locked = x.reason === "appearance.locked" || x.reason === "prefs.locked";
+    if (locked && x.kind !== "half") return t("lookLocked");
+    // inside a longer sentence the offline words lose their full stop
+    const offline = x.kind === "refused" ? t("recordsNeedConnection") : t("recordsNeedConnection").replace(/\.$/, "");
+    return t(x.kind === "half" ? "lookHalf" : x.kind === "undone" ? "lookUndone" : "lookRefused", { why: locked ? t("lockedPart") : x.offline ? offline : x.why });
+  };
   const save = async () => {
     setSaving(true);
     setProblem(null);
@@ -177,17 +182,20 @@ export function Appearance({ onClose }: { onClose: () => void }) {
     if (pickedTheme && !themeLocked) wanted.theme = pickedTheme;
     if (pickedScheme) wanted.scheme = pickedScheme;
     // in the queue of the Settings saves, so the two never cross
-    const done = await saverOf(qc).after(async (live) => ({ problem: await saveLook(qc, { overrides: look, previous: unlocked(saved), wanted }, live), live: live() }));
-    if (!done?.live) return;
+    const done = await saverOf(qc).after((live) => saveLook(qc, { patch, wanted }, live));
+    if (!done) return;
+    const { held, problem } = done;
     await qc.invalidateQueries({ queryKey: ["appearance.get"] });
-    if (done.problem?.kind === "locked") await Promise.all([qc.invalidateQueries({ queryKey: ["appearance.schema"] }), qc.invalidateQueries({ queryKey: ["prefs.schema"] })]);
-    if (!open.current) {
-      // the window was closed meanwhile: a failure is still said
-      if (done.problem) toast(why(done.problem));
-      return;
+    const locked = held || problem?.reason === "appearance.locked" || problem?.reason === "prefs.locked";
+    if (locked) await Promise.all([qc.invalidateQueries({ queryKey: ["appearance.schema"] }), qc.invalidateQueries({ queryKey: ["prefs.schema"] })]);
+    if (problem) {
+      // said here, or in a notice when the window was closed meanwhile
+      if (!open.current) return void toast(why(problem));
+      setProblem(problem);
+      return setSaving(false);
     }
-    setSaving(false);
-    if (done.problem) setProblem(done.problem); else onClose();
+    if (held) toast(t("lookHeld"));
+    if (open.current) onClose();
   };
   const exportLook = async () => {
     const overrides = Object.fromEntries(Object.entries(draft).filter(([k]) => shown.has(plain(k))).map(([k, v]) => [k, drawn(k, v)]));
@@ -217,39 +225,42 @@ export function Appearance({ onClose }: { onClose: () => void }) {
 
   return (
     <Window title={t("customize")} onClose={onClose} wide>
-      <div className="mb-3 rounded-md border border-line p-2.5 text-[13px]" aria-live="polite">
-        <div className="mb-1 text-muted-foreground">{t("contrast")}</div>
-        {rows.map(([n, a, b, goal]) => { const lc = Math.round(apca(a, b)); return <div key={n} className="flex justify-between"><span>{n}</span><span dir="ltr" className={lc >= goal ? "text-ok" : "text-danger"}>Lc {lc} / {t("target")} {goal}</span></div>; })}
-      </div>
-      {themeLocked
-        ? <div className="mb-3 flex items-center justify-between gap-3"><b className="text-[13px]">{t("preset")}</b>{byOwner}</div>
-        : <div className="mb-3 grid gap-1.5"><b className="text-[13px]">{t("preset")}</b>
-            <div className="flex flex-wrap gap-1.5">{themes.map((th) => { const name = th.id.replace(/^@nuah\/theme-/, ""); return <span key={th.id}><ToggleChip isSelected={theme === name} onChange={() => { setTheme(name); reset(); }}>{th.name ?? name}</ToggleChip></span>; })}</div></div>}
-      <div className="mb-3 grid gap-1.5"><b className="text-[13px]">{t("mode")}</b>
-        <Segmented label={t("mode")} value={scheme} onChange={(x) => setScheme(x as "auto" | "light" | "dark")} options={[{ value: "auto", label: t("modeAuto") }, { value: "light", label: t("modeLight") }, { value: "dark", label: t("modeDark") }]} className="justify-self-start" /></div>
-      <Checkbox className="mb-3 text-[13px]" isSelected={advanced} onChange={setAdvanced}>{t("advanced")}</Checkbox>
-      <div className="max-h-[52vh] overflow-auto">
-        {schema.groups.map((g) => {
-          const group = items.filter((i) => i.group === g.id && (advanced || i.basic));
-          if (!group.length) return null;
-          return (
-            <section key={g.id} className="mb-3">
-              <div className="mb-1 flex items-center justify-between gap-3"><h3 className="m-0 text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">{inLang(g.label, lang)}</h3>{group.some((i) => i.locked) && byOwner}</div>
-              {group.filter((i) => !i.locked).map((it) => { const k = it.per_scheme ? sc + ":" + it.key : it.key; return <div key={it.key} className={cn("flex items-center justify-between gap-3 py-1.5", draft[k] !== undefined && "font-semibold")}><span>{inLang(it.label, lang)}</span>{control(it)}</div>; })}
+      {/* held still while a save is on its way: a change made then would be lost when the window closes */}
+      <div inert={saving} className={cn(saving && "opacity-60")}>
+        <div className="mb-3 rounded-md border border-line p-2.5 text-[13px]" aria-live="polite">
+          <div className="mb-1 text-muted-foreground">{t("contrast")}</div>
+          {rows.map(([n, a, b, goal]) => { const lc = Math.round(apca(a, b)); return <div key={n} className="flex justify-between"><span>{n}</span><span dir="ltr" className={lc >= goal ? "text-ok" : "text-danger"}>Lc {lc} / {t("target")} {goal}</span></div>; })}
+        </div>
+        {themeLocked
+          ? <div className="mb-3 flex items-center justify-between gap-3"><b className="text-[13px]">{t("preset")}</b>{byOwner}</div>
+          : <div className="mb-3 grid gap-1.5"><b className="text-[13px]">{t("preset")}</b>
+              <div className="flex flex-wrap gap-1.5">{themes.map((th) => { const name = th.id.replace(/^@nuah\/theme-/, ""); return <span key={th.id}><ToggleChip isSelected={theme === name} onChange={() => { setTheme(name); reset(); }}>{th.name ?? name}</ToggleChip></span>; })}</div></div>}
+        <div className="mb-3 grid gap-1.5"><b className="text-[13px]">{t("mode")}</b>
+          <Segmented label={t("mode")} value={scheme} onChange={(x) => setScheme(x as "auto" | "light" | "dark")} options={[{ value: "auto", label: t("modeAuto") }, { value: "light", label: t("modeLight") }, { value: "dark", label: t("modeDark") }]} className="justify-self-start" /></div>
+        <Checkbox className="mb-3 text-[13px]" isSelected={advanced} onChange={setAdvanced}>{t("advanced")}</Checkbox>
+        <div className="max-h-[52vh] overflow-auto">
+          {schema.groups.map((g) => {
+            const group = items.filter((i) => i.group === g.id && (advanced || i.basic));
+            if (!group.length) return null;
+            return (
+              <section key={g.id} className="mb-3">
+                <div className="mb-1 flex items-center justify-between gap-3"><h3 className="m-0 text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">{inLang(g.label, lang)}</h3>{group.some((i) => i.locked) && byOwner}</div>
+                {group.filter((i) => !i.locked).map((it) => { const k = it.per_scheme ? sc + ":" + it.key : it.key; return <div key={it.key} className={cn("flex items-center justify-between gap-3 py-1.5", draft[k] !== undefined && "font-semibold")}><span>{inLang(it.label, lang)}</span>{control(it)}</div>; })}
+              </section>
+            );
+          })}
+          {settings.length > 0 && (
+            <section className="mb-3">
+              <h3 className="m-0 mb-1 text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">{t("lookSettings")}</h3>
+              {settings.map((it) => <div key={it.key} className="flex items-center justify-between gap-3 py-1.5"><span>{inLang(it.label, lang)}</span><SettingControl item={it} value={current(it)} onChange={(x) => setPicked((all) => ({ ...all, [it.key]: x }))} /></div>)}
             </section>
-          );
-        })}
-        {settings.length > 0 && (
-          <section className="mb-3">
-            <h3 className="m-0 mb-1 text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">{t("lookSettings")}</h3>
-            {settings.map((it) => <div key={it.key} className="flex items-center justify-between gap-3 py-1.5"><span>{inLang(it.label, lang)}</span><SettingControl item={it} value={current(it)} onChange={(x) => setPicked((all) => ({ ...all, [it.key]: x }))} /></div>)}
-          </section>
-        )}
+          )}
+        </div>
+        {byHand !== null && <TextArea className="mt-3" rows={6} dir="ltr" isReadOnly showLabel value={byHand} label={t("lookByHand")} />}
+        {pasting && <PasteLook onUse={use} onCancel={closePaste} compare={compare} />}
       </div>
-      {byHand !== null && <TextArea className="mt-3" rows={6} dir="ltr" isReadOnly showLabel value={byHand} label={t("lookByHand")} />}
-      {pasting && <PasteLook onUse={use} onCancel={closePaste} compare={compare} />}
       {problem && <p role="alert" className="m-0 mt-3 text-[13px] text-danger">{why(problem)}</p>}
-      <div className="mt-4 flex flex-wrap justify-end gap-2"><Button kind="ghost" onPress={reset}>{t("resetLook")}</Button><Button kind="ghost" onPress={() => void exportLook()}>{t("exportLook")}</Button><Button ref={pasteButton} kind="ghost" aria-expanded={pasting} onPress={() => setPasting(!pasting)}>{t("importLook")}</Button><span className="grow" /><Button onPress={onClose}>{t("cancel")}</Button><Button kind="primary" isPending={saving} onPress={() => void save()}>{t("saveLook")}</Button></div>
+      <div className="mt-4 flex flex-wrap justify-end gap-2"><Button kind="ghost" isDisabled={saving} onPress={reset}>{t("resetLook")}</Button><Button kind="ghost" onPress={() => void exportLook()}>{t("exportLook")}</Button><Button ref={pasteButton} kind="ghost" isDisabled={saving} aria-expanded={pasting} onPress={() => setPasting(!pasting)}>{t("importLook")}</Button><span className="grow" /><Button onPress={onClose}>{t("cancel")}</Button><Button kind="primary" isPending={saving} onPress={() => void save()}>{t("saveLook")}</Button></div>
     </Window>
   );
 }

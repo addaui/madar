@@ -566,6 +566,8 @@ export const ar: Record<keyof typeof en, string> = {
   "lookRefused": "لم يُحفظ: {why}",
   "lookUndone": "لم يُحفظ: {why}. عاد مظهرك السابق.",
   "lookHalf": "لم يُحفظ: {why}. تعذّرت إعادة المظهر السابق: راجع مظهرك واحفظ من جديد.",
+  "lookHeld": "قفل المالك جزءًا من المظهر، فلم تُحفظ تلك التغييرات.",
+  "lockedPart": "قفل المالك جزءًا من المظهر",
   "lookByHand": "انسخ هذا النص",
   "lookSettings": "إعدادات مظهر أخرى",
   "tok_flush": "بلا حواف",
