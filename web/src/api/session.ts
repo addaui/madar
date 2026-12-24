@@ -15,9 +15,9 @@ export function useDescribe(): Describe {
 export interface ThemeEntry { id: string; name?: string; tokens: Preset }
 export const themesOf = (d: Describe): ThemeEntry[] => ((d.themes as { id: string; name?: string; tokens: Preset }[] | undefined) ?? []).filter((t) => t.tokens?.schema === "theme/1");
 
-/** The person's preferences (`prefs.get`): theme, scheme, language, density, defaults. */
+/** The person's preferences (`prefs.get`): theme, scheme, language, defaults. */
 export interface Prefs {
-  theme?: string; scheme?: "auto" | "light" | "dark"; language?: "en" | "ar" | string; density?: string; avatar_color?: string;
+  theme?: string; scheme?: "auto" | "light" | "dark"; language?: "en" | "ar" | string; avatar_color?: string;
   "emoji.set"?: string; "projects.default_tab"?: string; "tasks.default_priority"?: number; "tasks.due_soon_days"?: number;
   calendar?: string; confirm_before_delete?: boolean;
 }

@@ -15,7 +15,8 @@ export function DeviceSchemeChoice() {
         <Segmented label={t("onDevice")} value={device} onChange={(x) => setDevice(x as DeviceScheme)} options={[{ value: "account", label: t("onDeviceAccount") }, { value: "light", label: t("modeLight") }, { value: "dark", label: t("modeDark") }]} />
       </div>
       <p className="m-0 text-[13px] text-muted-foreground">{t("onDeviceHint")}</p>
-      {device !== "account" && <p role="status" className="m-0 text-[13px] text-muted-foreground">{t("onDeviceOver")}</p>}
+      {/* stays in place, so the words that come into it are announced */}
+      <p role="status" className="m-0 text-[13px] text-muted-foreground">{device !== "account" ? t("onDeviceOver") : ""}</p>
     </div>
   );
 }

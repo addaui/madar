@@ -22,7 +22,7 @@ interface Prop { type?: string | string[]; enum?: string[]; items?: { enum?: str
 interface Schema { properties?: Record<string, Prop> }
 const isMarker = (v: unknown) => !!v && typeof v === "object" && (v as { $secret?: boolean }).$secret === true;
 interface PersonSetting { plugin: string; unused_by: string[]; schema: { "x-label": Label } }
-interface Looks { items: { label: Label; used?: boolean }[] }
+interface Looks { items: { group?: string; label: Label; used?: boolean; lockable?: boolean }[] }
 interface Asked { id: string; needs: string[]; may: string[] }
 const errorOf = (e: unknown) => e as { reason?: string | null; message?: string; params?: { plugins?: Asked[] } | null };
 
@@ -47,11 +47,20 @@ function Question({ label, children }: { label: string; children: ReactNode }) {
   return <div ref={box} tabIndex={-1} role="alert" aria-label={label} className="mb-3 rounded-md border border-line p-3">{children}</div>;
 }
 
+/** The look options as this app has them; nothing while they are being read, or with the plugin off. */
+const useLooks = () => useMaybeRead("appearance.schema", { face: FACE }, useHasOp("appearance.schema")).data as Looks | undefined;
+
+/** The parts of the look that hold something here: an option this app draws and a lock can hold. The theme is no group of options. */
+function useLockable(): Set<string> | undefined {
+  const looks = useLooks();
+  return looks && new Set(["theme", ...looks.items.filter((i) => i.used !== false && i.lockable !== false).flatMap((i) => i.group ?? [])]);
+}
+
 /** By plugin, the names of the options it offers that this app does nothing with: each person's settings, and the parts of the look. */
 function useUnused(): Map<string, string[]> {
   const { lang } = useI18n();
   const settings = (useDescribe() as { person_settings?: PersonSetting[] }).person_settings ?? [];
-  const looks = useMaybeRead("appearance.schema", { face: FACE }, useHasOp("appearance.schema")).data as Looks | undefined;
+  const looks = useLooks();
   const by = new Map<string, string[]>();
   const add = (plugin: string, label: Label) => by.set(plugin, [...(by.get(plugin) ?? []), inLang(label, lang)]);
   for (const s of settings) if (s.unused_by.includes(FACE)) add(s.plugin, s.schema["x-label"]);
@@ -70,6 +79,7 @@ export function Features({ onClose }: { onClose: () => void }) {
   const { t } = useI18n();
   const qc = useQueryClient();
   const unused = useUnused();
+  const lockable = useLockable();
   const list = useQuery({ queryKey: ["features.list"], queryFn: () => link.call("features.list", {}), staleTime: 0 });
   const [pending, setPending] = useState(false);
   const [restart, setRestart] = useState(false);
@@ -177,7 +187,7 @@ export function Features({ onClose }: { onClose: () => void }) {
           {freshPlatform.length > 0 && <span className="text-[12px] text-muted-foreground">{t("featuresNewPlatform", { names: freshPlatform.map((p) => p.name || p.id).join(", ") })}</span>}
         </div>
       )}
-      {shown.map((f) => <FeatureCard key={f.id} f={f} unused={unused.get(f.id)} busy={pending} onToggle={(on) => toggle(f, on)} onSave={(settings) => void run(async () => { await link.call("features.configure", { id: f.id, settings }); notify(t("saved")); })} />)}
+      {shown.map((f) => <FeatureCard key={f.id} f={f} unused={unused.get(f.id)} lockable={f.id === "@nuah/appearance" ? lockable : undefined} busy={pending} onToggle={(on) => toggle(f, on)} onSave={(settings) => void run(async () => { await link.call("features.configure", { id: f.id, settings }); notify(t("saved")); })} />)}
       {data && data.platform.length > 0 && (
         <Disclosure title={t("featuresPlatform")} className="mt-4">
           <p className="m-0 mb-2 text-muted-foreground">{t("featuresPlatformNote")}</p>
@@ -196,7 +206,7 @@ export function Features({ onClose }: { onClose: () => void }) {
   );
 }
 
-function FeatureCard({ f, unused, busy, onToggle, onSave }: { f: Feature; unused?: string[]; busy: boolean; onToggle: (on: boolean) => void; onSave: (settings: Record<string, unknown>) => void }) {
+function FeatureCard({ f, unused, lockable, busy, onToggle, onSave }: { f: Feature; unused?: string[]; lockable?: Set<string>; busy: boolean; onToggle: (on: boolean) => void; onSave: (settings: Record<string, unknown>) => void }) {
   const { t, lang } = useI18n();
   const named = (names: Names | undefined, value: string) => (names?.[value] ? inLang(names[value], lang) : value);
   const props = Object.entries(((f.settings_schema ?? {}) as Schema).properties ?? {});
@@ -222,11 +232,14 @@ function FeatureCard({ f, unused, busy, onToggle, onSave }: { f: Feature; unused
             const types = Array.isArray(p.type) ? p.type : p.type ? [p.type] : [];
             if (types.includes("array") && p.items?.enum) {
               const chosen = Array.isArray(v) ? (v as string[]) : [];
+              // a box that would lock nothing here is left out, but one that is ticked can still be unticked
+              const saved = (stored[k] ?? []) as string[];
+              const offered = k === "locked" && lockable ? p.items.enum.filter((e) => lockable.has(e) || chosen.includes(e) || saved.includes(e)) : p.items.enum;
               return (
                 <fieldset key={k} className="m-0 grid gap-1 border-0 p-0">
                   <legend className="mb-1 font-medium">{label}</legend>
                   {p.description && <span className="text-[12px] text-muted-foreground">{p.description}</span>}
-                  {p.items.enum.map((e) => <Checkbox key={e} isSelected={chosen.includes(e)} onChange={(on) => set(k, on ? [...chosen, e] : chosen.filter((x) => x !== e))}>{named(p.items?.["x-choices"] ?? p["x-choices"], e)}</Checkbox>)}
+                  {offered.map((e) => <Checkbox key={e} isSelected={chosen.includes(e)} onChange={(on) => set(k, on ? [...chosen, e] : chosen.filter((x) => x !== e))}>{named(p.items?.["x-choices"] ?? p["x-choices"], e)}</Checkbox>)}
                 </fieldset>
               );
             }

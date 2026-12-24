@@ -64,6 +64,40 @@ With PostgreSQL **no copy is saved**. Make your own dump before you update.
 
 ### Go back
 
+#### From 0.5.0 to 0.4.0
+
+This update did not change your data, so **keep the database**. Do not bring back a copy from `data/backups/`: it is from an earlier update, and everything written since then would be lost. All you wrote in 0.5.0 stays. Only the new "contrast" choice is lost. These steps were tried with SQLite.
+
+1. Stop Madar and copy `data/`:
+
+   ```bash
+   docker compose down
+   sudo cp -a data data-0.5.0
+   ```
+
+2. Take the lock on the look out of the settings. 0.4.0 does not know it, and will not go on if the owner ever saved it, even with nothing ticked. When it was never saved, this changes no setting:
+
+   ```bash
+   sudo python3 -c 'import json; p="data/nuah.json"; c=json.load(open(p)); c["plugins"].get("@nuah/appearance",{}).get("settings",{}).pop("locked",None); json.dump(c,open(p,"w"),indent=2)'
+   ```
+
+3. In `compose.yml`, replace `ghcr.io/addaui/madar:latest` by the image you wrote down (`ghcr.io/addaui/madar@sha256:...`).
+
+4. Before 0.4.0 starts, it asks for a backup that was tried out, and for your yes to run it in place of 0.5.0:
+
+   ```bash
+   docker compose run --rm madar backup /data/before-going-back.backup
+   docker compose run --rm madar rehearse /data/before-going-back.backup
+   docker compose run --rm madar apply --accept-release --yes
+   docker compose up -d
+   ```
+
+   The backup file holds what people wrote: keep it private.
+
+#### From an update that saved a copy
+
+**Use these steps only if the update saved a new copy:** `ls -l data/backups` shows one dated at the update. If it shows none, the newest copy is from an earlier update, and using it loses everything written since then.
+
 **What was written after the update is lost.** Decide soon after an update whether you keep it. These steps are for SQLite.
 
 1. Stop Madar, and choose the copy this update saved: the newest one in `data/backups/` that is not newer than the update. Put its name in place of the one here.

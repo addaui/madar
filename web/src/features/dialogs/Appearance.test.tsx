@@ -56,6 +56,7 @@ vi.mock("@nuah/theme-engine", async (original) => {
 const { apply } = await import("@nuah/theme-engine");
 const { Appearance } = await import("./Appearance");
 const { saverOf } = await import("./prefsSaver");
+const { PasteLook } = await import("./PasteLook");
 const { useApplyAppearance } = await import("../../app/appearance");
 
 const color = (key: string, label: string) => ({ key, group: "colour", type: "color", label: l(label), per_scheme: true, basic: true, used: true });
@@ -191,6 +192,38 @@ describe("the Appearance page", () => {
     await waitFor(() => expect(closed).toHaveBeenCalled());
     expect(sent("appearance.save")).toEqual([{ overrides: { blur: 4, "sig.orbit": true }, face: "web-react" }]);
     expect(sent("prefs.set")).toEqual([{ theme: themes[1]!.id.replace("@nuah/theme-", "") }]);
+  });
+
+  it("puts the stored look back when the frame goes with the window still open, as when the session ends", async () => {
+    const view = show();
+    await ready();
+    const before = css("--muted");
+    await userEvent.click(screen.getByRole("combobox", { name: "Contrast" }));
+    await userEvent.click(await screen.findByRole("option", { name: /strong/i }));
+    await waitFor(() => expect(css("--muted")).not.toBe(before));
+    view.unmount();
+    expect(css("--muted")).toBe(before);
+  });
+
+  it("writes no density on the page, which nothing reads", async () => {
+    mine = { ...mine, density: "compact" };
+    show();
+    await ready();
+    expect(document.documentElement.dataset.density).toBeUndefined();
+  });
+
+  it("finds another publisher's theme by its whole id", async () => {
+    const other = themes[1]!.tokens as { light: Record<string, string> };
+    themes.push({ id: "@acme/theme-neon", name: "Neon", tokens: { ...other, light: { ...other.light, bg: "#fefefd" } } });
+    try {
+      mine = { ...mine, theme: "@acme/theme-neon" };
+      show();
+      await ready();
+      expect(css("--bg")).toBe("#fefefd");
+      expect(screen.getByRole("button", { name: "Neon" }).getAttribute("aria-pressed")).toBe("true");
+    } finally {
+      themes.pop();
+    }
   });
 
   it("previews stronger contrast at once, and a close without saving puts the look back", async () => {
@@ -682,4 +715,19 @@ describe("the Appearance page", () => {
     expect(rows[0]).toContain("أقوى");
     for (const row of rows.slice(1)) expect(row.slice(2)).not.toMatch(/[a-z_]/i);
   });
+
+  it.each([["en", "and 10 more"], ["ar", "و10 أخرى"]] as const)("shows at most 50 rows of each list and counts the rest (%s)", async (lang, more) => {
+    const rows = Array.from({ length: 60 }, (_, i) => String(i));
+    const compare = () => ({ changes: rows.map((i) => ({ key: i, label: "c" + i, from: "a", to: "b" })), leftOut: rows.map((i) => ({ key: i, label: "o" + i, why: "w" })) });
+    const u = user();
+    render(<I18nProvider lang={lang}><PasteLook compare={compare} onUse={() => undefined} onCancel={() => undefined} /></I18nProvider>);
+    await u.click(screen.getByRole("textbox"));
+    await u.paste("{}");
+    await u.click(screen.getByRole("button", { name: lang === "en" ? "Show changes" : "اعرض التغييرات" }));
+    const found = await screen.findByRole("region");
+    const lists = within(found).getAllByRole("list");
+    for (const list of lists) expect(within(list).getAllByRole("listitem")).toHaveLength(50);
+    expect(within(found).getAllByText(more)).toHaveLength(2);
+  });
 });
+

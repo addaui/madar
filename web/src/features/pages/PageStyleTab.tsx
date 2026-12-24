@@ -20,8 +20,9 @@ import { Opt, Section } from "./OptionRow";
 import { saverFor } from "./pageSaver";
 import { keyOf, type PageScope } from "./scope";
 import { autumnImage } from "./style/art";
-import { effectiveSettings, appScheme, PAGE_PRESETS, readableOn, type PageSettings, type PagePreset } from "./style/settings";
+import { effectiveSettings, PAGE_PRESETS, readableOn, type PageSettings, type PagePreset } from "./style/settings";
 import { leavesTile } from "./style/art";
+import { useAppScheme } from "./style/useAppScheme";
 
 type Saved = { id: string; name: string; settings: PageSettings };
 const same = (a: object, b: object) => JSON.stringify(a) === JSON.stringify(b);
@@ -46,7 +47,8 @@ export function PageStyleTab({ page, scope, writer }: { page: Page; scope: PageS
   const put = (k: keyof PageSettings, v: unknown, now = true) => { const n = { ...st } as Record<string, unknown>; if (v === undefined || v === "") delete n[k]; else n[k] = v; commit(n as PageSettings, now); };
   const putMany = (c: Record<string, unknown>) => { const n = { ...st } as Record<string, unknown>; for (const [k, v] of Object.entries(c)) { if (v === undefined || v === "") delete n[k]; else n[k] = v; } commit(n as PageSettings); };
 
-  const mode = st.preset_mode ?? "auto", shown = mode === "auto" ? appScheme() : mode;
+  const app = useAppScheme();
+  const mode = st.preset_mode ?? "auto", shown = mode === "auto" ? app : mode;
   const own = Object.keys(st).filter((k) => k !== "preset" && k !== "preset_mode").length > 0;
   const applyBuiltin = (p: PagePreset, m: typeof mode) => commit({ ...(p.id !== "default" ? { preset: p.id } : {}), ...(m !== "auto" ? { preset_mode: m } : {}) });
   const saveAs = async () => {

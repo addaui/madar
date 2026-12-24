@@ -559,6 +559,7 @@ export const ar: Record<keyof typeof en, string> = {
   "lookLeftOut": "ما تُرك",
   "lookSummary": "التغييرات: {changes}. المتروك: {left}.",
   "changesTo": "يصبح",
+  "andMore": "و{count} أخرى",
   "fromTheme": "من السمة",
   "why_unknown": "هذا التطبيق لا يعرفه.",
   "why_not_used": "هذا التطبيق لا يستخدمه.",

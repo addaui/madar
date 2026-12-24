@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The look options that only a task board has, those the web app draws. Appearance lists them with its own and keeps a person's choices; what they are is said here.
+//! Both change colours, so they are in the group `colour`: the owner's lock on the colours holds them.
 
 use serde_json::{json, Value};
 
@@ -8,6 +9,6 @@ const OPTIONS: &[(&str, &str, &str)] = &[
 ];
 
 pub fn options() -> Value {
-    let items: Vec<Value> = OPTIONS.iter().map(|(k, en, ar)| json!({"key": format!("sig.{k}"), "group": "signature", "type": "bool", "basic": false, "label": {"en": en, "ar": ar}})).collect();
-    json!({"groups": [{"id": "signature", "label": {"en": "Signature elements and ideas", "ar": "العناصر المميزة"}}], "items": items})
+    let items: Vec<Value> = OPTIONS.iter().map(|(k, en, ar)| json!({"key": format!("sig.{k}"), "group": "colour", "type": "bool", "basic": false, "label": {"en": en, "ar": ar}})).collect();
+    json!({"items": items})
 }

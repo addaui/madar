@@ -99,7 +99,7 @@ pub struct WebReact;
 impl Plugin for WebReact {
     fn manifest(&self) -> Manifest {
         serde_json::from_value(json!({
-            "id": "@madar/web-react", "version": "0.1.0", "name": "Web (React)", "runtime": "data",
+            "id": "@madar/web-react", "version": "0.2.0", "name": "Web (React)", "runtime": "data",
             "description": "Madar's web app rebuilt on React 19, published as the Face `web-react`, shown at /faces/web-react/",
             "namespaces": ["face"],
             "requires": {"plugins": ["@nuah/http"], "extension_points": ["face.editor@^1"]},

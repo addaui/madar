@@ -15,13 +15,19 @@ import { SettingControl, type Setting } from "./SettingControl";
 const GROUPS = ["appearance", "account", "behaviour", "other"];
 const groupOf = (i: Setting) => (i.group && GROUPS.includes(i.group) ? i.group : "other");
 
+/**
+ * Not offered here though declared: `density` changes nothing, as no style or code of this app reads it. A stored value stays, for
+ * another app may act on it.
+ */
+const NO_EFFECT = ["density"];
+
 /** Preferences, built from the schema the plugins declare. Each change is saved at once. */
 export function Settings({ onClose, onAppearance, onFeatures }: { onClose: () => void; onAppearance: () => void; onFeatures: () => void }) {
   const { t, lang } = useI18n();
   const prefs = usePrefs() as Record<string, unknown>;
   const describe = useDescribe();
   // what this app would do nothing with is not shown; the Features page names it
-  const items = (useRead("prefs.schema", { face: FACE }).data as { items: Setting[] }).items.filter((i) => i.used !== false);
+  const items = (useRead("prefs.schema", { face: FACE }).data as { items: Setting[] }).items.filter((i) => i.used !== false && !NO_EFFECT.includes(i.key));
   const themes = themesOf(describe);
   const noFont = useUnavailableEmojiSets();
   const canManageFeatures = useHasOp("features.list");

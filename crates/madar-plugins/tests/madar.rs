@@ -1777,6 +1777,40 @@ fn a_person_changes_the_look_with_checked_overrides_and_only_they_are_told() {
     assert_eq!(a.ok(&al, "appearance.get", json!({}))["overrides"], json!({}));
 }
 
+/// The look options of this app are all under a box the owner can tick: the real ones, not a stand-in's.
+#[test]
+fn the_owners_lock_holds_every_look_option_of_the_app() {
+    let locked = |parts: &[&str]| {
+        let p = profile_test(&[("@nuah/appearance", json!({"locked": parts}))]);
+        let core = Core::start(&distribution_with(p, vec![Arc::new(TestClock(FixedClock::at(1_700_000_000_000))), Arc::new(TestIds)])).unwrap_or_else(|p| panic!("{p:#?}"));
+        move |op: &str, input: Value| core.call_as(&who("alice"), op, input, None).map(|r| r.output)
+    };
+    let refused = |e: Result<Value>, key: &str| assert_eq!(e.expect_err(key).reason.as_deref(), Some("appearance.locked"), "{key}");
+
+    let colour = locked(&["colour"]);
+    for key in ["sig.r_tint", "sig.r_harmony"] {
+        refused(colour("appearance.save", json!({"overrides": {key: true}})), key);
+    }
+
+    let all = locked(&["theme", "colour", "shape", "depth", "space", "type", "texture", "look"]);
+    let items = all("appearance.schema", json!({})).unwrap()["items"].as_array().unwrap().clone();
+    let mut free: Vec<&str> = items.iter().filter(|i| i["locked"] != true).map(|i| i["key"].as_str().unwrap()).collect();
+    free.sort_unstable();
+    assert_eq!(free, ["contrast", "fs", "motion"]);
+    for i in items.iter().filter(|i| i["locked"] == true) {
+        let value = match i["type"].as_str().unwrap() {
+            "color" => json!("#112233"),
+            "bool" => json!(true),
+            "choice" => i["choices"][0].clone(),
+            "number" | "number_or_auto" => i["min"].clone(),
+            _ => json!("made-up-file-id"),
+        };
+        let key = i["key"].as_str().unwrap();
+        let key = if i["per_scheme"] == true { format!("light:{key}") } else { key.to_string() };
+        refused(all("appearance.save", json!({"overrides": {key.clone(): value}})), &key);
+    }
+}
+
 #[test]
 fn projects_get_a_latin_key_even_from_an_arabic_name_and_keys_stay_unique() {
     let a = app();

@@ -2,7 +2,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Suspense } from "react";
-import "@testing-library/jest-dom/vitest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider, type Lang } from "../../i18n/i18n";
 
@@ -56,6 +55,28 @@ describe("the Settings page", () => {
     await userEvent.click(within(here).getByRole("radio", { name: "Dark" }));
     expect(localStorage.getItem("madar.scheme.ann")).toBe("dark");
     expect(saved()).toEqual([]);
+  });
+
+  it("keeps the line about this device in place and only changes its words, so a screen reader hears them", async () => {
+    items = [{ key: "scheme", type: "choice", group: "appearance", label: l("Mode"), default: "auto", choices: [{ value: "auto", label: l("Auto") }] }];
+    show();
+    const here = await screen.findByRole("radiogroup", { name: "On this device" });
+    await userEvent.click(within(here).getByRole("radio", { name: "Follow my account" }));
+    const status = screen.getByRole("status");
+    expect(status.textContent).toBe("");
+    await userEvent.click(within(here).getByRole("radio", { name: "Dark" }));
+    expect(screen.getByRole("status")).toBe(status);
+    expect(status.textContent).toBe("Your account’s mode does not show on this device now.");
+  });
+
+  it("does not offer density, which nothing in Madar acts on", async () => {
+    items = [
+      { key: "density", type: "choice", group: "appearance", label: l("Density"), default: "comfortable", choices: [{ value: "comfortable", label: l("Comfortable") }] },
+      { key: "a.flag", type: "boolean", group: "behaviour", label: l("A flag"), default: false },
+    ];
+    show();
+    await screen.findByText("A flag");
+    expect(screen.queryByText("Density")).toBeNull();
   });
 
   it("names the device choice in Arabic", async () => {

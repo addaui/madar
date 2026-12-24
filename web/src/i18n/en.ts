@@ -557,6 +557,7 @@ export const en = {
   "lookLeftOut": "Left out",
   "lookSummary": "Changes: {changes}. Left out: {left}.",
   "changesTo": "changes to",
+  "andMore": "and {count} more",
   "fromTheme": "From the theme",
   "why_unknown": "This app does not know it.",
   "why_not_used": "This app does not use it.",

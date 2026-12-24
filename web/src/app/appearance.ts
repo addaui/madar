@@ -1,5 +1,5 @@
 import { apply, type Preset } from "@nuah/theme-engine";
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { themesOf, useDescribe, useOverrides, usePrefs } from "../api/session";
 import { applyUiFont, useFontLibrary } from "../api/fonts";
 import type { Lang } from "../i18n/i18n";
@@ -35,7 +35,7 @@ export function useLang(): Lang {
 }
 
 /**
- * Writes the theme, density, language and direction onto <html>. It keeps something outside React (the document) in step with the person's
+ * Writes the theme, language and direction onto <html>. It keeps something outside React (the document) in step with the person's
  * choices. It alone applies the theme, so nothing read again or switched on the device writes over a look shown live.
  */
 export function useApplyAppearance(): void {
@@ -59,6 +59,11 @@ export function useApplyAppearance(): void {
     if (look) apply(look, own, scheme, lang === "ar");
   }, [look, own, scheme, lang, dark]);
 
+  // when this goes (the session ends) while a draft is shown, the stored look is left on the page, not the draft
+  const stored = useRef<() => void>(undefined);
+  useEffect(() => { stored.current = preset && (() => apply(preset, overrides, effectiveScheme(device, prefs.scheme), lang === "ar")); });
+  useEffect(() => () => stored.current?.(), []);
+
   // the interface font of this language (ADR 0090): a family made of one face per script, which the theme's `font: ui` names
   useEffect(() => { void applyUiFont(fonts, lang); }, [fonts, lang]);
 
@@ -66,7 +71,6 @@ export function useApplyAppearance(): void {
     const root = document.documentElement;
     root.lang = lang;
     root.dir = lang === "ar" ? "rtl" : "ltr";
-    root.dataset.density = prefs.density ?? "comfortable";
     if (prefs.avatar_color) root.style.setProperty("--avatar", prefs.avatar_color); else root.style.removeProperty("--avatar");
-  }, [lang, prefs.density, prefs.avatar_color]);
+  }, [lang, prefs.avatar_color]);
 }

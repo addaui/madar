@@ -8,7 +8,8 @@ import { I18nProvider, type Lang } from "../../i18n/i18n";
 const calls: { op: string; input: unknown }[] = [];
 let failDisable: { reason: string; message: string } | null = null;
 let asked: { id: string; needs: string[]; may: string[] }[] | null = null;
-let looks: { key: string; label: { en: string; ar?: string }; used?: boolean }[] = [];
+let looks: { key: string; group?: string; label: { en: string; ar?: string }; used?: boolean; lockable?: boolean }[] = [];
+let ticked: string[] | null = null;
 let personal: { key: string; plugin: string; unused_by: string[]; schema: unknown }[] = [];
 const l = (en: string, ar?: string) => ({ en, ar });
 
@@ -24,7 +25,7 @@ vi.mock("../../api/link", () => ({
             { id: "@nuah/gifs", kind: "plugin", name: "GIFs", description: "Find GIFs", enabled: true, needs: [], provides: [], settings_schema: null, settings: null },
             { id: "@nuah/gifs-giphy", kind: "plugin", name: "GIPHY", description: "GIF source", enabled: false, needs: ["@nuah/gifs"], provides: ["gifs.provider"],
               settings_schema: { properties: { api_key: { type: "string", title: "GIPHY API key", "x-secret": true }, rating: { type: "string", enum: ["g", "pg"], title: "Rating" } } }, settings: null },
-            { id: "@nuah/appearance", kind: "plugin", name: "Appearance", description: "", enabled: true, needs: [], provides: [], settings: null,
+            { id: "@nuah/appearance", kind: "plugin", name: "Appearance", description: "", enabled: true, needs: [], provides: [], settings: ticked && { locked: ticked },
               settings_schema: { properties: {
                 locked: { type: "array", title: "Locked parts", items: { type: "string", enum: ["theme", "space", "type"], "x-choices": { theme: l("Theme", "السمة"), space: l("Spacing") } } },
                 start: { type: "string", title: "Start with", enum: ["g"], "x-choices": { g: l("General", "عام") } },
@@ -51,7 +52,7 @@ function show(lang: Lang = "en") {
 }
 const card = async (name: string) => (await screen.findByRole("heading", { name })).closest("section")!;
 
-beforeEach(() => { calls.length = 0; failDisable = null; asked = null; looks = []; personal = []; });
+beforeEach(() => { calls.length = 0; failDisable = null; asked = null; looks = []; personal = []; ticked = null; });
 
 describe("the Features page", () => {
   it("shows features as cards, themes not at all, and platform plugins read-only with the reason", async () => {
@@ -135,8 +136,27 @@ describe("the Features page", () => {
     expect(screen.queryByText(/Not used in Madar/)).toBeNull();
   });
 
+  it("shows a lock box only where something of this app can be locked, and always the theme's", async () => {
+    // space holds nothing this app draws, type only what no lock holds
+    looks = [{ key: "gap", group: "space", label: l("Gap"), used: false }, { key: "contrast", group: "type", label: l("Contrast"), used: true, lockable: false }];
+    show();
+    await screen.findByRole("checkbox", { name: "Theme" });
+    await waitFor(() => expect(screen.queryByRole("checkbox", { name: "Spacing" })).toBeNull());
+    expect(screen.queryByRole("checkbox", { name: "type" })).toBeNull();
+  });
+
+  it("keeps a box that is ticked now, though it locks nothing here, until the settings are saved", async () => {
+    looks = [{ key: "gap", group: "space", label: l("Gap"), used: false }];
+    ticked = ["space"];
+    show();
+    const space = await screen.findByRole("checkbox", { name: "Spacing" });
+    await waitFor(() => expect(screen.queryByRole("checkbox", { name: "type" })).toBeNull());
+    await userEvent.click(space);
+    expect(screen.getByRole("checkbox", { name: "Spacing" })).toBe(space);
+  });
+
   it("tick boxes and choices read by their names, in Arabic too, not by their values", async () => {
-    looks = [{ key: "motion", label: l("Movement", "الحركة"), used: false }];
+    looks = [{ key: "motion", label: l("Movement", "الحركة"), used: false }, { key: "gap", group: "space", label: l("Gap"), used: true }, { key: "font", group: "type", label: l("Font"), used: true }];
     show("ar");
     expect(await screen.findByRole("checkbox", { name: "السمة" })).toBeTruthy();
     expect(screen.getByRole("checkbox", { name: "Spacing" })).toBeTruthy();

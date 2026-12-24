@@ -55,7 +55,8 @@ export function Appearance({ onClose }: { onClose: () => void }) {
   const theme = (!themeLocked && pickedTheme) || (prefs.theme ?? DEFAULT_THEME);
   const scheme = pickedScheme ?? prefs.scheme ?? "auto";
   const current = (i: Setting) => picked[i.key] ?? prefs[i.key] ?? i.default;
-  const themeOf = (name: string) => themes.find((x) => x.id === "@nuah/theme-" + name) ?? themes[0]!;
+  // another publisher's theme is kept by its whole id
+  const themeOf = (name: string) => themes.find((x) => x.id === "@nuah/theme-" + name || x.id === name) ?? themes[0]!;
   const preset: Preset = themeOf(theme).tokens;
   // only the changes are kept here, so the rest of the draft is the stored look as it is read
   const [patch, setPatch] = useState<Patch>({});

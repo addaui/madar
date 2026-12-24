@@ -110,3 +110,10 @@ fn it_starts_with_any_one_feature_switched_off() {
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
+
+/// 0.4.0 reviewed `@madar/web-react` as 0.1.0 and it declares more now: without a higher version an installation of 0.4.0 does not start.
+#[test]
+fn the_web_app_says_a_new_version_since_what_it_declares_changed() {
+    let m = full_catalog().0.iter().map(|p| p.manifest()).find(|m| m.id == "@madar/web-react").unwrap();
+    assert_ne!(m.version.to_string(), "0.1.0");
+}
