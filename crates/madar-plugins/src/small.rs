@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The small plugins: audit, quota, export, notify and the inbox provider. Preferences, appearance and themes
+//! The small plugins: quota, export, notify and the inbox provider. Preferences, appearance and themes
 //! live in the shared plugins repository (nuah-prefs, nuah-appearance).
 
 use crate::content::links;
@@ -7,97 +7,6 @@ use crate::util::*;
 use nuah_kernel::*;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
-
-// ---- audit ---------------------------------------------------------------------------------------
-
-pub const ENTRIES: &str = "audit.entries";
-
-pub struct Audit;
-impl Plugin for Audit {
-    /// What it points at that the schema cannot mark.
-    fn references(&self, collection: &str, body: &Value) -> Vec<Reference> {
-        let mut out = vec![];
-        if collection == ENTRIES {
-            links::of_event(text(body, "kind"), &body["data"], &mut out);
-        }
-        out
-    }
-    fn manifest(&self) -> Manifest {
-        manifest_stoppable(json!({
-            "id": "@madar/audit", "version": "0.3.1", "name": "Audit", "namespaces": ["audit"],
-            "description": "A history of everything that happened in a project, for its owners",
-            "requires": {"plugins": ["@madar/projects"]},
-            "provides": [{"extension_point": "timeline.source", "optional": true}],
-            "data": {"schema": schema(include_str!("../schema/audit.json"))},
-            "operations": {
-                "audit.list": {"kind": "query", "description": "The history of a project (owners only)", "permission": "projects.manage", "resource": {"type":"projects.project","id":"project"},
-                    "input": {"type":"object","required":["project"],"properties":{"project":{"type":"string"},"limit":{"type":"integer","minimum":1,"maximum":500},"after":{"type":"integer","minimum":0}},"additionalProperties":false},
-                    "output": crate::schemas::audit()}
-            },
-            "listeners": [{"id": "audit.record", "on": ["projects.*", "tasks.*", "comments.added", "comments.removed", "pages.*"], "handler": "audit.record"}]
-        }), "audit.")
-    }
-    fn bind(&self, b: &mut Bindings) {
-        b.op("audit.list", |tx, i| {
-            let page = tx.query(ENTRIES, &Query::new().eq("project", text(&i, "project")).desc("at").limit(i.get("limit").and_then(|l| l.as_u64()).unwrap_or(100) as usize).offset(i.get("after").and_then(|l| l.as_u64()).unwrap_or(0) as usize))?;
-            let rows: Vec<Value> = page.items.iter().map(|d| json!({"id": d.id, "kind": d.body["kind"], "actor": d.body["actor"], "at": d.body["at"], "data": d.body["data"]})).collect();
-            Ok(json!({"entries": rows, "next": page.next}))
-        });
-        // History about one task or page, for the project's owners only (the timeline tells us who asks).
-        b.provide("timeline.source", |tx, i| {
-            if i["manage"] != true {
-                return Ok(json!({"items": []}));
-            }
-            let (project, tt, id) = (text(&i, "project"), text(&i["target"], "type"), text(&i["target"], "id"));
-            let field = match tt { "tasks.task" => "task", "pages.page" => "page", _ => return Ok(json!({"items": []})) };
-            let before = i["before"].as_i64().unwrap_or(i64::MAX);
-            let tie = i["tie"].as_str();
-            let mut items: Vec<Value> = all(tx, ENTRIES, Query::new().eq("project", project).lte("at", before))?.iter().filter(|d| {
-                let t = &d.body["data"][field];
-                (t.as_str() == Some(id) || t["id"].as_str() == Some(id)) && (d.body["at"].as_i64().unwrap_or(0) < before || tie.is_some_and(|t| d.id.as_str() > t))
-                    && !["discussion.", "comments."].iter().any(|n| text(&d.body, "kind").starts_with(n)) // comments are shown as themselves
-            }).map(|d| json!({"at": d.body["at"], "source": "audit", "kind": d.body["kind"], "id": d.id, "actor": d.body["actor"], "data": d.body["data"]})).collect();
-            items.sort_by(|a, b| b["at"].as_i64().cmp(&a["at"].as_i64()).then_with(|| text(a, "id").cmp(text(b, "id"))));
-            items.truncate(i["limit"].as_u64().unwrap_or(30) as usize);
-            Ok(json!({"items": items}))
-        });
-        // Safe to repeat: the entry's id comes from what was recorded, so a second delivery overwrites itself.
-        b.listener("audit.record", |tx, d| {
-            let project = text(&d.event.data, "project");
-            // what goes with a deleted item is part of that item's own entry
-            if project.is_empty() || d.event.data["cascade"] == true {
-                return Ok(());
-            }
-            if d.event.kind == "projects.deleted" {
-                loop {
-                    let page = tx.query(ENTRIES, &Query::new().eq("project", project).limit(200))?;
-                    if page.items.is_empty() {
-                        return Ok(());
-                    }
-                    for e in page.items {
-                        tx.delete(ENTRIES, &e.id)?;
-                    }
-                }
-            }
-            let digest = format!("{:x}", Sha256::digest(d.event.data.to_string().as_bytes()));
-            // Autosave edits one page many times a minute: one entry per person, page and ten minutes (ADR 0025).
-            if d.event.kind == "pages.updated" {
-                let id = format!("{:012}-pages.updated-{}-{}", d.at / 600_000, text(&d.event.data, "page"), &format!("{:x}", Sha256::digest(d.actor.as_bytes()))[..8]);
-                let mut data = d.event.data.clone();
-                if let Some(old) = tx.get(ENTRIES, &id)? {
-                    let mut ch = old.body["data"]["changes"].as_object().cloned().unwrap_or_default();
-                    for (k, v) in data["changes"].as_object().cloned().unwrap_or_default() { ch.insert(k, v); }
-                    data["changes"] = Value::Object(ch);
-                }
-                tx.put(ENTRIES, &id, json!({"project": project, "kind": d.event.kind, "actor": d.actor, "at": d.at, "data": data}), Expect::Any)?;
-                return Ok(());
-            }
-            let id = format!("{:012}-{}-{}", d.seq, d.event.kind, &digest[..8]);
-            tx.put(ENTRIES, &id, json!({"project": project, "kind": d.event.kind, "actor": d.actor, "at": d.at, "data": d.event.data}), Expect::Any)?;
-            Ok(())
-        });
-    }
-}
 
 // ---- quota ---------------------------------------------------------------------------------------
 

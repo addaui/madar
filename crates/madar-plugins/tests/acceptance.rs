@@ -50,7 +50,7 @@ fn a_deleted_project_leaves_nothing_behind() {
     assert!(w.public("shares.open", json!({"id": live})).is_err(), "not even for a moment");
     w.settle();
     let s = Store::open(&path);
-    for c in ["pages.pages", "pages.bodies", "pages.body_updates", "pages.versions", "pages.counters", "tasks.tasks", "tasks.labels", "tasks.counters", "comments.comments", "audit.entries", "projects.members", "entities.entries", "entities.links", "files.uses"] {
+    for c in ["pages.pages", "pages.bodies", "pages.body_updates", "pages.versions", "pages.counters", "tasks.tasks", "tasks.labels", "tasks.counters", "comments.comments", "history.entries", "projects.members", "entities.entries", "entities.links", "files.uses"] {
         assert_eq!(s.live(c).map(|(i, r)| format!("{i} {}", r.body)).collect::<Vec<_>>(), Vec::<String>::new(), "{c}");
     }
     assert!(w.ok(&al, "search.query", json!({"q": "words"}))["items"].as_array().unwrap().is_empty());
@@ -90,7 +90,7 @@ fn a_page_left_over_from_a_deleted_project_is_not_shown_by_its_share() {
 
 type Derived = BTreeMap<(String, String), Value>;
 fn derived(path: &str) -> Derived {
-    let of = ["entities.entries", "entities.links", "audit.entries", "inbox.messages", "files.uses"];
+    let of = ["entities.entries", "entities.links", "history.entries", "inbox.messages", "files.uses"];
     Store::open(path).docs.into_iter().filter(|((c, _), r)| of.contains(&c.as_str()) && !r.deleted).map(|(k, r)| (k, r.body)).collect()
 }
 
@@ -117,7 +117,7 @@ fn hearing_everything_again_changes_nothing_and_a_lost_index_comes_back_the_same
     assert_eq!(backlinks(&w).as_array().unwrap().len(), 1);
     drop(w);
     let before = derived(&path);
-    for c in ["entities.entries", "entities.links", "audit.entries", "inbox.messages", "files.uses"] {
+    for c in ["entities.entries", "entities.links", "history.entries", "inbox.messages", "files.uses"] {
         assert!(before.keys().any(|(k, _)| k == c), "{c} holds something to compare");
     }
 

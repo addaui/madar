@@ -8,8 +8,8 @@ use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use support::{inventory::Store, story::*};
 
-/// The index of entities and the comments name items by kind and id, as events do, for plugins they know nothing about. They hold none of them.
-const NAMES_ITEMS: [&str; 3] = ["entities.entries", "entities.links", "comments.comments"];
+/// The index of entities, the comments and the history name items by kind and id, as events do, for plugins they know nothing about. They hold none of them.
+const NAMES_ITEMS: [&str; 4] = ["entities.entries", "entities.links", "comments.comments", "history.entries"];
 /// Kept under the id of something else, which is what an id found in a text means.
 const SAME_ID: [&str; 6] = ["pages.counters", "tasks.counters", "files-db.blobs", "pages.bodies", "prefs.prefs", "appearance.overrides"];
 

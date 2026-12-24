@@ -50,7 +50,7 @@ fn every_comment_of_0_6_0_is_still_there_and_moves_once() {
         }
         all
     };
-    let (before, history) = (lists(&w), Store::open(&path).live("audit.entries").count());
+    let (before, history) = (lists(&w), Store::open(&path).live("history.entries").count());
     assert_eq!(before.len(), 124);
     drop(w);
     as_0_6_0(&path);
@@ -63,7 +63,7 @@ fn every_comment_of_0_6_0_is_still_there_and_moves_once() {
         let s = Store::open(&path);
         assert_eq!((s.live("discussion.comments").count(), s.live("comments.comments").count()), (0, 123), "{start}");
         assert_eq!(lists(&w), before, "{start}");
-        assert_eq!(s.live("audit.entries").count(), history, "{start}: a comment that moves is no news");
+        assert_eq!(s.live("history.entries").count(), history, "{start}: a comment that moves is no news");
         let uses: Vec<String> = s.live("files.uses").map(|(_, r)| format!("{} {}", r.body["from_key"], r.body["file"])).collect();
         assert!(uses.len() == 1 && uses[0].contains("comments.comment:") && !uses[0].contains("discussion") && uses[0].contains(&pic), "{start}: {uses:?}");
         services.stop();
@@ -71,9 +71,9 @@ fn every_comment_of_0_6_0_is_still_there_and_moves_once() {
     }
 }
 
-/// An instance of 0.6.0 (`fixtures/upgrade/nuah-0.6.0.json`, as its setup wrote it) gets the plugin that keeps comments, once.
+/// An instance of 0.6.0 (`fixtures/upgrade/nuah-0.6.0.json`, as its setup wrote it) gets the plugins that keep comments and history, once.
 #[test]
-fn a_configuration_of_0_6_0_gets_the_comments_plugin_and_says_so_once() {
+fn a_configuration_of_0_6_0_gets_the_plugins_that_keep_comments_and_history_and_says_so_once() {
     let v: Value = serde_json::from_str(include_str!("fixtures/upgrade/nuah-0.6.0.json")).unwrap();
     let old = setup::profile_from_json(&v).unwrap();
     let wrong = |p: &Profile| Core::check_for_setup(&Distribution { name: "madar".into(), catalog: full_catalog(), profile: p.clone() }).into_iter().map(|x| x.message).collect::<Vec<_>>();
@@ -81,9 +81,9 @@ fn a_configuration_of_0_6_0_gets_the_comments_plugin_and_says_so_once() {
     let mut p = old.clone();
     let notes = Madar.upgrade_profile(&mut p);
     assert_eq!(wrong(&p), Vec::<String>::new());
-    assert!(notes.iter().any(|n| n.contains("@nuah/comments")), "{notes:?}");
+    assert!(["@nuah/comments", "@nuah/history"].iter().all(|x| notes.iter().any(|n| n.contains(x))) && notes.len() == 2, "{notes:?}");
     for who in p.enabled.iter().filter(|e| grants::grants().contains_key(*e)) {
-        let missing: Vec<String> = grants::grants()[who].iter().filter(|g| (g.contains("comments") || g.contains("discussion")) && !p.grants[who].contains(g)).cloned().collect();
+        let missing: Vec<String> = grants::grants()[who].iter().filter(|g| ["comments", "discussion", "history", "audit"].iter().any(|x| g.contains(x)) && !p.grants[who].contains(g)).cloned().collect();
         assert!(missing.is_empty(), "{who}: {missing:?}");
     }
     for (name, was) in &old.protections {
@@ -94,8 +94,31 @@ fn a_configuration_of_0_6_0_gets_the_comments_plugin_and_says_so_once() {
     assert!(Madar.upgrade_profile(&mut p).is_empty());
     assert_eq!(serde_json::to_value(&p).unwrap(), serde_json::to_value(&once).unwrap());
     // switched off later, it stays off
-    p.enabled.retain(|e| ![grants::COMMENTS, grants::COMMENTS_MOVE, "@madar/discussion"].contains(&e.as_str()));
+    p.enabled.retain(|e| ![grants::COMMENTS, grants::COMMENTS_MOVE, "@madar/discussion", grants::HISTORY, grants::HISTORY_MOVE, "@madar/audit"].contains(&e.as_str()));
     let off = p.enabled.clone();
     assert!(Madar.upgrade_profile(&mut p).is_empty());
     assert_eq!(p.enabled, off);
+}
+
+/// Comments and history were off in 0.6.0: they stay off, and switched on later they may do what they need.
+#[test]
+fn what_was_off_in_0_6_0_stays_off_and_works_when_it_is_switched_on() {
+    let v: Value = serde_json::from_str(include_str!("fixtures/upgrade/nuah-0.6.0.json")).unwrap();
+    let mut p = setup::profile_from_json(&v).unwrap();
+    for (was, now, by) in [("@madar/audit", grants::HISTORY, grants::HISTORY_MOVE), ("@madar/discussion", grants::COMMENTS, grants::COMMENTS_MOVE)] {
+        p.enabled.retain(|e| e != was && e != "@madar/export"); // which needs comments
+        let mut q = p.clone();
+        let wrong = |q: &Profile| -> Vec<String> { Core::check_for_setup(&Distribution { name: "madar".into(), catalog: full_catalog(), profile: q.clone() }).into_iter().map(|x| x.message).collect() };
+        Madar.upgrade_profile(&mut q);
+        assert!(![was, now, by].iter().any(|x| q.enabled.iter().any(|e| e == x)), "{was} stays off");
+        assert_eq!(wrong(&q), Vec::<String>::new(), "without {was}");
+        q.enabled.extend([was, now, by].map(String::from));
+        Madar.upgrade_profile(&mut q);
+        assert_eq!(wrong(&q), Vec::<String>::new(), "with {was}");
+        let import = format!("{}.import", now.trim_start_matches("@nuah/"));
+        assert_eq!(q.permissions[&import], vec![format!("plugin:{by}")], "what was written before can be moved");
+        for who in [was, now, by] {
+            assert!(grants::grants()[who].iter().all(|g| q.grants[who].contains(g)), "{who}: {:?}", q.grants[who]);
+        }
+    }
 }

@@ -229,8 +229,10 @@ impl Store {
         }).collect()));
         f.insert("notifications".into(), list(self.live("inbox.messages").map(|(_, r)| json!({"to": self.person(&r.body["to"]), "about": self.named("tasks.tasks", &r.body["link"]["task"], "title"), "read": r.body["read"]})).collect()));
         let mut audit: BTreeMap<String, u64> = BTreeMap::new();
-        for (_, r) in self.live("audit.entries") {
-            *audit.entry(format!("{} by {} in {}", s(&r.body, "kind"), self.person(&r.body["actor"]).as_str().unwrap_or("?"), self.project(&r.body["project"]).as_str().unwrap_or("?"))).or_default() += 1;
+        // kept by Madar itself until 0.6.0, by the plugin for the history of anything since
+        for (_, r) in self.live("audit.entries").chain(self.live("history.entries")) {
+            let project = r.body["in"].as_str().and_then(|x| x.split_once(':')).map_or(r.body["project"].clone(), |(_, id)| json!(id));
+            *audit.entry(format!("{} by {} in {}", s(&r.body, "kind"), self.person(&r.body["actor"]).as_str().unwrap_or("?"), self.project(&project).as_str().unwrap_or("?"))).or_default() += 1;
         }
         f.insert("history".into(), json!(audit));
         // what was deleted stays known as deleted: how many of each kind

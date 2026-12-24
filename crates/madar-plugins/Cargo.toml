@@ -17,6 +17,7 @@ nuah-adapters = { workspace = true }
 nuah-prefs = { workspace = true }
 nuah-actions = { workspace = true }
 nuah-comments = { workspace = true }
+nuah-history = { workspace = true }
 nuah-schedule = { workspace = true }
 nuah-triggers = { workspace = true }
 nuah-features = { workspace = true }

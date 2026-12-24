@@ -140,37 +140,58 @@ fn save_copies(p: &mut Profile) -> Option<String> {
     Some(dir)
 }
 
-/// Comments moved out of `@madar/discussion` into a plugin of their own. A Profile that has never named it gets it, with what it and its
-/// neighbours may do; one that names it, on or off, is left as it is.
-fn comments_moved(p: &mut Profile) -> Vec<String> {
-    use crate::grants::{grants, permissions, COMMENTS, COMMENTS_MOVE};
-    const OLD: &str = "@madar/discussion";
-    if !p.enabled.iter().any(|e| e == OLD) {
-        return vec![];
+/// What Madar kept itself until 0.6.0 and a plugin for any product keeps now.
+struct TakenOver {
+    /// The part of Madar that kept it, the plugin that does now, and the one that hands the old ones over.
+    was: &'static str,
+    now: [&'static str; 2],
+    /// Of what the old one was granted, what it has no use for.
+    done_with: fn(&str) -> bool,
+    note: &'static str,
+}
+
+const TAKEN_OVER: [TakenOver; 2] = [
+    TakenOver {
+        was: "@madar/discussion",
+        now: [crate::grants::COMMENTS, crate::grants::COMMENTS_MOVE],
+        done_with: |g| g.starts_with("event:") || g.contains("knowledge.get") || g.contains("tasks.get"),
+        note: "comments are kept by @nuah/comments now; the ones written before are moved there at this start",
+    },
+    TakenOver {
+        was: "@madar/audit",
+        now: [crate::grants::HISTORY, crate::grants::HISTORY_MOVE],
+        done_with: |g| g.starts_with("event:"),
+        note: "the history is kept by @nuah/history now; what was recorded before is moved there at this start",
+    },
+];
+
+/// Gives a configuration of before the plugins that took something over, once: what is switched off or taken away later stays so. Where the
+/// part itself is off, its plugins stay off too, and what they may do is written down for when it is switched on.
+fn taken_over(p: &mut Profile, t: &TakenOver) -> Vec<String> {
+    use crate::grants::{grants, protections};
+    let on = p.enabled.iter().any(|e| e == t.was);
+    if on {
+        p.enabled.extend(t.now.map(String::from));
     }
-    p.enabled.extend([COMMENTS, COMMENTS_MOVE].map(String::from));
+    let names = |g: &str, who: &str| g.contains(&format!(":{who}:"));
     for (who, needed) in grants() {
-        let new = |g: &String| [COMMENTS, COMMENTS_MOVE].contains(&who.as_str()) || g.contains(&format!(":{COMMENTS}:")) || g.contains(&format!(":{OLD}:"));
-        if !p.enabled.contains(&who) && !p.grants.contains_key(&who) {
+        let ours = t.now.contains(&who.as_str());
+        if !ours && !p.enabled.contains(&who) && !p.grants.contains_key(&who) {
             continue;
         }
         let had = p.grants.remove(&who).unwrap_or_default();
-        let extra: Vec<String> = had.iter().filter(|g| !needed.contains(g) && !g.starts_with(&format!("event:{OLD}:"))).cloned().collect();
-        let mut now: Vec<String> = needed.into_iter().filter(|g| had.contains(g) || new(g)).collect();
+        let extra: Vec<String> = had.iter().filter(|g| !needed.contains(g) && !(g.starts_with("event:") && names(g, t.was)) && !(who == t.was && (t.done_with)(g))).cloned().collect();
+        let mut now: Vec<String> = needed.into_iter().filter(|g| had.contains(g) || ours || names(g, t.now[0]) || names(g, t.was)).collect();
         now.extend(extra);
         p.grants.insert(who, now);
     }
-    p.grants.entry(OLD.into()).or_default().retain(|g| !g.starts_with("event:") && !g.contains("knowledge.get") && !g.contains("tasks.get"));
-    for (name, protection) in crate::grants::protections() {
-        // what a Space can switch off has one more Operation; a guard that was taken away stays away
+    for (name, protection) in protections() {
+        // what a Space can switch off has more Operations; a guard that was taken away stays away
         if let Some(have) = p.protections.get_mut(&name) {
             *have = protection;
         }
     }
-    for (name, roles) in permissions() {
-        p.permissions.entry(name).or_insert(roles);
-    }
-    vec![format!("comments are kept by {COMMENTS} now; the ones written before are moved there at this start")]
+    if on { vec![t.note.to_string()] } else { vec![] }
 }
 
 /// Madar as the shell sees it.
@@ -220,11 +241,18 @@ impl nuah_shell::Product for Madar {
     /// A Profile of Madar 0.3.0 gives a plugin `call`: any Operation of any other. Now each is written down, and so is what a plugin hears
     /// and may stop, which was open to all of them. Only that old form is changed, so what a person takes away later stays away.
     fn upgrade_profile(&self, p: &mut Profile) -> Vec<String> {
-        use crate::grants::COMMENTS;
-        let knows_comments = p.enabled.iter().any(|e| e == COMMENTS) || p.grants.contains_key(COMMENTS);
+        // asked first: what follows writes down what every plugin may do
+        let new: Vec<&TakenOver> = TAKEN_OVER.iter().filter(|t| !p.enabled.iter().any(|e| e == t.now[0]) && !p.grants.contains_key(t.now[0])).collect();
         let mut notes = asked_one_by_one(p);
-        if !knows_comments {
-            notes.extend(comments_moved(p));
+        for t in new {
+            notes.extend(taken_over(p, t));
+        }
+        // who holds a permission may be said only of a plugin that is on, so one that is switched on later gets this then
+        for (name, roles) in crate::grants::permissions() {
+            let on = |t: &TakenOver| name.split('.').next() == t.now[0].strip_prefix("@nuah/") && p.enabled.iter().any(|e| e == t.now[0]);
+            if TAKEN_OVER.iter().any(on) {
+                p.permissions.entry(name).or_insert(roles);
+            }
         }
         notes
     }

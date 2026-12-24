@@ -51,11 +51,16 @@ fn a_rule_cannot_wait_for(grant: &str) -> bool {
 fn the_written_permissions_are_the_ones_the_plugins_ask_for() {
     let p = everything();
     let all = manifests(&p);
+    let told = |m: &Manifest| serde_json::to_value(m).unwrap()["provides"].as_array().into_iter().flatten().filter(|x| x["extension_point"] == "history.event").flat_map(|x| x["data"]["events"].as_array().cloned().unwrap()).map(|e| e["kind"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+    let remembered: BTreeSet<String> = all.iter().flat_map(told).collect();
+    assert!(remembered.len() > 20, "{remembered:?}");
     let not_given = |who: &str, grant: &str| -> bool {
         let name = grant.rsplit(':').next().unwrap();
         match who {
             // it hears of everything that can be commented on; only a task or a page that is gone matters
             "@nuah/comments" => grant.starts_with("event:"),
+            // it hears what Madar says is worth remembering, all of it, and nothing else
+            "@nuah/history" => !remembered.contains(name),
             // these Events carry no references, so they cannot say where a file is used
             "@madar/files" => ["tasks.assigned", "tasks.completed", "tasks.label_created", "tasks.label_removed", "tasks.moved", "pages.moved"].contains(&name),
             // these Events announce no entity and no references
@@ -366,6 +371,35 @@ fn asking_for_comments_directly_opens_nothing_a_project_keeps_shut() {
         assert_eq!(refused(&al, "comments.list", json!({"on": on})), Category::NotFound);
         assert_eq!(refused(&al, "comments.add", json!({"on": on, "body": "x"})), Category::NotFound);
     }
+}
+
+/// The plugin that keeps the history has Operations of its own. They open no more than Madar's do.
+#[test]
+fn asking_for_the_history_directly_opens_nothing_a_project_keeps_shut() {
+    let w = World::plain(&folder().join("madar.db").display().to_string(), &[]);
+    let (al, bo, eve) = (who("alice"), who("bob"), who("eve"));
+    let space = id(&w.ok(&al, "spaces.create", json!({"name": "Office"})));
+    let p = id(&w.ok(&al, "projects.create", json!({"name": "Zebra", "space": space})));
+    w.ok(&al, "projects.share", json!({"project": p, "subject": "bob", "level": "editor"}));
+    let t = id(&w.ok(&al, "tasks.create", json!({"project": p, "title": "x"})));
+    let diary = id(&w.ok(&al, "pages.create", json!({"title": "Diary"})));
+    w.settle();
+    let (whole, task) = (json!({"type": "projects.project", "id": p}), json!({"type": "tasks.task", "id": t}));
+    assert_eq!(w.ok(&al, "history.list", json!({"in": whole, "on": task}))["entries"].as_array().unwrap().len(), 1);
+    let refused = |who: &Identity, op: &str, i: Value| w.call(who, op, i).unwrap_err().category;
+    for person in [&bo, &eve] {
+        for i in [json!({"in": whole}), json!({"in": whole, "on": task}), json!({"in": task})] {
+            assert_eq!(refused(person, "history.list", i), Category::NotFound, "{}", person.subject);
+        }
+        assert_eq!(refused(person, "history.import", json!({"entries": []})), Category::Denied);
+        assert_eq!(refused(person, "audit.move", json!({})), Category::Denied);
+    }
+    assert_eq!(refused(&al, "history.list", json!({"in": {"type": "pages.page", "id": diary}})), Category::NotFound, "your own pages have none");
+    // a Space without history has none by the side door either
+    w.ok(&al, "spaces.set_features", json!({"space": space, "features": ["@madar/tasks", "@madar/timeline"]}));
+    assert_eq!(refused(&al, "history.list", json!({"in": whole})), Category::NotFound);
+    let feed = w.ok(&al, "timeline.feed", json!({"project": p, "target": task}));
+    assert_eq!(feed["items"], json!([]), "and none in the timeline");
 }
 
 // ---- people who have nothing to do with each other -------------------------------------------------

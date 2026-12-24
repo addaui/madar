@@ -1,5 +1,5 @@
 {
-  "contract": "227722b65ba76d67",
+  "contract": "ab6d68b9b07ad632",
   "operations": {
     "actions.check": {
       "allowed": true,
@@ -584,6 +584,69 @@
         "required": [
           "entries"
         ],
+        "type": "object"
+      },
+      "permission": "projects.manage",
+      "plugin": "@madar/audit",
+      "public": false,
+      "reasons": {
+        "spaces.feature_off": "This feature is switched off in the Space"
+      },
+      "resource": {
+        "id": "project",
+        "type": "projects.project"
+      },
+      "rules": []
+    },
+    "audit.move": {
+      "allowed": false,
+      "description": "Hand some of the history kept here over to @nuah/history, as it is; asked again until none is left",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "type": "object"
+      },
+      "kind": "command",
+      "output": {
+        "properties": {
+          "left": {
+            "type": "integer"
+          },
+          "moved": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "moved",
+          "left"
+        ],
+        "type": "object"
+      },
+      "permission": "audit.move",
+      "plugin": "@madar/audit",
+      "public": false,
+      "reasons": {},
+      "resource": null,
+      "rules": []
+    },
+    "audit.rights": {
+      "allowed": true,
+      "description": "Whether you may read the history of a project (asked before any of it is read)",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "project": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "project"
+        ],
+        "type": "object"
+      },
+      "kind": "query",
+      "output": {
         "type": "object"
       },
       "permission": "projects.manage",
@@ -3200,6 +3263,281 @@
       },
       "permission": null,
       "plugin": "@nuah/gifs",
+      "public": false,
+      "reasons": {},
+      "resource": null,
+      "rules": []
+    },
+    "history.import": {
+      "allowed": false,
+      "description": "Bring in entries written elsewhere as they are. One that is already here is left alone, so it is safe to repeat",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "entries": {
+            "items": {
+              "properties": {
+                "actor": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": "integer"
+                },
+                "data": {
+                  "type": "object"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "in": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "maxLength": 200,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "type": {
+                      "maxLength": 80,
+                      "minLength": 3,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "id"
+                  ],
+                  "type": "object"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "on": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "maxLength": 200,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "type": {
+                      "maxLength": 80,
+                      "minLength": 3,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "id"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "id",
+                "in",
+                "on",
+                "kind",
+                "actor",
+                "at"
+              ],
+              "type": "object"
+            },
+            "maxItems": 2000,
+            "type": "array"
+          }
+        },
+        "required": [
+          "entries"
+        ],
+        "type": "object"
+      },
+      "kind": "command",
+      "output": {
+        "properties": {
+          "imported": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "imported"
+        ],
+        "type": "object"
+      },
+      "permission": "history.import",
+      "plugin": "@nuah/history",
+      "public": false,
+      "reasons": {},
+      "resource": null,
+      "rules": []
+    },
+    "history.list": {
+      "allowed": true,
+      "description": "What happened to an item and to everything in it, newest first; with `on`, only what happened to that one of them. Go on with `next` as `before`, or pass over the newest `skip`",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "before": {
+            "description": "A time, or `next` of the page before",
+            "maxLength": 300,
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "in": {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "type": {
+                "maxLength": 80,
+                "minLength": 3,
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "id"
+            ],
+            "type": "object"
+          },
+          "limit": {
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "on": {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "type": {
+                "maxLength": 80,
+                "minLength": 3,
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "id"
+            ],
+            "type": "object"
+          },
+          "skip": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "without": {
+            "description": "Kinds to leave out; `name.*` for all that begin so",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
+          }
+        },
+        "required": [
+          "in"
+        ],
+        "type": "object"
+      },
+      "kind": "query",
+      "output": {
+        "properties": {
+          "entries": {
+            "items": {
+              "properties": {
+                "actor": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": "integer"
+                },
+                "data": {
+                  "type": "object"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "in": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "maxLength": 200,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "type": {
+                      "maxLength": 80,
+                      "minLength": 3,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "id"
+                  ],
+                  "type": "object"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "on": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "maxLength": 200,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "type": {
+                      "maxLength": 80,
+                      "minLength": 3,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "id"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "id",
+                "in",
+                "on",
+                "kind",
+                "actor",
+                "at"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "entries"
+        ],
+        "type": "object"
+      },
+      "permission": "history.read",
+      "plugin": "@nuah/history",
       "public": false,
       "reasons": {},
       "resource": null,

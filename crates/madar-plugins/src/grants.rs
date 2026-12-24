@@ -12,10 +12,12 @@ const DISCUSSION: &str = "@madar/discussion";
 const SPACES: &str = "@madar/spaces";
 pub const COMMENTS: &str = "@nuah/comments";
 pub const COMMENTS_MOVE: &str = "@madar/comments-move";
+pub const HISTORY: &str = "@nuah/history";
+pub const HISTORY_MOVE: &str = "@madar/history-move";
 
 /// Capabilities of the Core itself.
 const OWN: &[(&str, &[&str])] = &[
-    (PROJECTS, &["emit"]), (TASKS, &["emit"]), (DISCUSSION, &["emit"]), (COMMENTS, &["emit"]), (COMMENTS_MOVE, &["serve"]), (PAGES, &["emit"]), (SPACES, &["emit"]), ("@madar/shares", &["emit"]), ("@madar/notify-inbox", &["emit"]),
+    (PROJECTS, &["emit"]), (TASKS, &["emit"]), (DISCUSSION, &["emit"]), (COMMENTS, &["emit"]), (COMMENTS_MOVE, &["serve"]), (HISTORY_MOVE, &["serve"]), (PAGES, &["emit"]), (SPACES, &["emit"]), ("@madar/shares", &["emit"]), ("@madar/notify-inbox", &["emit"]),
     ("@nuah/prefs", &["emit"]), ("@nuah/appearance", &["emit"]), ("@nuah/fonts", &["net"]),
     ("@nuah/schedule", &["serve", "delegate"]), ("@nuah/triggers", &["serve", "delegate"]),
 ];
@@ -28,6 +30,8 @@ const CALLS: &[(&str, &str, &[&str])] = &[
     (PAGES, DISCUSSION, &["discussion.rights"]),
     (DISCUSSION, COMMENTS, &["comments.add", "comments.list", "comments.counts", "comments.remove", "comments.import"]),
     (COMMENTS_MOVE, DISCUSSION, &["discussion.move"]),
+    ("@madar/audit", HISTORY, &["history.list", "history.import"]),
+    (HISTORY_MOVE, "@madar/audit", &["audit.move"]),
     (PAGES, PROJECTS, &["projects.list"]),
     (PAGES, SPACES, &["spaces.list"]),
     (PAGES, "@nuah/editor", &["editor.elements"]),
@@ -79,10 +83,10 @@ const HEARS: &[(&str, &str, &[&str])] = &[
     ("@nuah/entities", DISCUSSION, &["discussion.removed"]),
     ("@nuah/entities", "@madar/shares", &["shares.released", "shares.dropped"]),
     // the history of a project: everything that happens in one
-    ("@madar/audit", PROJECTS, &["projects.created", "projects.updated", "projects.deleted", "projects.shared", "projects.unshared"]),
-    ("@madar/audit", TASKS, &["tasks.created", "tasks.recurred", "tasks.updated", "tasks.moved", "tasks.removed", "tasks.assigned", "tasks.completed", "tasks.label_created", "tasks.label_removed"]),
-    ("@madar/audit", PAGES, &["pages.created", "pages.updated", "pages.moved", "pages.removed", "pages.style.saved", "pages.style.removed"]),
-    ("@madar/audit", COMMENTS, &["comments.added", "comments.removed"]),
+    (HISTORY, PROJECTS, &["projects.created", "projects.updated", "projects.deleted", "projects.shared", "projects.unshared"]),
+    (HISTORY, TASKS, &["tasks.created", "tasks.recurred", "tasks.updated", "tasks.moved", "tasks.removed", "tasks.assigned", "tasks.completed", "tasks.label_created", "tasks.label_removed"]),
+    (HISTORY, PAGES, &["pages.created", "pages.updated", "pages.moved", "pages.removed", "pages.style.saved", "pages.style.removed"]),
+    (HISTORY, COMMENTS, &["comments.added", "comments.removed"]),
 ];
 
 /// What a Space can switch off: the Operations that must not run before Spaces has said the feature is on there.
@@ -91,7 +95,7 @@ pub const SPACE_GUARDED: &[(&str, &[&str])] = &[
     (DISCUSSION, &["discussion.add", "discussion.block_counts", "discussion.list", "discussion.remove", "discussion.rights"]),
     (PAGES, &["knowledge.blocks", "knowledge.blocks.delete", "knowledge.blocks.insert", "knowledge.blocks.move", "knowledge.blocks.update", "knowledge.body.pull", "knowledge.body.push", "knowledge.create", "knowledge.delete", "knowledge.get", "knowledge.list", "knowledge.move", "knowledge.presence", "knowledge.restore", "knowledge.search",
         "knowledge.set_task", "knowledge.tags", "knowledge.update", "knowledge.version", "knowledge.version_name", "knowledge.versions"]),
-    ("@madar/audit", &["audit.list"]),
+    ("@madar/audit", &["audit.list", "audit.rights"]),
     ("@madar/export", &["export.project"]),
     ("@madar/timeline", &["timeline.feed"]),
 ];
@@ -124,6 +128,9 @@ pub fn permissions() -> BTreeMap<String, Vec<String>> {
         // who may look at a project may read what is said there
         ("comments.read".to_string(), ["admin", "member", "viewer"].map(String::from).to_vec()),
         ("comments.import".to_string(), vec![format!("plugin:{COMMENTS_MOVE}")]),
+        // whose history it is decides who reads it
+        ("history.read".to_string(), ["admin", "member", "viewer"].map(String::from).to_vec()),
+        ("history.import".to_string(), vec![format!("plugin:{HISTORY_MOVE}")]),
     ])
 }
 

@@ -137,7 +137,7 @@ fn every_kind_of_damage_is_noticed() {
         ("a comment's author changed", set("comments.comments", "1", "author", "'x'")),
         ("a counter set back", set("tasks.counters", "json_extract(body,'$.next')=8", "next", "1")),
         ("a message read again", set("inbox.messages", "1", "read", "0")),
-        ("history lost", "DELETE FROM docs WHERE collection='audit.entries'".into()),
+        ("history lost", "DELETE FROM docs WHERE collection='history.entries'".into()),
         ("a task's column changed", set("tasks.tasks", "json_extract(body,'$.status')='done'", "status", "'todo'")),
     ];
     for (what, sql) in damage {
