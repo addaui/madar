@@ -49,7 +49,7 @@ export function PasteLook({ onUse, onCancel, compare }: { onUse: (look: Preview)
       {problem && <p role="alert" className="m-0 text-[13px] text-danger">{problem}</p>}
       {/* the focus moves here when the answer is in */}
       {found && (
-        <section ref={region} tabIndex={-1} aria-label={t("lookChanges")} className="grid gap-2 rounded-md border border-line p-2.5 text-[13px] outline-none focus-visible:outline-2 focus-visible:outline-brand">
+        <section ref={region} tabIndex={-1} aria-label={t("lookChanges")} className="grid gap-2 rounded-md border border-line p-2.5 text-[13px]">
           <div className="max-h-[32vh] overflow-auto">
             <h3 className="m-0 mb-1 text-[13px] font-semibold">{t("lookChanges")}</h3>
             {found.changes.length ? (

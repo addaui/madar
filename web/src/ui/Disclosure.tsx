@@ -8,7 +8,7 @@ export function Disclosure({ title, children, defaultExpanded, className, panelC
   return (
     <Collapsible.Root defaultOpen={defaultExpanded} className={cn("group", className)}>
       <h3 className="m-0">
-        <Collapsible.Trigger className="flex w-full cursor-pointer items-center gap-1.5 rounded-sm px-1 py-1 text-start font-semibold outline-none hoverable focus-visible:outline-2 focus-visible:outline-brand">
+        <Collapsible.Trigger className="flex w-full cursor-pointer items-center gap-1.5 rounded-sm px-1 py-1 text-start font-semibold hoverable">
           <Icon name="chevron" className="size-3.5 text-muted-foreground transition-transform duration-150 group-data-[open]:rotate-90 rtl:-scale-x-100 rtl:group-data-[open]:-rotate-90" />
           {title}
         </Collapsible.Trigger>

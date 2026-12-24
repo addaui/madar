@@ -26,7 +26,7 @@ export function DataTable<T extends { id: Key }>({ label, columns, rows, cell, o
           const id = String(row.id);
           return (
             <tr key={id} tabIndex={onOpen ? 0 : undefined} onClick={onOpen ? () => onOpen(id) : undefined} onKeyDown={onOpen ? key(id) : undefined}
-              className={cn("outline-none hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand", onOpen && "cursor-pointer")}>
+              className={cn("hover:bg-hover focus-visible:-outline-offset-2", onOpen && "cursor-pointer")}>
               {columns.map((c) => c.isRowHeader
                 ? <th key={c.id} scope="row" className="border-b border-line px-3 py-2 text-start font-normal">{cell(row, c.id)}</th>
                 : <td key={c.id} className="border-b border-line px-3 py-2">{cell(row, c.id)}</td>)}

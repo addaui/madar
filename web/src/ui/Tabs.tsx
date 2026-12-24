@@ -9,7 +9,7 @@ export interface TabItem { id: string; label: string; icon?: string }
 const tabs = tv({
   slots: {
     list: "flex",
-    tab: "inline-flex cursor-pointer items-center gap-1.5 text-muted-foreground outline-none transition-colors focus-visible:outline-2 focus-visible:outline-brand data-[disabled]:opacity-45",
+    tab: "inline-flex cursor-pointer items-center gap-1.5 text-muted-foreground transition-colors data-[disabled]:opacity-45",
   },
   variants: {
     variant: {

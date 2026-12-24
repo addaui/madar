@@ -370,3 +370,49 @@ fn what_a_space_switched_off_is_not_shown_by_the_lists_across_projects_either() 
     w.ok(&al, "spaces.set_features", json!({"space": s, "features": []}));
     assert_eq!(shows(&w), Vec::<&str>::new());
 }
+
+fn catalog_manifests() -> std::collections::BTreeMap<String, Manifest> {
+    full_catalog().0.iter().map(|p| p.manifest()).map(|m| (m.id.clone(), m)).collect()
+}
+
+/// Whose data a plugin reads it cannot do without: the plugin says so itself, or one it requires does (DATA-04, BIND-02).
+#[test]
+fn a_plugin_that_reads_another_ones_data_says_it_needs_that_plugin() {
+    let all = catalog_manifests();
+    let mut wrong = vec![];
+    for m in all.values() {
+        let (mut needed, mut todo) = (std::collections::BTreeSet::new(), m.requires.plugins.clone());
+        while let Some(id) = todo.pop() {
+            if let Some(o) = all.get(&id).filter(|_| needed.insert(id.clone())) {
+                todo.extend(o.requires.plugins.iter().cloned());
+            }
+        }
+        for collection in m.data.reads.keys() {
+            let owner = all.values().find(|o| o.data.collections.contains(collection)).unwrap_or_else(|| panic!("{collection} has no owner"));
+            if owner.id != m.id && !needed.contains(&owner.id) {
+                wrong.push(format!("{} reads {collection} and never says it needs {}", m.id, owner.id));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// A plugin that only fills a point names the point at a version, never the plugin that defines it (Nuah ADR 0095): whoever offers that
+/// point will do. One that also calls the other plugin by name, hears its events or reads its data needs that very plugin.
+#[test]
+fn a_plugin_that_only_fills_a_point_does_not_name_who_defines_it() {
+    let all = catalog_manifests();
+    let mut wrong = vec![];
+    for m in all.values() {
+        for dep in m.requires.plugins.iter().filter_map(|d| all.get(d)) {
+            let fills = m.provides.iter().any(|p| dep.defines.extension_points.contains_key(&p.extension_point));
+            let by_name = m.requires.capabilities.iter().any(|c| c.starts_with(&format!("call:{}:", dep.id)))
+                || m.data.reads.keys().any(|c| dep.data.collections.contains(c))
+                || m.listeners.iter().any(|l| l.on.iter().any(|e| dep.events.contains_key(e)));
+            if fills && !by_name {
+                wrong.push(format!("{} names {}", m.id, dep.id));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}

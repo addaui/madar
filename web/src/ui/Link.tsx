@@ -9,7 +9,7 @@ import { interactive } from "./base";
 export interface BaseLinkProps extends Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "style"> { onPress?: () => void }
 export function BaseLink({ className, onPress, onClick, ...rest }: BaseLinkProps) {
   const click = (e: MouseEvent<HTMLAnchorElement>) => { onClick?.(e); if (onPress && !e.defaultPrevented && !(e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0)) onPress(); };
-  return <a className={cn(interactive, "focus-visible:outline-2 focus-visible:outline-brand", className)} onClick={click} {...rest} />;
+  return <a className={cn(interactive, className)} onClick={click} {...rest} />;
 }
 
 /** A link in running text or a list. */

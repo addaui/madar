@@ -3,8 +3,8 @@
  * focused is decided here and in the CSS utilities (`field`, `hoverable`, `hit`, `panel` in styles/app.css), so one change reaches all of them.
  */
 
-/** Disabled and busy, for anything pressable. Base UI sets the `data-*` attributes. */
-export const interactive = "outline-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-45 data-[pending]:cursor-progress";
+/** Disabled and busy, for anything pressable. Base UI sets the `data-*` attributes. The focus ring is the one of styles/app.css: `outline-none` here would switch it off. */
+export const interactive = "data-[disabled]:cursor-not-allowed data-[disabled]:opacity-45 data-[pending]:cursor-progress";
 
 /** The surface of a popup that lists choices (select, combo box, menu): one look, so they do not drift apart. */
 export const popup = "z-[80] rounded-md border border-line bg-float p-1.5 shadow-float";

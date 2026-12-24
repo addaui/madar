@@ -105,9 +105,9 @@ pub struct Quota;
 impl Plugin for Quota {
     fn manifest(&self) -> Manifest {
         manifest(json!({
-            "id": "@madar/quota", "version": "0.2.0", "name": "Quota", "namespaces": ["quota"],
+            "id": "@madar/quota", "version": "0.3.0", "name": "Quota", "namespaces": ["quota"],
             "description": "Limits how many active tasks a project holds",
-            "requires": {"plugins": ["@madar/tasks"]},
+            "requires": {"extension_points": ["tasks.limit@^1"]},
             "provides": [{"extension_point": "tasks.limit"}],
             "settings_schema": {"type":"object","properties":{"max_tasks":{"type":"integer","minimum":1,"maximum":1000000}},"additionalProperties":false}
         }))
@@ -214,9 +214,9 @@ impl Plugin for NotifyInbox {
     }
     fn manifest(&self) -> Manifest {
         manifest(json!({
-            "id": "@madar/notify-inbox", "version": "0.3.0", "name": "Inbox", "namespaces": ["inbox"],
+            "id": "@madar/notify-inbox", "version": "0.4.0", "name": "Inbox", "namespaces": ["inbox"],
             "description": "Keeps messages for each person to read in the app",
-            "requires": {"plugins": ["@madar/notify"], "capabilities": ["emit"]},
+            "requires": {"extension_points": ["notify.channel@^1"], "capabilities": ["emit"]},
             "provides": [{"extension_point": "notify.channel"}],
             "data": {"schema": schema(include_str!("../schema/notify-inbox.json"))},
             "events": {"inbox.received": {}},

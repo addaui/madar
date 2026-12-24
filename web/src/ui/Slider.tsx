@@ -16,7 +16,7 @@ export function Slider({ label, showLabel, value, onChange, onChangeEnd, minValu
       <SliderPrimitive.Control className="flex h-5 w-full touch-none items-center">
         <SliderPrimitive.Track className="relative h-1 w-full rounded-full bg-line-strong">
           <SliderPrimitive.Indicator className="rounded-full bg-brand" />
-          <SliderPrimitive.Thumb aria-label={label} className="size-4 rounded-full border-2 border-brand bg-surface shadow-1 outline-none transition-transform duration-150 data-[dragging]:scale-110 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand motion-reduce:transition-none" />
+          <SliderPrimitive.Thumb aria-label={label} className="size-4 rounded-full border-2 border-brand bg-surface shadow-1 transition-transform duration-150 data-[dragging]:scale-110 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring motion-reduce:transition-none" />
         </SliderPrimitive.Track>
       </SliderPrimitive.Control>
     </SliderPrimitive.Root>

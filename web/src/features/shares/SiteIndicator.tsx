@@ -42,7 +42,7 @@ export function SiteIndicator() {
       buttonProps={{ className: "relative inline-grid size-[30px] shrink-0 place-items-center rounded-sm text-muted-foreground hoverable hover:text-text data-[popup-open]:bg-soft" }}
       trigger={<>
         <Icon name="globe" />
-        {state !== "none" && <span aria-hidden="true" className={cn("absolute -end-0.5 -top-0.5 grid size-3.5 place-items-center rounded-full text-white", state === "ok" ? "bg-ok" : "bg-danger")}><Icon name={state === "ok" ? "check" : "alert"} className="size-2.5" /></span>}
+        {state !== "none" && <span aria-hidden="true" className={cn("absolute -end-0.5 -top-0.5 grid size-3.5 place-items-center rounded-full", state === "ok" ? "bg-ok text-white" : "bg-danger text-[var(--on-danger,#fff)]")}><Icon name={state === "ok" ? "check" : "alert"} className="size-2.5" /></span>}
       </>}>
       <SitePanel space={cur.id} name={cur.name} site={site} admin={admin} />
     </PopupButton>

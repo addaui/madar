@@ -48,7 +48,7 @@ export function ColorField({ label, value, onChange, live, isDisabled, className
 
   return (
     <Popover.Root onOpenChange={close}>
-      <Popover.Trigger disabled={isDisabled} aria-label={label} className={cn("inline-flex cursor-pointer items-center gap-1.5 rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-brand data-[disabled]:opacity-45", className)}>
+      <Popover.Trigger disabled={isDisabled} aria-label={label} className={cn("inline-flex cursor-pointer items-center gap-1.5 rounded-sm data-[disabled]:opacity-45", className)}>
         <span className="size-7 rounded-sm border border-line-strong" ref={(el) => { el?.style.setProperty("background-color", shown); }} />
         <span className="text-[12.5px] tabular-nums text-muted-foreground" dir="ltr">{shown}</span>
       </Popover.Trigger>
@@ -58,7 +58,7 @@ export function ColorField({ label, value, onChange, live, isDisabled, className
             <div className="grid w-48 gap-3">
               <div role="slider" tabIndex={0} dir="ltr" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(hsv.v * 100)} aria-valuetext={`${Math.round(hsv.s * 100)}% / ${Math.round(hsv.v * 100)}%`}
                 onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); point(e); }} onPointerMove={(e) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) point(e); }} onKeyDown={key}
-                className="relative h-36 w-full cursor-crosshair touch-none rounded-sm bg-[linear-gradient(to_top,#000,transparent),linear-gradient(to_right,#fff,transparent)] outline-none focus-visible:outline-2 focus-visible:outline-brand"
+                className="relative h-36 w-full cursor-crosshair touch-none rounded-sm bg-[linear-gradient(to_top,#000,transparent),linear-gradient(to_right,#fff,transparent)]"
                 ref={(el) => { el?.style.setProperty("background-color", hsvToHex({ h, s: 1, v: 1 })); }}>
                 <span className="pointer-events-none absolute size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-2"
                   ref={(el) => { if (el) { el.style.left = hsv.s * 100 + "%"; el.style.top = (1 - hsv.v) * 100 + "%"; } }} />
@@ -66,7 +66,7 @@ export function ColorField({ label, value, onChange, live, isDisabled, className
               <Slider.Root value={Math.round(h)} min={0} max={360} onValueChange={(v) => { const nh = Array.isArray(v) ? v[0]! : (v as number); setHue(nh); set({ h: nh, s: hsv.s, v: hsv.v }); }} className="grid" dir="ltr">
                 <Slider.Control className="flex h-4 w-full touch-none items-center">
                   <Slider.Track className="relative h-4 w-full rounded-full bg-[linear-gradient(to_right,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)]">
-                    <Slider.Thumb aria-label={label} className="size-4 rounded-full border-2 border-white shadow-2 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand" />
+                    <Slider.Thumb aria-label={label} className="size-4 rounded-full border-2 border-white shadow-2 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring" />
                   </Slider.Track>
                 </Slider.Control>
               </Slider.Root>

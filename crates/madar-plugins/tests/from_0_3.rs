@@ -102,7 +102,8 @@ fn it_starts_with_any_one_feature_switched_off() {
     for off in ["@madar/quota", "@madar/shares", "@madar/search", "@madar/refs", "@madar/export", "@madar/audit", "@madar/notify", "@madar/timeline", "@madar/task-block", "@nuah/emoji", "@nuah/mermaid", "@nuah/features"] {
         let mut p = old();
         p.enabled.retain(|e| e != off);
-        let before: Vec<String> = problems(&p).into_iter().filter(|m| m.contains("needs") || m.contains("requires")).collect();
+        // such a file never started: another plugin that is on needs this one, by its name or for a point it defines
+        let before: Vec<String> = problems(&p).into_iter().filter(|m| m.contains("needs") || m.contains("requires") || m.contains("uses the extension point")).collect();
         let after = problems(&upgraded(p).0);
         if !after.is_empty() && before.is_empty() {
             wrong.push(format!("{off}: {after:?}"));

@@ -356,9 +356,9 @@ pub struct FilesDb;
 impl Plugin for FilesDb {
     fn manifest(&self) -> Manifest {
         manifest(json!({
-            "id": "@madar/files-db", "version": "0.2.0", "name": "Files in the database", "namespaces": ["files-db"],
+            "id": "@madar/files-db", "version": "0.3.0", "name": "Files in the database", "namespaces": ["files-db"],
             "description": "Keeps uploaded bytes in the database. Swap for a disk or bucket provider for big deployments.",
-            "requires": {"plugins": ["@madar/files"]},
+            "requires": {"extension_points": ["files.store@^1"]},
             "provides": [{"extension_point": "files.store"}],
             "data": {"schema": schema(include_str!("../schema/files-db.json"))}
         }))
