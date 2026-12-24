@@ -20,7 +20,9 @@ jobs:
       - run: python3 deploy/test_written_since.py
 
   image:
-    # Every push to main (and every release tag) builds the image and pushes it to GHCR; pull requests only build it.
+    # Every push to main and every version tag builds the image and pushes it to GHCR; pull requests only build it.
+    # `latest` moves only with a version tag (vX.Y.Z, not vX.Y.Z-rc.N): Madar refuses to start when the program changed under the
+    # same version number, so a push to main gets only its sha tag.
     needs: test
     runs-on: ubuntu-latest
     permissions:
@@ -60,8 +62,8 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: ghcr.io/${{ github.repository }}
+          # type=semver also sets `latest`, for a tag without a pre-release part (the action's flavor latest=auto).
           tags: |
-            type=raw,value=latest,enable={{is_default_branch}}
             type=sha,format=short
             type=semver,pattern={{version}}
       - uses: docker/build-push-action@v6
