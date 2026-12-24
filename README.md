@@ -62,28 +62,30 @@ With SQLite, the first start that upgrades the data saves a copy of the database
 
 With PostgreSQL **no copy is saved**. Make your own dump before you update.
 
+A Madar set up before 0.6.0 keeps its own choice of plugins. For the console's map and its storage page, switch on Inspection and Storage in the console, under "Plugins and settings", and restart.
+
 ### Go back
 
-#### From 0.5.0 to 0.4.0
+#### From 0.6.0 to 0.5.0
 
-If you updated from 0.4.0, your data was not changed, so **keep the database**. Do not bring back a copy from `data/backups/`: it is from an earlier update, and everything written since then would be lost. All you wrote in 0.5.0 stays. Only the new "contrast" choice is lost. These steps were tried with SQLite.
+If you updated from 0.5.0, your data was not changed, so **keep the database**. Do not bring back a copy from `data/backups/`: it is from an earlier update, and everything written since then would be lost. All you wrote in 0.6.0 stays. These steps were tried with SQLite.
 
 1. Stop Madar and copy `data/`:
 
    ```bash
    docker compose down
-   sudo cp -a data data-0.5.0
+   sudo cp -a data data-0.6.0
    ```
 
-2. Take the lock on the look out of the settings. 0.4.0 does not know it, and will not go on if the owner ever saved it, even with nothing ticked. When it was never saved, this changes no setting:
+2. Take Inspection and Storage out of the settings. 0.5.0 does not have them:
 
    ```bash
-   sudo python3 -c 'import json; p="data/nuah.json"; c=json.load(open(p)); c["plugins"].get("@nuah/appearance",{}).get("settings",{}).pop("locked",None); json.dump(c,open(p,"w"),indent=2)'
+   sudo python3 -c 'import json; p="data/nuah.json"; c=json.load(open(p)); [c["plugins"].pop(k,None) for k in ("@nuah/inspect","@nuah/storage")]; json.dump(c,open(p,"w"),indent=2)'
    ```
 
 3. In `compose.yml`, replace `ghcr.io/addaui/madar:latest` by the image you wrote down (`ghcr.io/addaui/madar@sha256:...`).
 
-4. Before 0.4.0 starts, it asks for a backup that was tried out, and for your yes to run it in place of 0.5.0:
+4. Before 0.5.0 starts, it asks for a backup that was tried out, and for your yes to run it in place of 0.6.0:
 
    ```bash
    docker compose run --rm madar backup /data/before-going-back.backup
