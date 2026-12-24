@@ -1,10 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { apca, apply, resolve, type Preset } from "@nuah/theme-engine";
+import { apca, resolve, type Preset } from "@nuah/theme-engine";
 import { useEffect, useRef, useState } from "react";
 import { FACE } from "../../api/face";
 import { invalidate, useRead } from "../../api/hooks";
 import { themesOf, useDescribe, useOverrides, usePrefs } from "../../api/session";
-import { DEFAULT_THEME } from "../../app/appearance";
+import { DEFAULT_THEME, showLook, useDeviceDark } from "../../app/appearance";
 import { inLang, useI18n, type Key, type Label } from "../../i18n/i18n";
 import { cn } from "../../lib/cn";
 import { Button, IconButton } from "../../ui/Button";
@@ -66,16 +66,17 @@ export function Appearance({ onClose }: { onClose: () => void }) {
   const pasteButton = useRef<HTMLButtonElement>(null);
   const rtl = lang === "ar";
   const look = unlocked(draft);
-  const T = resolve(preset, look, scheme, rtl);
+  // the mode on screen, whose colours are edited here
+  const deviceDark = useDeviceDark();
+  const onScreen = scheme === "auto" ? (deviceDark ? "dark" : "light") : scheme;
+  const T = resolve(preset, look, onScreen, rtl);
   const sc = T.sc;
 
-  // the draft is shown live, applied again only when what it says changes; closing puts the stored look back, which after saving is the new one
+  // the draft is shown live, handed over again only when what it says changes; closing brings the stored look back, which after saving is the new one
   const lookText = JSON.stringify(look);
-  useEffect(() => { apply(preset, JSON.parse(lookText) as Record<string, Value>, scheme, rtl); }, [preset, lookText, scheme, rtl]);
-  const putBack = useRef<() => void>(() => undefined);
+  useEffect(() => { showLook({ preset, overrides: JSON.parse(lookText) as Record<string, Value>, scheme }); }, [preset, lookText, scheme]);
   const open = useRef(true);
-  useEffect(() => { putBack.current = () => apply(themeOf(prefs.theme ?? DEFAULT_THEME).tokens, saved, prefs.scheme, rtl); });
-  useEffect(() => { open.current = true; return () => { open.current = false; putBack.current(); }; }, []);
+  useEffect(() => { open.current = true; return () => { open.current = false; showLook(null); }; }, []);
 
   // the owner may have locked or freed a part since these were last read
   useEffect(() => { void invalidate(qc, ["appearance.schema", "appearance.get", "prefs.schema"]); }, [qc]);

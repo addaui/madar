@@ -55,6 +55,7 @@ vi.mock("@nuah/theme-engine", async (original) => {
 const { apply } = await import("@nuah/theme-engine");
 const { Appearance } = await import("./Appearance");
 const { saverOf } = await import("./prefsSaver");
+const { useApplyAppearance } = await import("../../app/appearance");
 
 const color = (key: string, label: string) => ({ key, group: "colour", type: "color", label: l(label), per_scheme: true, basic: true, used: true });
 const base = () => [
@@ -75,10 +76,25 @@ const basePrefs = () => [
 
 const closed = vi.fn();
 let client: QueryClient;
+/** The device's own light or dark, which a test can switch. */
+const device = { dark: false, heard: new Set<() => void>(), to(dark: boolean) { device.dark = dark; device.heard.forEach((f) => f()); } };
+vi.stubGlobal("matchMedia", (query: string) => ({
+  get matches() { return query === "(prefers-color-scheme: dark)" && device.dark; },
+  addEventListener: (_: string, f: () => void) => device.heard.add(f),
+  removeEventListener: (_: string, f: () => void) => device.heard.delete(f),
+}));
+/** As in the app: the frame puts the look on the page, and the window is inside it. */
+function Frame({ open }: { open: boolean }) {
+  useApplyAppearance();
+  return <Suspense fallback={null}>{open && <Appearance onClose={closed} />}</Suspense>;
+}
 function show(lang: Lang = "en", again = false) {
   // as in the app: what was read a moment ago is not asked for again
   if (!again) client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } });
-  return render(<QueryClientProvider client={client}><I18nProvider lang={lang}><Suspense fallback={null}><Appearance onClose={closed} /></Suspense></I18nProvider></QueryClientProvider>);
+  const tree = (open: boolean) => <QueryClientProvider client={client}><I18nProvider lang={lang}><Suspense fallback={null}><Frame open={open} /></Suspense></I18nProvider></QueryClientProvider>;
+  const view = render(tree(true));
+  /** Closes the window; the frame stays. */
+  return { ...view, close: () => view.rerender(tree(false)) };
 }
 const sent = (op: string) => calls.filter((c) => c.op === op).map((c) => c.input);
 const writes = () => calls.filter((c) => c.op === "appearance.save" || c.op === "prefs.set");
@@ -100,7 +116,7 @@ const preview = () => screen.findByRole("region", { name: "What will change" });
 const look = (parts: Obj) => JSON.stringify({ format: "look/2", theme: "shadcn", scheme: "auto", overrides: {}, settings: {}, ...parts });
 
 beforeEach(() => {
-  calls.length = 0; toasts.length = 0; next = {}; overrides = {}; mine = { theme: "shadcn", scheme: "light", "a.marks": false };
+  calls.length = 0; toasts.length = 0; next = {}; device.dark = false; overrides = {}; mine = { theme: "shadcn", scheme: "light", "a.marks": false };
   items = base(); declared = basePrefs(); closed.mockClear();
 });
 
@@ -184,9 +200,44 @@ describe("the Appearance page", () => {
     await u.click(screen.getByRole("combobox", { name: "Contrast" }));
     await u.click(await screen.findByRole("option", { name: "Stronger" }));
     await waitFor(() => expect(css("--muted")).not.toBe(before));
-    view.unmount();
+    view.close();
     expect(css("--muted")).toBe(before);
     expect(writes()).toEqual([]);
+  });
+
+  it("keeps the draft on screen when the stored look is read again, and shows the stored one once closed", async () => {
+    const view = show();
+    await ready();
+    await userEvent.click(screen.getByRole("combobox", { name: "Contrast" }));
+    await userEvent.click(await screen.findByRole("option", { name: "Stronger" }));
+    await waitFor(() => expect(css("--muted")).not.toBe(""));
+    const muted = css("--muted");
+    // another tab saved, and this one hears of it
+    overrides = { "light:primary": "#112233" };
+    await act(async () => { await client.invalidateQueries(); });
+    await waitFor(() => expect(css("--primary")).toBe("#112233"));   // what this window did not touch is the stored look as it is read
+    expect(css("--muted")).toBe(muted);
+    view.close();
+    expect(css("--muted")).not.toBe(muted);
+    expect(css("--primary")).toBe("#112233");
+  });
+
+  it("keeps the draft when the device switches in Auto, and edits the colours of the mode on screen", async () => {
+    mine = { ...mine, scheme: "auto" };
+    overrides = { "light:primary": "#112233", "dark:primary": "#445566" };
+    show();
+    await ready();
+    await userEvent.click(screen.getByRole("combobox", { name: "Contrast" }));
+    await userEvent.click(await screen.findByRole("option", { name: "Stronger" }));
+    const light = css("--muted");
+    await act(async () => device.to(true));
+    expect(document.documentElement.dataset.scheme).toBe("dark");
+    expect(css("--primary")).toBe("#445566");
+    expect(screen.getByRole("button", { name: "Primary" }).textContent).toContain("#445566");
+    const dark = css("--muted");
+    expect(dark).not.toBe(light);
+    await act(async () => { device.to(false); });
+    expect(css("--muted")).toBe(light);
   });
 
   it("leaves the saved look on screen after saving", async () => {
@@ -197,7 +248,7 @@ describe("the Appearance page", () => {
     const strong = css("--muted");
     await press("Save");
     await waitFor(() => expect(closed).toHaveBeenCalled());
-    view.unmount();
+    view.close();
     expect(css("--muted")).toBe(strong);
   });
 

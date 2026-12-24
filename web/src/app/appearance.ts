@@ -1,4 +1,4 @@
-import { apply } from "@nuah/theme-engine";
+import { apply, type Preset } from "@nuah/theme-engine";
 import { useEffect, useSyncExternalStore } from "react";
 import { themesOf, useDescribe, useOverrides, usePrefs } from "../api/session";
 import { applyUiFont, useFontLibrary } from "../api/fonts";
@@ -11,26 +11,49 @@ const prefersDark = {
   get: () => matchMedia("(prefers-color-scheme: dark)").matches,
 };
 
+/** The device's own light or dark, for what follows it (Auto). */
+export const useDeviceDark = (): boolean => useSyncExternalStore(prefersDark.subscribe, prefersDark.get, () => false);
+
+/** A look shown instead of the stored one: the draft of the Appearance window while it is open. */
+export interface LiveLook { preset: Preset; overrides: Record<string, string | number | boolean>; scheme: string }
+let live: LiveLook | null = null;
+const liveListeners = new Set<() => void>();
+const liveStore = {
+  get: () => live,
+  subscribe: (l: () => void) => { liveListeners.add(l); return () => { liveListeners.delete(l); }; },
+};
+/** Shows a look on the page without saving it; `null` brings the stored one back. */
+export function showLook(look: LiveLook | null): void {
+  live = look;
+  liveListeners.forEach((l) => l());
+}
+
 /** The language the person chose (English unless they chose Arabic). */
 export function useLang(): Lang {
   return usePrefs().language === "ar" ? "ar" : "en";
 }
 
-/** Writes the theme, density, language and direction onto <html>. It keeps something outside React (the document) in step with the person's choices. */
+/**
+ * Writes the theme, density, language and direction onto <html>. It keeps something outside React (the document) in step with the person's
+ * choices. It alone applies the theme, so nothing read again or switched on the device writes over a look shown live.
+ */
 export function useApplyAppearance(): void {
   const describe = useDescribe();
   const prefs = usePrefs();
   const overrides = useOverrides();
   const lang = useLang();
-  const dark = useSyncExternalStore(prefersDark.subscribe, prefersDark.get, () => false);
+  const dark = useDeviceDark();
+  const shown = useSyncExternalStore(liveStore.subscribe, liveStore.get, () => null);
   const fonts = useFontLibrary();
   const themes = themesOf(describe);
   const name = prefs.theme ?? DEFAULT_THEME;
   const preset = (themes.find((t) => t.id === "@nuah/theme-" + name || t.id === name) ?? themes.find((t) => t.id === "@nuah/theme-" + DEFAULT_THEME) ?? themes[0])?.tokens;
 
+  // while a look is shown live, a change of the stored one applies nothing
+  const look = shown?.preset ?? preset, own = shown ? shown.overrides : overrides, scheme = shown ? shown.scheme : prefs.scheme;
   useEffect(() => {
-    if (preset) apply(preset, overrides, prefs.scheme, lang === "ar");
-  }, [preset, overrides, prefs.scheme, lang, dark]);
+    if (look) apply(look, own, scheme, lang === "ar");
+  }, [look, own, scheme, lang, dark]);
 
   // the interface font of this language (ADR 0090): a family made of one face per script, which the theme's `font: ui` names
   useEffect(() => { void applyUiFont(fonts, lang); }, [fonts, lang]);
