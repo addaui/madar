@@ -109,10 +109,10 @@ export function SearchField({ label, showLabel, className, inputClassName, place
 }
 
 /** A number, typed or stepped with the arrow keys. */
-export function NumberField({ label, showLabel, className, inputClassName, value, defaultValue, onChange, name, minValue, maxValue, step, isDisabled, onBlur }: Omit<TextProps, "value" | "defaultValue" | "onChange" | "type"> & { value?: number; defaultValue?: number; onChange?: (value: number) => void; minValue?: number; maxValue?: number; step?: number }) {
+export function NumberField({ label, showLabel, className, inputClassName, value, defaultValue, onChange, onCommit, name, minValue, maxValue, step, isDisabled, onBlur }: Omit<TextProps, "value" | "defaultValue" | "onChange" | "type"> & { value?: number; defaultValue?: number; onChange?: (value: number) => void; /** The finished number, held to the limits: on leaving the field, or at each step with the keyboard. */ onCommit?: (value: number) => void; minValue?: number; maxValue?: number; step?: number }) {
   const id = useId();
   return (
-    <NumberFieldPrimitive.Root className={cn("grid gap-1", className)} value={value} defaultValue={defaultValue} onValueChange={(v) => onChange?.(v ?? Number.NaN)} name={name} min={minValue} max={maxValue} step={step} disabled={isDisabled}>
+    <NumberFieldPrimitive.Root className={cn("grid gap-1", className)} value={value} defaultValue={defaultValue} onValueChange={(v) => onChange?.(v ?? Number.NaN)} onValueCommitted={(v) => onCommit?.(v ?? Number.NaN)} name={name} min={minValue} max={maxValue} step={step} disabled={isDisabled}>
       <label htmlFor={id} className={showLabel ? fieldLabel : "sr-only"}>{label}</label>
       <NumberFieldPrimitive.Input id={id} onBlur={onBlur as never} className={cn("field w-full tabular-nums", invalid, inputClassName)} />
     </NumberFieldPrimitive.Root>

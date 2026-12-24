@@ -1,8 +1,11 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { FACE } from "../../api/face";
+import { useMaybeRead } from "../../api/hooks";
 import { link } from "../../api/link";
+import { useDescribe, useHasOp } from "../../api/session";
 import type { FeaturesListOutput } from "../../api/contract";
-import { useI18n } from "../../i18n/i18n";
+import { inLang, useI18n, type Label } from "../../i18n/i18n";
 import { Button } from "../../ui/Button";
 import { Checkbox, Switch } from "../../ui/Check";
 import { Disclosure } from "../../ui/Disclosure";
@@ -13,9 +16,13 @@ import { startAgain } from "./startAgain";
 import { Window } from "./Dialog";
 
 type Feature = FeaturesListOutput["features"][number];
-interface Prop { type?: string | string[]; enum?: string[]; items?: { enum?: string[] }; title?: string; description?: string; minimum?: number; maximum?: number; default?: unknown; "x-secret"?: boolean }
+/** Readable names for the values a setting may take (`x-choices`). */
+type Names = Record<string, Label>;
+interface Prop { type?: string | string[]; enum?: string[]; items?: { enum?: string[]; "x-choices"?: Names }; "x-choices"?: Names; title?: string; description?: string; minimum?: number; maximum?: number; default?: unknown; "x-secret"?: boolean }
 interface Schema { properties?: Record<string, Prop> }
 const isMarker = (v: unknown) => !!v && typeof v === "object" && (v as { $secret?: boolean }).$secret === true;
+interface PersonSetting { plugin: string; unused_by: string[]; schema: { "x-label": Label } }
+interface Looks { items: { label: Label; used?: boolean }[] }
 interface Asked { id: string; needs: string[]; may: string[] }
 const errorOf = (e: unknown) => e as { reason?: string | null; message?: string; params?: { plugins?: Asked[] } | null };
 
@@ -40,10 +47,29 @@ function Question({ label, children }: { label: string; children: ReactNode }) {
   return <div ref={box} tabIndex={-1} role="alert" aria-label={label} className="mb-3 rounded-md border border-line p-3">{children}</div>;
 }
 
+/** By plugin, the names of the options it offers that this app does nothing with: each person's settings, and the parts of the look. */
+function useUnused(): Map<string, string[]> {
+  const { lang } = useI18n();
+  const settings = (useDescribe() as { person_settings?: PersonSetting[] }).person_settings ?? [];
+  const looks = useMaybeRead("appearance.schema", { face: FACE }, useHasOp("appearance.schema")).data as Looks | undefined;
+  const by = new Map<string, string[]>();
+  const add = (plugin: string, label: Label) => by.set(plugin, [...(by.get(plugin) ?? []), inLang(label, lang)]);
+  for (const s of settings) if (s.unused_by.includes(FACE)) add(s.plugin, s.schema["x-label"]);
+  for (const i of looks?.items ?? []) if (i.used === false) add("@nuah/appearance", i.label);
+  return by;
+}
+
+function Unused({ names }: { names?: string[] }) {
+  const { t, lang } = useI18n();
+  if (!names) return null;
+  return <p className="m-0 mt-2 text-[12px] text-muted-foreground">{t("notUsedHere")}: {names.join(lang === "ar" ? "، " : ", ")}</p>;
+}
+
 /** What the Owner may switch (ADR 0080). The Core says which plugins are features; this page only shows what it was told. */
 export function Features({ onClose }: { onClose: () => void }) {
   const { t } = useI18n();
   const qc = useQueryClient();
+  const unused = useUnused();
   const list = useQuery({ queryKey: ["features.list"], queryFn: () => link.call("features.list", {}), staleTime: 0 });
   const [pending, setPending] = useState(false);
   const [restart, setRestart] = useState(false);
@@ -151,7 +177,7 @@ export function Features({ onClose }: { onClose: () => void }) {
           {freshPlatform.length > 0 && <span className="text-[12px] text-muted-foreground">{t("featuresNewPlatform", { names: freshPlatform.map((p) => p.name || p.id).join(", ") })}</span>}
         </div>
       )}
-      {shown.map((f) => <FeatureCard key={f.id} f={f} busy={pending} onToggle={(on) => toggle(f, on)} onSave={(settings) => void run(async () => { await link.call("features.configure", { id: f.id, settings }); notify(t("saved")); })} />)}
+      {shown.map((f) => <FeatureCard key={f.id} f={f} unused={unused.get(f.id)} busy={pending} onToggle={(on) => toggle(f, on)} onSave={(settings) => void run(async () => { await link.call("features.configure", { id: f.id, settings }); notify(t("saved")); })} />)}
       {data && data.platform.length > 0 && (
         <Disclosure title={t("featuresPlatform")} className="mt-4">
           <p className="m-0 mb-2 text-muted-foreground">{t("featuresPlatformNote")}</p>
@@ -160,6 +186,7 @@ export function Features({ onClose }: { onClose: () => void }) {
               <li key={p.id} className="flex flex-wrap items-baseline justify-between gap-2 border-t border-line py-1.5">
                 <span><b>{p.name || p.id}</b> <span className="text-muted-foreground">{p.enabled ? t("featuresOn") : t("featuresOff")}</span></span>
                 <span className="text-[12px] text-muted-foreground">{p.reasons.join("; ")}</span>
+                <div className="w-full"><Unused names={unused.get(p.id)} /></div>
               </li>
             ))}
           </ul>
@@ -169,8 +196,9 @@ export function Features({ onClose }: { onClose: () => void }) {
   );
 }
 
-function FeatureCard({ f, busy, onToggle, onSave }: { f: Feature; busy: boolean; onToggle: (on: boolean) => void; onSave: (settings: Record<string, unknown>) => void }) {
-  const { t } = useI18n();
+function FeatureCard({ f, unused, busy, onToggle, onSave }: { f: Feature; unused?: string[]; busy: boolean; onToggle: (on: boolean) => void; onSave: (settings: Record<string, unknown>) => void }) {
+  const { t, lang } = useI18n();
+  const named = (names: Names | undefined, value: string) => (names?.[value] ? inLang(names[value], lang) : value);
   const props = Object.entries(((f.settings_schema ?? {}) as Schema).properties ?? {});
   const stored = (f.settings ?? {}) as Record<string, unknown>;
   const [values, setValues] = useState<Record<string, unknown>>(() => ({ ...stored }));
@@ -198,11 +226,11 @@ function FeatureCard({ f, busy, onToggle, onSave }: { f: Feature; busy: boolean;
                 <fieldset key={k} className="m-0 grid gap-1 border-0 p-0">
                   <legend className="mb-1 font-medium">{label}</legend>
                   {p.description && <span className="text-[12px] text-muted-foreground">{p.description}</span>}
-                  {p.items.enum.map((e) => <Checkbox key={e} isSelected={chosen.includes(e)} onChange={(on) => set(k, on ? [...chosen, e] : chosen.filter((x) => x !== e))}>{e}</Checkbox>)}
+                  {p.items.enum.map((e) => <Checkbox key={e} isSelected={chosen.includes(e)} onChange={(on) => set(k, on ? [...chosen, e] : chosen.filter((x) => x !== e))}>{named(p.items?.["x-choices"] ?? p["x-choices"], e)}</Checkbox>)}
                 </fieldset>
               );
             }
-            if (p.enum) return <Select key={k} label={label} value={String(v ?? p.default ?? p.enum[0])} onChange={(x) => set(k, x)} options={p.enum.map((e) => ({ value: e, label: e }))} />;
+            if (p.enum) return <Select key={k} label={label} value={String(v ?? p.default ?? p.enum[0])} onChange={(x) => set(k, x)} options={p.enum.map((e) => ({ value: e, label: named(p["x-choices"], e) }))} />;
             if (types.includes("boolean")) return <Checkbox key={k} isSelected={!!(v ?? p.default)} onChange={(x) => set(k, x)}>{label}</Checkbox>;
             if (types.includes("integer") || types.includes("number")) return <NumberField key={k} label={label} minValue={p.minimum} maxValue={p.maximum} defaultValue={Number(v ?? p.default ?? 0)} onChange={(x) => { if (Number.isFinite(x)) set(k, x); }} className="w-32" />;
             if (p["x-secret"]) return <TextField key={k} label={label} description={isMarker(v) ? t("featuresSecretSet") : p.description} type="password" defaultValue="" onChange={(x) => set(k, x === "" && isMarker(stored[k]) ? stored[k] : x)} />;
@@ -211,6 +239,7 @@ function FeatureCard({ f, busy, onToggle, onSave }: { f: Feature; busy: boolean;
           <div><Button isDisabled={!dirty || busy} onPress={() => { setDirty(false); onSave(values); }}>{t("save")}</Button></div>
         </div>
       )}
+      <Unused names={unused} />
     </section>
   );
 }

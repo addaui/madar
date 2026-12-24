@@ -426,6 +426,8 @@ export const en = {
   "savingFile": "Saving…",
   "uploadFailed": "The upload did not finish",
   "customize": "Customize the look",
+  "setByOwner": "Set by the owner",
+  "notUsedHere": "Not used in Madar",
   "features": "Features",
   "featuresIntro": "Switch what this app can do. Changes show after the app starts again. What the operator manages is listed at the bottom and cannot be changed here.",
   "featuresNeededBy": "Other features need this one",

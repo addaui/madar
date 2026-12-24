@@ -1,10 +1,11 @@
 import { Link } from "@nuah/link-client";
 import { QueryClient } from "@tanstack/react-query";
 import type { Ops } from "./contract";
+import { FACE } from "./face";
 
 /** The one Link of this Face. `face` must match what the plugin @madar/web-react publishes. */
 export const link = new Link<Ops>({
-  face: "web-react",
+  face: FACE,
   onUnauthenticated: () => window.dispatchEvent(new Event("madar:unauthenticated")),
   onIncompatible: () => window.dispatchEvent(new Event("madar:incompatible")),
 });

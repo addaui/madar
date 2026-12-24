@@ -1,23 +1,34 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { Suspense } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { I18nProvider } from "../../i18n/i18n";
+import { I18nProvider, type Lang } from "../../i18n/i18n";
 
 const calls: { op: string; input: unknown }[] = [];
 let failDisable: { reason: string; message: string } | null = null;
 let asked: { id: string; needs: string[]; may: string[] }[] | null = null;
+let looks: { key: string; label: { en: string; ar?: string }; used?: boolean }[] = [];
+let personal: { key: string; plugin: string; unused_by: string[]; schema: unknown }[] = [];
+const l = (en: string, ar?: string) => ({ en, ar });
 
 vi.mock("../../api/link", () => ({
   link: {
+    describe: async () => ({ operations: { "appearance.schema": {} }, person_settings: personal }),
     call: async (op: string, input: unknown) => {
       calls.push({ op, input });
+      if (op === "appearance.schema") return { items: looks };
       if (op === "features.list") {
         return {
           features: [
             { id: "@nuah/gifs", kind: "plugin", name: "GIFs", description: "Find GIFs", enabled: true, needs: [], provides: [], settings_schema: null, settings: null },
             { id: "@nuah/gifs-giphy", kind: "plugin", name: "GIPHY", description: "GIF source", enabled: false, needs: ["@nuah/gifs"], provides: ["gifs.provider"],
               settings_schema: { properties: { api_key: { type: "string", title: "GIPHY API key", "x-secret": true }, rating: { type: "string", enum: ["g", "pg"], title: "Rating" } } }, settings: null },
+            { id: "@nuah/appearance", kind: "plugin", name: "Appearance", description: "", enabled: true, needs: [], provides: [], settings: null,
+              settings_schema: { properties: {
+                locked: { type: "array", title: "Locked parts", items: { type: "string", enum: ["theme", "space", "type"], "x-choices": { theme: l("Theme", "السمة"), space: l("Spacing") } } },
+                start: { type: "string", title: "Start with", enum: ["g"], "x-choices": { g: l("General", "عام") } },
+              } } },
             { id: "@nuah/theme-elevated", kind: "theme", name: "Elevated", description: "", enabled: true, needs: [], provides: [], settings_schema: null, settings: null },
           ],
           platform: [{ id: "@nuah/link-analyzer", name: "Link analyzer", description: "", enabled: true, reasons: ["needs the capability net"] }],
@@ -32,12 +43,13 @@ vi.mock("../../api/link", () => ({
 
 const { Features } = await import("./Features");
 
-function show() {
+function show(lang: Lang = "en") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={client}><I18nProvider lang="en"><Features onClose={() => undefined} /></I18nProvider></QueryClientProvider>);
+  return render(<QueryClientProvider client={client}><I18nProvider lang={lang}><Suspense fallback={null}><Features onClose={() => undefined} /></Suspense></I18nProvider></QueryClientProvider>);
 }
+const card = async (name: string) => (await screen.findByRole("heading", { name })).closest("section")!;
 
-beforeEach(() => { calls.length = 0; failDisable = null; asked = null; });
+beforeEach(() => { calls.length = 0; failDisable = null; asked = null; looks = []; personal = []; });
 
 describe("the Features page", () => {
   it("shows features as cards, themes not at all, and platform plugins read-only with the reason", async () => {
@@ -97,5 +109,37 @@ describe("the Features page", () => {
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("alert", { name: "Permissions it asks for" })));
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(document.activeElement).toBe(screen.getByRole("switch", { name: "GIPHY" }));
+  });
+
+  it("names on a plugin's card the options Madar does not use, by their labels", async () => {
+    personal = [
+      { key: "gifs.autoplay", plugin: "@nuah/gifs", unused_by: ["web-react"], schema: { "x-label": l("Play GIFs by themselves") } },
+      { key: "gifs.size", plugin: "@nuah/gifs", unused_by: ["other-face"], schema: { "x-label": l("GIF size") } },
+    ];
+    looks = [{ key: "motion", label: l("Movement", "الحركة"), used: false }, { key: "blur", label: l("Blur"), used: false }, { key: "gap", label: l("Gap"), used: true }];
+    show();
+    await waitFor(async () => expect((await card("Appearance")).textContent).toContain("Not used in Madar: Movement, Blur"));
+    expect((await card("GIFs")).textContent).toContain("Not used in Madar: Play GIFs by themselves");
+    expect((await card("GIFs")).textContent).not.toContain("GIF size");
+    expect((await card("GIPHY")).textContent).not.toContain("Not used in Madar");
+    expect(calls.find((c) => c.op === "appearance.schema")!.input).toEqual({ face: "web-react" });
+  });
+
+  it("says nothing when everything is used", async () => {
+    looks = [{ key: "gap", label: l("Gap"), used: true }];
+    show();
+    await screen.findByText("GIFs");
+    await waitFor(() => expect(calls.some((c) => c.op === "appearance.schema")).toBe(true));
+    expect(screen.queryByText(/Not used in Madar/)).toBeNull();
+  });
+
+  it("tick boxes and choices read by their names, in Arabic too, not by their values", async () => {
+    looks = [{ key: "motion", label: l("Movement", "الحركة"), used: false }];
+    show("ar");
+    expect(await screen.findByRole("checkbox", { name: "السمة" })).toBeTruthy();
+    expect(screen.getByRole("checkbox", { name: "Spacing" })).toBeTruthy();
+    expect(screen.getByRole("checkbox", { name: "type" })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Start with" }).textContent).toContain("عام");
+    expect(await screen.findByText(/غير مستخدم في مدار: الحركة/)).toBeTruthy();
   });
 });

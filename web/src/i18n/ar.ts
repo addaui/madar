@@ -428,6 +428,8 @@ export const ar: Record<keyof typeof en, string> = {
   "savingFile": "جارٍ الحفظ…",
   "uploadFailed": "لم يكتمل الرفع",
   "customize": "تخصيص المظهر",
+  "setByOwner": "حدّده المالك",
+  "notUsedHere": "غير مستخدم في مدار",
   "features": "الميزات",
   "featuresIntro": "اختر ما يستطيع التطبيق فعله. تظهر التغييرات بعد إعادة تشغيل التطبيق. ما يديره المشغّل مذكور في الأسفل ولا يمكن تغييره هنا.",
   "featuresNeededBy": "ميزات أخرى تحتاج هذه الميزة",

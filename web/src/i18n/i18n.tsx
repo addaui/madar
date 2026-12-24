@@ -14,6 +14,10 @@ export function translate(lang: Lang, key: string, params?: Params): string {
   return params ? text.replace(/\{(\w+)\}/g, (_, k: string) => String(params[k] ?? `{${k}}`)) : text;
 }
 
+/** A name a plugin gives in its own words: in this language, or else in English. */
+export interface Label { en: string; ar?: string }
+export const inLang = (label: Label, lang: Lang): string => label[lang] || label.en;
+
 export interface I18n {
   lang: Lang;
   dir: "ltr" | "rtl";
