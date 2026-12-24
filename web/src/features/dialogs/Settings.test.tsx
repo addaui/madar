@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Suspense } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -7,6 +7,9 @@ import { I18nProvider, type Lang } from "../../i18n/i18n";
 
 const calls: { op: string; input: unknown }[] = [];
 let refuse: string | null = null;
+let hold = false;
+/** The saves not answered yet, in the order they were sent. */
+let held: { input: object; answer: () => void; refuse: (why: string) => void }[] = [];
 let items: Record<string, unknown>[] = [];
 let mine: Record<string, unknown> = {};
 const l = (en: string, ar?: string) => ({ en, ar });
@@ -21,8 +24,9 @@ vi.mock("../../api/link", () => ({
       if (op === "emoji.sets") return { sets: [] };
       if (op === "prefs.set") {
         if (refuse) throw new Error(refuse);
-        mine = { ...mine, ...(input as object) };
-        return mine;
+        const save = () => (mine = { ...mine, ...(input as object) });
+        if (!hold) return save();
+        return new Promise((res, rej) => held.push({ input: input as object, answer: () => res(save()), refuse: (why) => rej(new Error(why)) }));
       }
       return {};
     },
@@ -39,7 +43,7 @@ function show(lang: Lang = "en") {
 }
 const saved = () => calls.filter((c) => c.op === "prefs.set").map((c) => c.input);
 
-beforeEach(() => { calls.length = 0; refuse = null; mine = {}; items = []; });
+beforeEach(() => { calls.length = 0; refuse = null; hold = false; held = []; mine = {}; items = []; });
 
 describe("the Settings page", () => {
   it("asks what Madar uses, and shows and saves a setting of a plugin it does not know", async () => {
@@ -123,8 +127,126 @@ describe("the Settings page", () => {
     await userEvent.click(screen.getByRole("checkbox", { name: "On" }));
     await waitFor(() => expect(saved().at(-1)).toEqual({ "a.on": false }));
     expect(screen.getByRole("checkbox", { name: "On" }).getAttribute("aria-checked")).toBe("true");
+    // each row keeps its own until it is changed again
+    expect(screen.getAllByRole("alert")).toHaveLength(3);
     refuse = null;
     await userEvent.click(screen.getByRole("checkbox", { name: "On" }));
-    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    await waitFor(() => expect(screen.getAllByRole("alert")).toHaveLength(2));
+  });
+
+  const number = { key: "a.number", type: "integer", label: l("Number"), default: 3, min: 0, max: 30 };
+  const on = { key: "a.on", type: "boolean", label: l("On"), default: true };
+  const field = (name: string) => screen.getByRole("textbox", { name }) as HTMLInputElement;
+  const box = () => screen.getByRole("checkbox", { name: "On" });
+  /** Answers the oldest save still waiting, once it has been sent. */
+  const next = async (how: (h: (typeof held)[number]) => void = (h) => h.answer()) => {
+    await waitFor(() => expect(held.length).toBeGreaterThan(0));
+    await act(async () => how(held.shift()!));
+  };
+
+  it("sends a change made while a save is waiting, after it, and one at a time", async () => {
+    items = [number, { key: "a.text", type: "string", label: l("Text"), default: "hi" }];
+    hold = true;
+    show();
+    await screen.findByRole("textbox", { name: "Number" });
+    await userEvent.click(field("Number"));
+    await userEvent.keyboard("{ArrowUp}{ArrowDown}");
+    expect(field("Number").value).toBe("3");
+    expect(saved()).toEqual([{ "a.number": 4 }]);
+    await next();
+    expect(field("Number").value).toBe("3");
+    await next();
+    expect(saved()).toEqual([{ "a.number": 4 }, { "a.number": 3 }]);
+    expect(mine["a.number"]).toBe(3);
+
+    await userEvent.type(field("Text"), "!{Tab}");
+    await userEvent.type(field("Text"), "{Backspace}{Tab}");
+    expect(field("Text").value).toBe("hi");
+    await next();
+    await next();
+    expect(mine["a.text"]).toBe("hi");
+    expect(field("Text").value).toBe("hi");
+  });
+
+  it("when an older save is refused and a newer one waits, keeps showing the newer and saves it", async () => {
+    items = [number];
+    hold = true;
+    show();
+    await screen.findByRole("textbox", { name: "Number" });
+    await userEvent.click(field("Number"));
+    await userEvent.keyboard("{ArrowUp}{ArrowUp}");
+    await next((h) => h.refuse("busy"));
+    expect(field("Number").value).toBe("5");
+    expect(screen.queryByRole("alert")).toBeNull();
+    await next();
+    expect(field("Number").value).toBe("5");
+    expect(mine["a.number"]).toBe(5);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("keeps the focus on the control whose save is refused, and says it was not saved", async () => {
+    items = [on, number];
+    hold = true;
+    show();
+    await screen.findByRole("checkbox", { name: "On" });
+    box().focus();
+    await userEvent.keyboard(" ");
+    expect(box().getAttribute("aria-checked")).toBe("false");
+    await next((h) => h.refuse("On is locked"));
+    expect(box().getAttribute("aria-checked")).toBe("true");
+    expect(document.activeElement).toBe(box());
+    expect(screen.getByRole("alert").textContent).toBe("Not saved: On is locked");
+
+    await userEvent.click(field("Number"));
+    await userEvent.keyboard("{ArrowUp}");
+    await next((h) => h.refuse("busy"));
+    expect(field("Number").value).toBe("3");
+    expect(document.activeElement).toBe(field("Number"));
+  });
+
+  it("says it was not saved in Arabic too", async () => {
+    items = [on];
+    refuse = "busy";
+    show("ar");
+    await userEvent.click(await screen.findByRole("checkbox", { name: "On" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("لم يُحفظ: busy");
+  });
+
+  it("a number field emptied and left shows the stored value again, and saving one warns of nothing", async () => {
+    items = [number];
+    const complaints = vi.spyOn(console, "error");
+    const user = userEvent.setup();
+    show();
+    await screen.findByRole("textbox", { name: "Number" });
+    await user.clear(field("Number"));
+    expect(field("Number").value).toBe("");
+    await user.tab();
+    expect(field("Number").value).toBe("3");
+    expect(saved()).toEqual([]);
+    // the number field is the last control: the window takes the focus back a moment after it leaves
+    await waitFor(() => expect(document.activeElement?.tagName).not.toBe("SPAN"));
+    await user.clear(field("Number"));
+    await user.keyboard("12");
+    await user.tab();
+    await waitFor(() => expect(saved()).toEqual([{ "a.number": 12 }]));
+    await waitFor(() => expect(field("Number").value).toBe("12"));
+    expect(complaints).not.toHaveBeenCalled();
+    complaints.mockRestore();
+  });
+
+  it("two settings changed at once are both saved", async () => {
+    items = [on, number];
+    hold = true;
+    show();
+    await userEvent.click(await screen.findByRole("checkbox", { name: "On" }));
+    await userEvent.click(field("Number"));
+    await userEvent.keyboard("{ArrowUp}");
+    expect(box().getAttribute("aria-checked")).toBe("false");
+    expect(field("Number").value).toBe("4");
+    await next();
+    await next();
+    expect(mine).toEqual({ "a.on": false, "a.number": 4 });
+    expect(box().getAttribute("aria-checked")).toBe("false");
+    expect(field("Number").value).toBe("4");
   });
 });

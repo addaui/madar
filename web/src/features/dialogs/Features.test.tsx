@@ -28,6 +28,8 @@ vi.mock("../../api/link", () => ({
               settings_schema: { properties: {
                 locked: { type: "array", title: "Locked parts", items: { type: "string", enum: ["theme", "space", "type"], "x-choices": { theme: l("Theme", "السمة"), space: l("Spacing") } } },
                 start: { type: "string", title: "Start with", enum: ["g"], "x-choices": { g: l("General", "عام") } },
+                default_theme: { type: "string", title: "Theme for a new person" },
+                days: { type: "integer", title: "Days to keep" },
               } } },
             { id: "@nuah/theme-elevated", kind: "theme", name: "Elevated", description: "", enabled: true, needs: [], provides: [], settings_schema: null, settings: null },
           ],
@@ -141,5 +143,10 @@ describe("the Features page", () => {
     expect(screen.getByRole("checkbox", { name: "type" })).toBeTruthy();
     expect(screen.getByRole("combobox", { name: "Start with" }).textContent).toContain("عام");
     expect(await screen.findByText(/غير مستخدم في مدار: الحركة/)).toBeTruthy();
+  });
+
+  it("names each text and number field where it can be seen", async () => {
+    show();
+    for (const name of ["Theme for a new person", "Days to keep"]) expect((await screen.findByText(name)).className).not.toContain("sr-only");
   });
 });

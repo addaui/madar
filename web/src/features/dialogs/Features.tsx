@@ -232,9 +232,9 @@ function FeatureCard({ f, unused, busy, onToggle, onSave }: { f: Feature; unused
             }
             if (p.enum) return <Select key={k} label={label} value={String(v ?? p.default ?? p.enum[0])} onChange={(x) => set(k, x)} options={p.enum.map((e) => ({ value: e, label: named(p["x-choices"], e) }))} />;
             if (types.includes("boolean")) return <Checkbox key={k} isSelected={!!(v ?? p.default)} onChange={(x) => set(k, x)}>{label}</Checkbox>;
-            if (types.includes("integer") || types.includes("number")) return <NumberField key={k} label={label} minValue={p.minimum} maxValue={p.maximum} defaultValue={Number(v ?? p.default ?? 0)} onChange={(x) => { if (Number.isFinite(x)) set(k, x); }} className="w-32" />;
-            if (p["x-secret"]) return <TextField key={k} label={label} description={isMarker(v) ? t("featuresSecretSet") : p.description} type="password" defaultValue="" onChange={(x) => set(k, x === "" && isMarker(stored[k]) ? stored[k] : x)} />;
-            return <TextField key={k} label={label} description={p.description} defaultValue={String(v ?? "")} onChange={(x) => set(k, x)} />;
+            if (types.includes("integer") || types.includes("number")) return <NumberField key={k} showLabel label={label} minValue={p.minimum} maxValue={p.maximum} defaultValue={Number(v ?? p.default ?? 0)} onChange={(x) => { if (Number.isFinite(x)) set(k, x); }} className="w-32" />;
+            if (p["x-secret"]) return <TextField key={k} showLabel label={label} description={isMarker(v) ? t("featuresSecretSet") : p.description} type="password" defaultValue="" onChange={(x) => set(k, x === "" && isMarker(stored[k]) ? stored[k] : x)} />;
+            return <TextField key={k} showLabel label={label} description={p.description} defaultValue={String(v ?? "")} onChange={(x) => set(k, x)} />;
           })}
           <div><Button isDisabled={!dirty || busy} onPress={() => { setDirty(false); onSave(values); }}>{t("save")}</Button></div>
         </div>
