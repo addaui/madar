@@ -69,14 +69,14 @@ describe("the Settings page", () => {
     expect(status.textContent).toBe("Your account’s mode does not show on this device now.");
   });
 
-  it("does not offer density, which nothing in Madar acts on", async () => {
+  it.each(["density", "confirm_before_delete", "tasks.due_soon_days", "projects.default_tab"])("does not offer %s, which nothing in Madar acts on", async (key) => {
     items = [
-      { key: "density", type: "choice", group: "appearance", label: l("Density"), default: "comfortable", choices: [{ value: "comfortable", label: l("Comfortable") }] },
+      { key, type: "boolean", group: "behaviour", label: l("Changes nothing"), default: true },
       { key: "a.flag", type: "boolean", group: "behaviour", label: l("A flag"), default: false },
     ];
     show();
     await screen.findByText("A flag");
-    expect(screen.queryByText("Density")).toBeNull();
+    expect(screen.queryByText("Changes nothing")).toBeNull();
   });
 
   it("names the device choice in Arabic", async () => {

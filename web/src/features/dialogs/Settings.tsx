@@ -16,10 +16,10 @@ const GROUPS = ["appearance", "account", "behaviour", "other"];
 const groupOf = (i: Setting) => (i.group && GROUPS.includes(i.group) ? i.group : "other");
 
 /**
- * Not offered here though declared: `density` changes nothing, as no style or code of this app reads it. A stored value stays, for
- * another app may act on it.
+ * Not offered here though declared: no style or code of Madar acts on them (deleting always asks). A stored value stays, for another
+ * app may act on it. Whoever makes one work takes it off this list.
  */
-const NO_EFFECT = ["density"];
+const NO_EFFECT = ["density", "confirm_before_delete", "tasks.due_soon_days", "projects.default_tab"];
 
 /** Preferences, built from the schema the plugins declare. Each change is saved at once. */
 export function Settings({ onClose, onAppearance, onFeatures }: { onClose: () => void; onAppearance: () => void; onFeatures: () => void }) {
