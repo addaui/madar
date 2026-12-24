@@ -66,7 +66,7 @@ With PostgreSQL **no copy is saved**. Make your own dump before you update.
 
 #### From 0.5.0 to 0.4.0
 
-This update did not change your data, so **keep the database**. Do not bring back a copy from `data/backups/`: it is from an earlier update, and everything written since then would be lost. All you wrote in 0.5.0 stays. Only the new "contrast" choice is lost. These steps were tried with SQLite.
+If you updated from 0.4.0, your data was not changed, so **keep the database**. Do not bring back a copy from `data/backups/`: it is from an earlier update, and everything written since then would be lost. All you wrote in 0.5.0 stays. Only the new "contrast" choice is lost. These steps were tried with SQLite.
 
 1. Stop Madar and copy `data/`:
 
