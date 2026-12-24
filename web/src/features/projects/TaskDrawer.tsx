@@ -20,6 +20,7 @@ import { Icon } from "../../ui/Icon";
 import { askConfirm, openMenuFrom } from "../../ui/overlays";
 import { PageEditor, type EditorJson } from "../pages/PageEditor";
 import { Activity } from "./Activity";
+import { AddBox } from "./AddBox";
 
 const BANDS: [band: string, value: number][] = [["low", 2], ["medium", 5], ["high", 7], ["urgent", 9]];
 const bandOf = (n: number) => (n >= 9 ? "urgent" : n >= 7 ? "high" : n >= 4 ? "medium" : "low");
@@ -128,7 +129,7 @@ export function TaskDrawer({ project, task, members, labels, subtasks, writer, o
                 {subtasks.map((s) => (
                   <Checkbox key={s.id} className="py-1" isSelected={!!s.completed_at} isDisabled={!writer} onChange={() => toggleSub(s)}><span className={cn(!!s.completed_at && "text-muted-foreground line-through")} dir="auto">{s.title}</span></Checkbox>
                 ))}
-                {writer && <SubAdd onAdd={addSub} label={t("subtasks")} placeholder={t("addPh")} />}
+                {writer && <AddBox className="mt-1.5" onAdd={addSub} label={t("subtasks")} placeholder={t("addPh")} />}
               </>
             )}
               </>
@@ -155,12 +156,4 @@ function Prop({ icon, label, children }: { icon: string; label: string; children
 function AttrDate({ name, label, initial, disabled, onChange }: { name: string; label: string; initial: string; disabled: boolean; onChange: () => void }) {
   const [v, setV] = useState(initial);
   return <DateField name={name} label={label} value={v} isDisabled={disabled} onChange={(x) => { setV(x); onChange(); }} />;
-}
-
-function SubAdd({ onAdd, label, placeholder }: { onAdd: (title: string) => void; label: string; placeholder: string }) {
-  return (
-    <form onSubmit={(e) => { e.preventDefault(); const form = e.currentTarget, v = String(new FormData(form).get("sub") ?? "").trim(); if (v) { onAdd(v); form.reset(); } }} className="mt-1.5">
-      <TextField name="sub" dir="auto" label={label} placeholder={placeholder} />
-    </form>
-  );
 }
