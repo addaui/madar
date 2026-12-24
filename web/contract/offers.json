@@ -1,0 +1,403 @@
+{
+  "offers": {
+    "areas": [
+      "product"
+    ],
+    "context": [],
+    "openers": false,
+    "points": [
+      "face.editor"
+    ],
+    "settings": {
+      "accent": true,
+      "alpha": true,
+      "bg": true,
+      "bw": true,
+      "contrast": true,
+      "depth": true,
+      "dpct": true,
+      "font": true,
+      "frame": true,
+      "fs": true,
+      "gap": true,
+      "head": true,
+      "headface": true,
+      "layout": true,
+      "line": true,
+      "material": true,
+      "muted": true,
+      "ok": true,
+      "primary": true,
+      "r": true,
+      "rbtn": true,
+      "rcard": true,
+      "rchip": true,
+      "side": true,
+      "sig.r_harmony": true,
+      "sig.r_tint": true,
+      "sunk": true,
+      "surface": true,
+      "text": true,
+      "warn": true
+    },
+    "slots": {},
+    "views": []
+  },
+  "tokens": [
+    {
+      "key": "primary",
+      "per_scheme": true,
+      "type": "color"
+    },
+    {
+      "key": "accent",
+      "per_scheme": true,
+      "type": "color"
+    },
+    {
+      "key": "bg",
+      "per_scheme": true,
+      "type": "color"
+    },
+    {
+      "key": "text",
+      "per_scheme": true,
+      "type": "color"
+    },
+    {
+      "key": "side",
+      "per_scheme": true,
+      "type": "color"
+    },
+    {
+      "key": "surface",
+      "per_scheme": true,
+      "type": "color"
+    },
+    {
+      "key": "sunk",
+      "per_scheme": true,
+      "type": "color"
+    },
+    {
+      "key": "muted",
+      "per_scheme": true,
+      "type": "color"
+    },
+    {
+      "key": "line",
+      "per_scheme": true,
+      "type": "color"
+    },
+    {
+      "key": "warn",
+      "per_scheme": true,
+      "type": "color"
+    },
+    {
+      "key": "ok",
+      "per_scheme": true,
+      "type": "color"
+    },
+    {
+      "choices": [
+        "flat",
+        "hairline",
+        "clay",
+        "glass",
+        "elite",
+        "brutal",
+        "terminal"
+      ],
+      "key": "material",
+      "per_scheme": false,
+      "type": "choice"
+    },
+    {
+      "choices": [
+        "panels",
+        "workspace",
+        "flush",
+        "minimal"
+      ],
+      "key": "layout",
+      "per_scheme": false,
+      "type": "choice"
+    },
+    {
+      "key": "r",
+      "max": 40.0,
+      "min": 0.0,
+      "per_scheme": false,
+      "type": "number"
+    },
+    {
+      "key": "rcard",
+      "max": 40.0,
+      "min": 0.0,
+      "per_scheme": false,
+      "type": "number_or_auto"
+    },
+    {
+      "key": "rbtn",
+      "max": 40.0,
+      "min": 0.0,
+      "per_scheme": false,
+      "type": "number"
+    },
+    {
+      "key": "rchip",
+      "max": 40.0,
+      "min": 0.0,
+      "per_scheme": false,
+      "type": "number_or_auto"
+    },
+    {
+      "key": "bw",
+      "max": 4.0,
+      "min": 0.0,
+      "per_scheme": false,
+      "type": "number"
+    },
+    {
+      "key": "depth",
+      "max": 100.0,
+      "min": 0.0,
+      "per_scheme": false,
+      "type": "number"
+    },
+    {
+      "key": "blur",
+      "max": 30.0,
+      "min": 0.0,
+      "per_scheme": false,
+      "type": "number"
+    },
+    {
+      "key": "alpha",
+      "max": 100.0,
+      "min": 30.0,
+      "per_scheme": false,
+      "type": "number"
+    },
+    {
+      "key": "dpct",
+      "max": 130.0,
+      "min": 70.0,
+      "per_scheme": false,
+      "type": "number"
+    },
+    {
+      "key": "gap",
+      "max": 28.0,
+      "min": 0.0,
+      "per_scheme": false,
+      "type": "number"
+    },
+    {
+      "key": "frame",
+      "max": 32.0,
+      "min": 0.0,
+      "per_scheme": false,
+      "type": "number"
+    },
+    {
+      "key": "fs",
+      "max": 20.0,
+      "min": 12.0,
+      "per_scheme": false,
+      "type": "number"
+    },
+    {
+      "choices": [
+        "ui",
+        "system",
+        "dm",
+        "manrope",
+        "grotesk",
+        "plex",
+        "mono",
+        "serif",
+        "round"
+      ],
+      "key": "font",
+      "per_scheme": false,
+      "type": "choice"
+    },
+    {
+      "choices": [
+        "ui",
+        "system",
+        "dm",
+        "manrope",
+        "grotesk",
+        "plex",
+        "mono",
+        "serif",
+        "round"
+      ],
+      "key": "head",
+      "per_scheme": false,
+      "type": "choice"
+    },
+    {
+      "key": "hw",
+      "max": 800.0,
+      "min": 400.0,
+      "per_scheme": false,
+      "type": "number"
+    },
+    {
+      "choices": [
+        "none",
+        "uppercase"
+      ],
+      "key": "tt",
+      "per_scheme": false,
+      "type": "choice"
+    },
+    {
+      "choices": [
+        "none",
+        "grain",
+        "dots",
+        "grid",
+        "orbit",
+        "voxels",
+        "dust",
+        "aurora",
+        "mesh",
+        "waves",
+        "stars",
+        "rain",
+        "bubbles",
+        "stripes",
+        "crosshatch",
+        "media"
+      ],
+      "key": "texture",
+      "per_scheme": false,
+      "type": "choice"
+    },
+    {
+      "key": "backdrop_strength",
+      "max": 100.0,
+      "min": 10.0,
+      "per_scheme": false,
+      "type": "number"
+    },
+    {
+      "key": "backdrop_media",
+      "per_scheme": false,
+      "type": "id"
+    },
+    {
+      "choices": [
+        "arcade",
+        "aurora",
+        "ember",
+        "lime"
+      ],
+      "key": "bright",
+      "per_scheme": false,
+      "type": "choice"
+    },
+    {
+      "choices": [
+        "quiet",
+        "frosted",
+        "liquid",
+        "levels"
+      ],
+      "key": "glass",
+      "per_scheme": false,
+      "type": "choice"
+    },
+    {
+      "choices": [
+        "off",
+        "calm",
+        "lively"
+      ],
+      "key": "motion",
+      "per_scheme": false,
+      "type": "choice"
+    },
+    {
+      "choices": [
+        "off",
+        "slow",
+        "lively",
+        "lit"
+      ],
+      "key": "rim",
+      "per_scheme": false,
+      "type": "choice"
+    },
+    {
+      "choices": [
+        "line",
+        "pixel"
+      ],
+      "key": "icons",
+      "per_scheme": false,
+      "type": "choice"
+    },
+    {
+      "choices": [
+        "clean",
+        "pixel"
+      ],
+      "key": "headface",
+      "per_scheme": false,
+      "type": "choice"
+    },
+    {
+      "choices": [
+        "normal",
+        "strong"
+      ],
+      "key": "contrast",
+      "per_scheme": false,
+      "type": "choice"
+    },
+    {
+      "key": "panel",
+      "max": 100.0,
+      "min": 0.0,
+      "per_scheme": false,
+      "type": "number"
+    },
+    {
+      "key": "panel_dots",
+      "max": 100.0,
+      "min": 0.0,
+      "per_scheme": false,
+      "type": "number"
+    },
+    {
+      "choices": [
+        "quiet",
+        "glass",
+        "solid",
+        "edge"
+      ],
+      "key": "bubble",
+      "per_scheme": false,
+      "type": "choice"
+    },
+    {
+      "key": "grain",
+      "per_scheme": false,
+      "type": "bool"
+    },
+    {
+      "key": "sig.r_harmony",
+      "type": "bool"
+    },
+    {
+      "key": "sig.r_tint",
+      "type": "bool"
+    }
+  ]
+}

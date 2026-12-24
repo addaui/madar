@@ -73,6 +73,21 @@ pub fn routes() -> impl Fn(Core) -> Router + Send + Sync + 'static {
     move |core| Router::new().route("/files/{id}", get(file).with_state(core.clone())).route("/share-files/{share}/{file}", get(shared_file).with_state(core.clone())).merge(nuah_mcp::routes(core))
 }
 
+/// The look options the web app draws; the rest are not offered in it, and a saved value of theirs is kept. `web/src/app/used.test.ts` holds this
+/// against what the app reads, and each was looked at in a browser.
+const DRAWS: &[&str] = &[
+    "primary", "accent", "bg", "text", "side", "surface", "sunk", "muted", "line", "warn", "ok", "contrast",
+    "material", "layout", "r", "rcard", "rbtn", "rchip", "bw", "depth", "alpha",
+    "dpct", "gap", "frame", "fs", "font", "head", "headface",
+    "sig.r_tint", "sig.r_harmony",
+];
+
+/// What the web app can show, so that a change can tell what it cannot: its editor point and the look options it draws.
+fn offers() -> serde_json::Value {
+    let settings: serde_json::Map<_, _> = DRAWS.iter().map(|k| (k.to_string(), json!(true))).collect();
+    json!({"areas": ["product"], "openers": false, "points": ["face.editor"], "settings": settings})
+}
+
 /// The plugin that publishes Madar's web app, the React Face (`./faces/madar/web-react`), built from `web/` (ADR 0058). It is shown at `/`
 /// and opens shared pages at `/share`. The first, vanilla Face was retired; it is kept at the tag `web-frozen-vanilla`.
 pub struct WebReact;
@@ -87,7 +102,8 @@ impl Plugin for WebReact {
             // the page's editor: whichever plugin provides it, never named here (ADR 0095)
             "defines": {"extension_points": {"face.editor": {"policy": "single", "browser": true, "version": "1.0.0", "input": {"type": "object"},
                 "description": "The editor this Face mounts: a Browser module whose default export is {version, mount(place, hooks)}"}}},
-            "face": "web-react"
+            "face": "web-react",
+            "offers": offers()
         }))
         .unwrap()
     }

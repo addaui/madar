@@ -1754,12 +1754,12 @@ fn a_person_changes_the_look_with_checked_overrides_and_only_they_are_told() {
     let schema = a.ok(&al, "appearance.schema", json!({}));
     assert_eq!(schema["version"], "theme/1");
     let keys: Vec<&str> = schema["items"].as_array().unwrap().iter().map(|i| i["key"].as_str().unwrap()).collect();
-    for k in ["accent", "r", "rcard", "rbtn", "rchip", "material", "sig.r_rail", "texture"] {
+    for k in ["accent", "r", "rcard", "rbtn", "rchip", "material", "sig.r_tint", "texture"] {
         assert!(keys.contains(&k), "{k} is a token: {keys:?}");
     }
     assert_eq!(a.ok(&al, "appearance.get", json!({}))["overrides"], json!({}));
     let (ca, cb) = (a.core.pulse_now().unwrap(), a.core.pulse_now().unwrap());
-    let saved = a.ok(&al, "appearance.save", json!({"overrides": {"r": 5, "rbtn": 5, "rcard": "auto", "dark:accent": "#D9D9D9", "sig.r_rail": true}}));
+    let saved = a.ok(&al, "appearance.save", json!({"overrides": {"r": 5, "rbtn": 5, "rcard": "auto", "dark:accent": "#D9D9D9", "sig.r_tint": true}}));
     assert_eq!(saved["overrides"]["dark:accent"], "#d9d9d9", "colours are stored in lower case");
     assert_eq!(a.ok(&al, "appearance.get", json!({}))["overrides"]["r"], 5);
     assert_eq!(a.ok(&bo, "appearance.get", json!({}))["overrides"], json!({}), "only your own");
@@ -2108,6 +2108,29 @@ fn the_face_contract_snapshot_is_made_from_a_profile_with_every_plugin_on() {
         std::fs::write(&path, &got).unwrap();
     }
     assert_eq!(std::fs::read_to_string(&path).unwrap_or_default(), got, "run `UPDATE_FIXTURES=1 cargo test` and `bun run contract` in web/");
+
+    // what the web app says it draws, beside every look option there is: `web/src/app/used.test.ts` holds the two against the sources
+    let schema = core.call_as(&Identity::new("root", "root", &["admin"]), "appearance.schema", json!({}), None).unwrap().output;
+    let tokens: Vec<Value> = schema["items"].as_array().unwrap().iter().map(|i| {
+        let mut t = i.as_object().unwrap().clone();
+        t.retain(|k, _| ["key", "type", "choices", "min", "max", "per_scheme"].contains(&k.as_str()));
+        Value::Object(t)
+    }).collect();
+    let got = serde_json::to_string_pretty(&json!({"offers": WebReact.manifest().offers, "tokens": tokens})).unwrap() + "\n";
+    let path = path.with_file_name("offers.json");
+    if std::env::var("UPDATE_FIXTURES").is_ok() {
+        std::fs::write(&path, &got).unwrap();
+    }
+    assert_eq!(std::fs::read_to_string(&path).unwrap_or_default(), got, "run `UPDATE_FIXTURES=1 cargo test` to regenerate web/contract/offers.json");
+}
+
+/// What a change may report about Madar's web app (ADR FACE-01): only what it really does not show. It has no place for a plugin's button on a
+/// project; everything else the plugins offer, it has.
+#[test]
+fn only_what_the_web_app_does_not_show_is_reported_as_a_gap() {
+    let manifests: Vec<Manifest> = full_catalog().0.iter().map(|p| p.manifest()).collect();
+    let gaps: Vec<(String, String)> = nuah_kernel::face::gaps(&manifests).into_iter().filter(|g| g.face == "web-react").map(|g| (g.item, g.why)).collect();
+    assert_eq!(gaps, [("export.project".to_string(), "web-react does not offer the slot project.actions".to_string())]);
 }
 
 #[test]

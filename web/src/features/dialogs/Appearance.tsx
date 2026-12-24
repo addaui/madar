@@ -48,7 +48,7 @@ export function Appearance({ onClose }: { onClose: () => void }) {
   const baseOf = (k: string): Value => {
     const [s, n] = k.includes(":") ? (k.split(":") as [string, string]) : [null, k];
     if (s) return (preset[s as "light" | "dark"] as unknown as Record<string, string>)[n]!;
-    if (k.startsWith("sig.")) return !!preset.sig[k.slice(4)];
+    if (k.startsWith("sig.")) return !!preset.sig?.[k.slice(4)];
     if (k === "dpct") return 100;
     return preset.tokens[k] as Value;
   };

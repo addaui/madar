@@ -1,9 +1,9 @@
 {
-  "contract": "b65144acaa6caa11",
+  "contract": "37dff0a2cede4a53",
   "operations": {
     "appearance.get": {
       "allowed": true,
-      "description": "Your overrides of the theme preset",
+      "description": "Your overrides of the theme preset (not those of locked parts)",
       "effects": null,
       "input": {
         "additionalProperties": false,
@@ -23,12 +23,55 @@
       "resource": null,
       "rules": []
     },
-    "appearance.reset": {
+    "appearance.preview": {
       "allowed": true,
-      "description": "Drop all your overrides and return to the preset",
+      "description": "What a look copied from another product would change here and what is left out; nothing is changed. With a Face name, only what that Face uses is taken",
       "effects": null,
       "input": {
         "additionalProperties": false,
+        "properties": {
+          "face": {
+            "type": "string"
+          },
+          "look": {
+            "maxLength": 65536,
+            "type": "string"
+          }
+        },
+        "required": [
+          "look"
+        ],
+        "type": "object"
+      },
+      "kind": "query",
+      "output": {
+        "required": [
+          "overrides",
+          "settings",
+          "changes",
+          "left_out"
+        ],
+        "type": "object"
+      },
+      "permission": null,
+      "plugin": "@nuah/appearance",
+      "public": false,
+      "reasons": {
+        "appearance.not_a_look": "The text is not a look"
+      },
+      "resource": null,
+      "rules": []
+    },
+    "appearance.reset": {
+      "allowed": true,
+      "description": "Drop your overrides (with a Face name, only those that Face uses) and return to the preset",
+      "effects": null,
+      "input": {
+        "properties": {
+          "face": {
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "kind": "command",
@@ -47,11 +90,14 @@
     },
     "appearance.save": {
       "allowed": true,
-      "description": "Replace your overrides; every value is checked, nothing unknown is kept",
+      "description": "Replace your overrides (with a Face name, only those that Face uses); every value is checked, nothing unknown is taken",
       "effects": null,
       "input": {
         "additionalProperties": false,
         "properties": {
+          "face": {
+            "type": "string"
+          },
           "overrides": {
             "maxProperties": 120,
             "type": "object"
@@ -72,16 +118,22 @@
       "permission": null,
       "plugin": "@nuah/appearance",
       "public": false,
-      "reasons": {},
+      "reasons": {
+        "appearance.locked": "The owner locked this part of the look"
+      },
       "resource": null,
       "rules": []
     },
     "appearance.schema": {
       "allowed": true,
-      "description": "Every token a person may change, with its range or choices",
+      "description": "Every token a person may change, with its range or choices; with a Face name, each says whether that Face uses it",
       "effects": null,
       "input": {
-        "additionalProperties": false,
+        "properties": {
+          "face": {
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "kind": "query",
@@ -5975,10 +6027,14 @@
     },
     "prefs.schema": {
       "allowed": true,
-      "description": "Every preference the enabled plugins declare, to build a settings window",
+      "description": "Every preference the enabled plugins declare, to build a settings window; with a Face name, each says whether that Face uses it",
       "effects": null,
       "input": {
-        "additionalProperties": false,
+        "properties": {
+          "face": {
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "kind": "query",
@@ -6013,7 +6069,9 @@
       "permission": null,
       "plugin": "@nuah/prefs",
       "public": false,
-      "reasons": {},
+      "reasons": {
+        "prefs.locked": "This preference is locked and cannot be changed"
+      },
       "resource": null,
       "rules": []
     },
