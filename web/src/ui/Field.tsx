@@ -28,7 +28,7 @@ interface TextProps extends FieldFrameProps {
   onKeyDown?: (e: KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => void;
   name?: string;
   placeholder?: string;
-  type?: "text" | "url" | "email" | "password" | "search" | "tel";
+  type?: "text" | "url" | "email" | "password" | "search" | "tel" | "time";
   maxLength?: number;
   dir?: "auto" | "ltr" | "rtl";
   autoFocus?: boolean;

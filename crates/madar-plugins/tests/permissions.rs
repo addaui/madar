@@ -37,6 +37,14 @@ fn call(c: &Core, who: &Identity, op: &str, input: Value) -> Result<Value> {
 
 // ---- the written list ------------------------------------------------------------------------------
 
+/// No plugin offers this Event to rules.
+fn a_rule_cannot_wait_for(grant: &str) -> bool {
+    let offered: Vec<String> = full_catalog().0.iter().flat_map(|p| p.manifest().provides).filter(|p| p.extension_point == "triggers.event")
+        .flat_map(|p| p.data.and_then(|d| d["events"].as_array().cloned()).unwrap_or_default()).map(|e| format!(":{}", e["kind"].as_str().unwrap())).collect();
+    assert!(!offered.is_empty());
+    !offered.iter().any(|k| grant.ends_with(k))
+}
+
 /// Everything granted is asked for by the plugin's own Manifest, everything a plugin cannot do without is granted, and what it asks for but is
 /// not given is written here, with the reason it does not need it.
 #[test]
@@ -52,6 +60,8 @@ fn the_written_permissions_are_the_ones_the_plugins_ask_for() {
             "@madar/files" => ["tasks.assigned", "tasks.completed", "tasks.label_created", "tasks.label_removed", "tasks.moved", "pages.moved"].contains(&name),
             // these Events announce no entity and no references
             "@nuah/entities" => ["projects.", "spaces.", "prefs.", "appearance.", "inbox."].iter().any(|n| name.starts_with(n)) || ["tasks.assigned", "tasks.completed", "tasks.label_created", "tasks.label_removed"].contains(&name),
+            // a rule can only wait for what a plugin offers for it, and that is all that is given
+            "@nuah/triggers" => a_rule_cannot_wait_for(grant),
             _ => false,
         }
     };

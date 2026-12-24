@@ -178,15 +178,24 @@ pub struct Notify;
 impl Plugin for Notify {
     fn manifest(&self) -> Manifest {
         manifest(json!({
-            "id": "@madar/notify", "version": "0.2.0", "name": "Notifications", "namespaces": ["notify"],
+            "id": "@madar/notify", "version": "0.3.0", "name": "Notifications", "namespaces": ["notify"],
             "description": "Tells people when something is assigned to them or finished, through whatever fills notify.channel",
             "requires": {"extension_points": ["notify.channel"]},
             "defines": {"extension_points": {"notify.channel": {"policy": "many", "description": "A way to reach a person",
                 "input": {"type":"object","required":["to","text"],"properties":{"to":{"type":"string"},"text":{"type":"string"},"link":{"type":"object"},"key":{"type":"string","description":"The same key is the same message: deliver it once"}}}}}},
+            "provides": [{"extension_point": "actions.action", "optional": true, "operations": ["notify.me"], "data": {"actions": [{"id": "notify.me", "operation": "notify.me", "title": "Send me a message", "icon": "bell",
+                "fields": [{"name": "text", "title": "Words", "type": "text", "required": true}]}]}}],
+            "operations": {"notify.me": {"kind": "command", "description": "Send yourself a message", "input": {"type":"object","required":["text"],"properties":{"text":{"type":"string","minLength":1,"maxLength":1000}},"additionalProperties":false}, "output": {"type":"object"}}},
             "listeners": [{"id": "notify.on_event", "on": ["tasks.assigned", "tasks.completed"], "handler": "notify.on_event"}]
         }))
     }
     fn bind(&self, b: &mut Bindings) {
+        b.provide("actions.action", |_, _| Ok(json!({})));
+        b.op("notify.me", |tx, i| {
+            let me = tx.who().subject.clone();
+            tx.extension_call("notify.channel", json!({"to": me, "text": i["text"], "link": {}}))?;
+            Ok(json!({"sent": true}))
+        });
         b.listener("notify.on_event", |tx, d| {
             let e = &d.event.data;
             let (to, text_) = match d.event.kind.as_str() {

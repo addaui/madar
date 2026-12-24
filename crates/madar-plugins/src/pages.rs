@@ -1031,8 +1031,9 @@ impl Plugin for Pages {
         let mut ops = ops_for("knowledge", false).as_object().cloned().unwrap();
         ops.extend(ops_for("pages", true).as_object().cloned().unwrap());
         manifest_stoppable(json!({
-            "id": "@madar/pages", "version": "0.2.0", "name": "Pages", "namespaces": ["knowledge", "pages"],
+            "id": "@madar/pages", "version": "0.3.0", "name": "Pages", "namespaces": ["knowledge", "pages"],
             "description": "A tree of rich-text pages: a project's Knowledge (knowledge.*) and your own Pages (pages.*)",
+            "provides": [{"extension_point": "triggers.event", "optional": true, "data": {"events": [{"id": "pages.created", "kind": "pages.created", "title": "A page is made", "icon": "page", "fields": [{"name": "title", "title": "Title", "path": "title"}]}]}}],
             "requires": {"plugins": ["@madar/projects", "@madar/spaces"], "capabilities": ["emit", "call:@madar/projects:projects.list", "call:@madar/spaces:spaces.list"]},
             "imports": {"editor": {"plugin": "@nuah/editor", "version": ">=0.1, <1", "operations": ["editor.elements"], "optional": true}},
             "data": {"schema": schema(include_str!("../schema/pages.json"))},
@@ -1042,6 +1043,7 @@ impl Plugin for Pages {
         }), "knowledge.")
     }
     fn bind(&self, b: &mut Bindings) {
+        b.provide("triggers.event", |_, _| Ok(json!({})));
         // a deleted project takes its pages with it
         b.listener("pages.project_gone", |tx, d| {
             let project = text(&d.event.data, "project").to_string();

@@ -9,6 +9,8 @@ export const reads = {
   today: (space: string): Read[] => [["tasks.my", {}], ["tasks.focus", {}], ["pages.tasks", { space, limit: 40 }]],
   pages: (space: string): Read[] => [["pages.list", { space }]],
   page: (space: string, id: string): Read[] => [...reads.pages(space), ["pages.get", { id }]],
+  schedule: (): Read[] => [["schedule.list", {}], ["actions.list", {}]],
+  rules: (): Read[] => [["triggers.list", {}], ["triggers.events", {}], ["actions.list", {}]],
   project: (id: string): Read[] => [["projects.get", { project: id }], ["projects.members", { project: id }], ["tasks.list", { project: id, limit: 500 }], ["tasks.labels.list", { project: id }], ["tasks.focus", {}]],
 };
 
@@ -19,6 +21,8 @@ export function warm(qc: QueryClient, list: Read[]): Promise<unknown> {
 /** The reads of the screen the address names (`#/today`, `#/pages/<id>`, `#/p/<project>`), so they start before the router does. */
 export function readsForHash(hash: string, space: string): Read[] {
   const h = hash.replace(/^#/, "");
+  if (h.startsWith("/schedule")) return reads.schedule();
+  if (h.startsWith("/rules")) return reads.rules();
   if (h === "" || h === "/" || h.startsWith("/today")) return reads.today(space);
   const page = /^\/pages\/([^/?]+)/.exec(h);
   if (page) return page[1] === "new" ? reads.pages(space) : reads.page(space, decodeURIComponent(page[1]!));

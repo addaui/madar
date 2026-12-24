@@ -1,6 +1,378 @@
 {
-  "contract": "37dff0a2cede4a53",
+  "contract": "355d8b33b0cdc196",
   "operations": {
+    "actions.check": {
+      "allowed": true,
+      "description": "Whether an action can be done with these words, without doing it",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "input": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "type": "object"
+      },
+      "kind": "query",
+      "output": {
+        "properties": {
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "type": "object"
+      },
+      "permission": "actions.use",
+      "plugin": "@nuah/actions",
+      "public": false,
+      "reasons": {
+        "actions.gone": "Nothing here does that any more, or you may not use it",
+        "actions.missing": "A word this action needs is empty",
+        "actions.unknown_field": "This action does not ask for that"
+      },
+      "resource": null,
+      "rules": []
+    },
+    "actions.history": {
+      "allowed": true,
+      "description": "What was done for you, newest first; `from_id` for one schedule or rule",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "from_id": {
+            "type": "string"
+          },
+          "limit": {
+            "maximum": 500,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "kind": "query",
+      "output": {
+        "properties": {
+          "done": {
+            "items": {
+              "properties": {
+                "action": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "at": {
+                  "type": "integer"
+                },
+                "from": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "from_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "from_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "running",
+                    "done",
+                    "failed",
+                    "skipped",
+                    "unknown"
+                  ],
+                  "type": "string"
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "why": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "status",
+                "at"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "done"
+        ],
+        "type": "object"
+      },
+      "permission": "actions.use",
+      "plugin": "@nuah/actions",
+      "public": false,
+      "reasons": {},
+      "resource": null,
+      "rules": []
+    },
+    "actions.list": {
+      "allowed": true,
+      "description": "What can be done for you, with the words each needs",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "type": "object"
+      },
+      "kind": "query",
+      "output": {
+        "properties": {
+          "actions": {
+            "items": {
+              "properties": {
+                "description": {
+                  "type": "string"
+                },
+                "fields": {
+                  "items": {
+                    "properties": {
+                      "choices": {
+                        "properties": {
+                          "at": {
+                            "type": "string"
+                          },
+                          "operation": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "operation",
+                          "at",
+                          "value",
+                          "title"
+                        ],
+                        "type": "object"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "required": {
+                        "type": "boolean"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "type": {
+                        "enum": [
+                          "text",
+                          "long",
+                          "choice"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "title",
+                      "type"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "icon": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "operation": {
+                  "type": "string"
+                },
+                "plugin": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "plugin"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "actions"
+        ],
+        "type": "object"
+      },
+      "permission": "actions.use",
+      "plugin": "@nuah/actions",
+      "public": false,
+      "reasons": {},
+      "resource": null,
+      "rules": []
+    },
+    "actions.note": {
+      "allowed": true,
+      "description": "Write down in your own history that something was started, finished or left out (used by actions.run, and by what decides not to do something)",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "from": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "from_id": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "from_name": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "input": {
+            "type": "object"
+          },
+          "key": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "running",
+              "done",
+              "failed",
+              "skipped"
+            ],
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "type": "object"
+      },
+      "kind": "command",
+      "output": {
+        "type": "object"
+      },
+      "permission": "actions.use",
+      "plugin": "@nuah/actions",
+      "public": false,
+      "reasons": {},
+      "resource": null,
+      "rules": []
+    },
+    "actions.run": {
+      "allowed": true,
+      "description": "Do it now, as you, and write it down. The same `key` is done once. Answers {status: done | failed | repeated, why}",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "from": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "from_id": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "from_name": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "input": {
+            "type": "object"
+          },
+          "key": {
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "type": "object"
+      },
+      "kind": "outbound",
+      "output": {
+        "properties": {
+          "status": {
+            "enum": [
+              "done",
+              "failed",
+              "repeated"
+            ],
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "type": "object"
+      },
+      "permission": "actions.use",
+      "plugin": "@nuah/actions",
+      "public": false,
+      "reasons": {},
+      "resource": null,
+      "rules": []
+    },
     "appearance.get": {
       "allowed": true,
       "description": "Your overrides of the theme preset (not those of locked parts)",
@@ -4112,6 +4484,35 @@
       "resource": null,
       "rules": []
     },
+    "notify.me": {
+      "allowed": true,
+      "description": "Send yourself a message",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
+      "kind": "command",
+      "output": {
+        "type": "object"
+      },
+      "permission": null,
+      "plugin": "@madar/notify",
+      "public": false,
+      "reasons": {},
+      "resource": null,
+      "rules": []
+    },
     "pages.blocks": {
       "allowed": true,
       "description": "The page's top-level blocks in order: each block's name, kind and what it holds (its kind's input, or its text)",
@@ -7154,6 +7555,479 @@
         "id": "project",
         "type": "projects.project"
       },
+      "rules": []
+    },
+    "schedule.delete": {
+      "allowed": true,
+      "description": "Remove a schedule and take back your yes",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "kind": "command",
+      "output": {
+        "type": "object"
+      },
+      "permission": "schedule.use",
+      "plugin": "@nuah/schedule",
+      "public": false,
+      "reasons": {},
+      "resource": null,
+      "rules": []
+    },
+    "schedule.drop": {
+      "allowed": false,
+      "description": "Stop looking at a schedule whose yes has ended",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "delegation": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "delegation"
+        ],
+        "type": "object"
+      },
+      "kind": "command",
+      "output": {
+        "type": "object"
+      },
+      "permission": "schedule.clock",
+      "plugin": "@nuah/schedule",
+      "public": false,
+      "reasons": {},
+      "resource": null,
+      "rules": []
+    },
+    "schedule.due": {
+      "allowed": false,
+      "description": "Which schedules are due",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "type": "object"
+      },
+      "kind": "query",
+      "output": {
+        "type": "object"
+      },
+      "permission": "schedule.clock",
+      "plugin": "@nuah/schedule",
+      "public": false,
+      "reasons": {},
+      "resource": null,
+      "rules": []
+    },
+    "schedule.fire": {
+      "allowed": true,
+      "description": "Do what a due schedule says (the clock calls it, with your yes)",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "due": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "due"
+        ],
+        "type": "object"
+      },
+      "kind": "outbound",
+      "output": {
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "type": "object"
+      },
+      "permission": "schedule.use",
+      "plugin": "@nuah/schedule",
+      "public": false,
+      "reasons": {},
+      "resource": null,
+      "rules": []
+    },
+    "schedule.list": {
+      "allowed": true,
+      "description": "Your schedules. `state` is on, off, or ended: it needs your yes again",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "type": "object"
+      },
+      "kind": "query",
+      "output": {
+        "properties": {
+          "jobs": {
+            "items": {
+              "properties": {
+                "action": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "input": {
+                  "type": "object"
+                },
+                "last": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "next": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "state": {
+                  "enum": [
+                    "on",
+                    "off",
+                    "ended"
+                  ],
+                  "type": "string"
+                },
+                "until": {
+                  "type": "integer"
+                },
+                "when": {
+                  "properties": {
+                    "at": {
+                      "type": "string"
+                    },
+                    "day": {
+                      "type": "integer"
+                    },
+                    "days": {
+                      "items": {
+                        "type": "integer"
+                      },
+                      "type": "array"
+                    },
+                    "kind": {
+                      "enum": [
+                        "minutes",
+                        "day",
+                        "week",
+                        "month"
+                      ],
+                      "type": "string"
+                    },
+                    "minutes": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ],
+                  "type": "object"
+                },
+                "zone": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "action",
+                "input",
+                "when",
+                "zone",
+                "state",
+                "next",
+                "last",
+                "until"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "jobs"
+        ],
+        "type": "object"
+      },
+      "permission": "schedule.use",
+      "plugin": "@nuah/schedule",
+      "public": false,
+      "reasons": {},
+      "resource": null,
+      "rules": []
+    },
+    "schedule.run": {
+      "allowed": true,
+      "description": "Do it now, once; its times stay as they are",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "kind": "outbound",
+      "output": {
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "type": "object"
+      },
+      "permission": "schedule.use",
+      "plugin": "@nuah/schedule",
+      "public": false,
+      "reasons": {},
+      "resource": null,
+      "rules": []
+    },
+    "schedule.save": {
+      "allowed": true,
+      "description": "Add a schedule, or change the one with this id. Saving is your yes to it, for as long as `until` says",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "input": {
+            "type": "object"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "when": {
+            "additionalProperties": false,
+            "description": "minutes: every `minutes`; day: `at`; week: `at` on `days` (1 is Monday); month: `at` on `day`, or the last day of a shorter month",
+            "properties": {
+              "at": {
+                "type": "string"
+              },
+              "day": {
+                "type": "integer"
+              },
+              "days": {
+                "items": {
+                  "type": "integer"
+                },
+                "maxItems": 7,
+                "type": "array"
+              },
+              "kind": {
+                "enum": [
+                  "minutes",
+                  "day",
+                  "week",
+                  "month"
+                ],
+                "type": "string"
+              },
+              "minutes": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          "zone": {
+            "description": "The city whose clock counts, such as Asia/Riyadh",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "action",
+          "when",
+          "zone"
+        ],
+        "type": "object"
+      },
+      "kind": "command",
+      "output": {
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "input": {
+            "type": "object"
+          },
+          "last": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "next": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "state": {
+            "enum": [
+              "on",
+              "off",
+              "ended"
+            ],
+            "type": "string"
+          },
+          "until": {
+            "type": "integer"
+          },
+          "when": {
+            "properties": {
+              "at": {
+                "type": "string"
+              },
+              "day": {
+                "type": "integer"
+              },
+              "days": {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              "kind": {
+                "enum": [
+                  "minutes",
+                  "day",
+                  "week",
+                  "month"
+                ],
+                "type": "string"
+              },
+              "minutes": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          "zone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "action",
+          "input",
+          "when",
+          "zone",
+          "state",
+          "next",
+          "last",
+          "until"
+        ],
+        "type": "object"
+      },
+      "permission": "schedule.use",
+      "plugin": "@nuah/schedule",
+      "public": false,
+      "reasons": {
+        "schedule.bad_time": "That is not a time that can come round",
+        "schedule.no_zone": "This computer does not know the time in that place",
+        "schedule.too_many": "You have as many schedules as one person may have"
+      },
+      "resource": null,
+      "rules": []
+    },
+    "schedule.take": {
+      "allowed": true,
+      "description": "Set the next time of a due schedule and answer what to do now (used by schedule.fire)",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "due": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "due"
+        ],
+        "type": "object"
+      },
+      "kind": "command",
+      "output": {
+        "type": "object"
+      },
+      "permission": "schedule.use",
+      "plugin": "@nuah/schedule",
+      "public": false,
+      "reasons": {},
+      "resource": null,
       "rules": []
     },
     "search.query": {
@@ -11236,6 +12110,484 @@
         "id": "project",
         "type": "projects.project"
       },
+      "rules": []
+    },
+    "triggers.delete": {
+      "allowed": true,
+      "description": "Remove a rule and take back your yes",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "kind": "command",
+      "output": {
+        "type": "object"
+      },
+      "permission": "triggers.use",
+      "plugin": "@nuah/triggers",
+      "public": false,
+      "reasons": {},
+      "resource": null,
+      "rules": []
+    },
+    "triggers.drop": {
+      "allowed": false,
+      "description": "Forget something that was looked at, and a rule whose yes has ended",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "delegation": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "rule": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "kind": "command",
+      "output": {
+        "type": "object"
+      },
+      "permission": "triggers.watch",
+      "plugin": "@nuah/triggers",
+      "public": false,
+      "reasons": {},
+      "resource": null,
+      "rules": []
+    },
+    "triggers.events": {
+      "allowed": true,
+      "description": "What can happen that a rule may wait for, and the words each brings",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "type": "object"
+      },
+      "kind": "query",
+      "output": {
+        "properties": {
+          "events": {
+            "items": {
+              "properties": {
+                "fields": {
+                  "items": {
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "path": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "title"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "icon": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "plugin": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "to": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "plugin"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "events"
+        ],
+        "type": "object"
+      },
+      "permission": "triggers.use",
+      "plugin": "@nuah/triggers",
+      "public": false,
+      "reasons": {},
+      "resource": null,
+      "rules": []
+    },
+    "triggers.fire": {
+      "allowed": true,
+      "description": "Do what a rule says about something that happened (the service calls it, with your yes)",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "kind": "outbound",
+      "output": {
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "type": "object"
+      },
+      "permission": "triggers.use",
+      "plugin": "@nuah/triggers",
+      "public": false,
+      "reasons": {},
+      "resource": null,
+      "rules": []
+    },
+    "triggers.list": {
+      "allowed": true,
+      "description": "Your rules. `state` is on, off, or ended: it needs your yes again",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "type": "object"
+      },
+      "kind": "query",
+      "output": {
+        "properties": {
+          "rules": {
+            "items": {
+              "properties": {
+                "action": {
+                  "type": "string"
+                },
+                "event": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "input": {
+                  "type": "object"
+                },
+                "last": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "only": {
+                  "items": {
+                    "properties": {
+                      "field": {
+                        "type": "string"
+                      },
+                      "is": {
+                        "enum": [
+                          "contains",
+                          "is",
+                          "is_not"
+                        ],
+                        "type": "string"
+                      },
+                      "value": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "field",
+                      "is",
+                      "value"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "state": {
+                  "enum": [
+                    "on",
+                    "off",
+                    "ended"
+                  ],
+                  "type": "string"
+                },
+                "until": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "event",
+                "only",
+                "action",
+                "input",
+                "state",
+                "last",
+                "until"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "rules"
+        ],
+        "type": "object"
+      },
+      "permission": "triggers.use",
+      "plugin": "@nuah/triggers",
+      "public": false,
+      "reasons": {},
+      "resource": null,
+      "rules": []
+    },
+    "triggers.pending": {
+      "allowed": false,
+      "description": "Which rules have something to look at",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "type": "object"
+      },
+      "kind": "query",
+      "output": {
+        "type": "object"
+      },
+      "permission": "triggers.watch",
+      "plugin": "@nuah/triggers",
+      "public": false,
+      "reasons": {},
+      "resource": null,
+      "rules": []
+    },
+    "triggers.save": {
+      "allowed": true,
+      "description": "Add a rule, or change the one with this id. Saving is your yes to it, for as long as `until` says. Words of the action may hold `{field}` of what happened",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "event": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "input": {
+            "type": "object"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "only": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "is": {
+                  "enum": [
+                    "contains",
+                    "is",
+                    "is_not"
+                  ],
+                  "type": "string"
+                },
+                "value": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "field",
+                "is",
+                "value"
+              ],
+              "type": "object"
+            },
+            "maxItems": 5,
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "event",
+          "action"
+        ],
+        "type": "object"
+      },
+      "kind": "command",
+      "output": {
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "event": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "input": {
+            "type": "object"
+          },
+          "last": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "only": {
+            "items": {
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "is": {
+                  "enum": [
+                    "contains",
+                    "is",
+                    "is_not"
+                  ],
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "field",
+                "is",
+                "value"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "state": {
+            "enum": [
+              "on",
+              "off",
+              "ended"
+            ],
+            "type": "string"
+          },
+          "until": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "event",
+          "only",
+          "action",
+          "input",
+          "state",
+          "last",
+          "until"
+        ],
+        "type": "object"
+      },
+      "permission": "triggers.use",
+      "plugin": "@nuah/triggers",
+      "public": false,
+      "reasons": {
+        "triggers.no_event": "Nothing here announces that",
+        "triggers.no_field": "What happens there has no such word",
+        "triggers.too_many": "You have as many rules as one person may have"
+      },
+      "resource": null,
+      "rules": []
+    },
+    "triggers.take": {
+      "allowed": true,
+      "description": "Look at something that happened for one of your rules and answer what to do about it (used by triggers.fire)",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "kind": "command",
+      "output": {
+        "type": "object"
+      },
+      "permission": "triggers.use",
+      "plugin": "@nuah/triggers",
+      "public": false,
+      "reasons": {},
+      "resource": null,
       "rules": []
     }
   }

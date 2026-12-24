@@ -15,7 +15,7 @@ RUN set -eu; \
 
 FROM debian:bookworm-slim
 LABEL org.opencontainers.image.source="https://github.com/addaui/madar"
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/* \
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates tzdata && rm -rf /var/lib/apt/lists/* \
  && useradd --system --uid 10001 --home-dir /data madar && mkdir /data && chown madar /data
 COPY --from=build /madar /usr/local/bin/madar
 COPY --from=build /faces /app/faces

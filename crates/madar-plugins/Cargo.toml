@@ -15,6 +15,9 @@ nuah-shell = { workspace = true }
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "net", "signal", "time", "sync"] }
 nuah-adapters = { workspace = true }
 nuah-prefs = { workspace = true }
+nuah-actions = { workspace = true }
+nuah-schedule = { workspace = true }
+nuah-triggers = { workspace = true }
 nuah-features = { workspace = true }
 nuah-mcp = { workspace = true }
 nuah-previews = { workspace = true }

@@ -15,6 +15,7 @@ const SPACES: &str = "@madar/spaces";
 const OWN: &[(&str, &[&str])] = &[
     (PROJECTS, &["emit"]), (TASKS, &["emit"]), (DISCUSSION, &["emit"]), (PAGES, &["emit"]), (SPACES, &["emit"]), ("@madar/shares", &["emit"]), ("@madar/notify-inbox", &["emit"]),
     ("@nuah/prefs", &["emit"]), ("@nuah/appearance", &["emit"]), ("@nuah/fonts", &["net"]),
+    ("@nuah/schedule", &["serve", "delegate"]), ("@nuah/triggers", &["serve", "delegate"]),
 ];
 
 /// Who calls which Operations of whom, always as the person who is asking.
@@ -41,6 +42,11 @@ const CALLS: &[(&str, &str, &[&str])] = &[
     ("@madar/export", PROJECTS, &["projects.get"]),
     ("@madar/export", TASKS, &["tasks.list", "tasks.labels.list"]),
     ("@madar/export", DISCUSSION, &["discussion.list"]),
+    // what a schedule or a rule may do for its person, and no more
+    ("@nuah/actions", "@madar/notify", &["notify.me"]),
+    ("@nuah/actions", TASKS, &["tasks.create"]),
+    ("@nuah/schedule", "@nuah/actions", &["actions.check", "actions.run"]),
+    ("@nuah/triggers", "@nuah/actions", &["actions.check", "actions.run", "actions.note"]),
 ];
 
 /// Who hears which Events of whom.
@@ -52,6 +58,10 @@ const HEARS: &[(&str, &str, &[&str])] = &[
     (DISCUSSION, PAGES, &["pages.removed"]),
     ("@madar/shares", SPACES, &["spaces.deleted"]),
     ("@madar/notify", TASKS, &["tasks.assigned", "tasks.completed"]),
+    // what a person may have a rule for
+    ("@nuah/triggers", TASKS, &["tasks.assigned", "tasks.completed"]),
+    ("@nuah/triggers", PAGES, &["pages.created"]),
+    ("@nuah/triggers", DISCUSSION, &["discussion.added"]),
     // where files are used: every Event that carries references
     ("@madar/files", PROJECTS, &["projects.deleted"]),
     ("@madar/files", TASKS, &["tasks.created", "tasks.recurred", "tasks.updated", "tasks.removed"]),

@@ -63,9 +63,11 @@ impl Plugin for Discussion {
     fn manifest(&self) -> Manifest {
         let pr = json!({"type":"string"});
         manifest_stoppable(json!({
-            "id": "@madar/discussion", "version": "0.4.0", "name": "Discussion", "namespaces": ["discussion"],
+            "id": "@madar/discussion", "version": "0.5.0", "name": "Discussion", "namespaces": ["discussion"],
             "description": "Comments on tasks and pages with threads (one level of replies), and updates",
-            "provides": [{"extension_point": "timeline.source", "optional": true}, {"extension_point": "editor.element", "optional": true, "data": {"kinds": []}}],
+            "provides": [{"extension_point": "timeline.source", "optional": true}, {"extension_point": "editor.element", "optional": true, "data": {"kinds": []}},
+                {"extension_point": "triggers.event", "optional": true, "data": {"events": [{"id": "discussion.added", "kind": "discussion.added", "title": "A comment is added", "icon": "comment",
+                    "fields": [{"name": "comment", "title": "Comment", "path": "text"}, {"name": "by", "title": "Written by", "path": "comment.author_display"}]}]}}],
             "requires": {"plugins": ["@madar/projects", "@madar/tasks"], "capabilities": ["emit", "call:@madar/projects:projects.get", "call:@madar/tasks:tasks.get"]},
             "imports": {"pages": {"plugin": "@madar/pages", "version": ">=0.1, <1", "operations": ["knowledge.get"], "optional": true}},
             // comments on a block, as a margin action, when an editor is on (ADR 0094)
@@ -126,7 +128,7 @@ impl Plugin for Discussion {
             }
             let body_doc = if i["body"].is_object() { i["body"].clone() } else { Value::Null };
             let links = richtext::refs_for("discussion.comment", &d.id, "", &body_doc);
-            tx.emit("discussion.added", Audience::scope("projects.members", &project), json!({"project": project, kind: tid, "comment": view(&d), "refs": links}))?;
+            tx.emit("discussion.added", Audience::scope("projects.members", &project), json!({"project": project, kind: tid, "comment": view(&d), "text": i["body"].as_str().map(String::from).unwrap_or_else(|| richtext::text_of(&i["body"])), "refs": links}))?;
             tx.metrics().inc("madar_comments_added_total", &[], 1.0);
             Ok(view(&d))
         });
@@ -182,6 +184,7 @@ impl Plugin for Discussion {
             Ok(json!({"counts": counts}))
         });
         // The timeline asks every source for its newest items before a moment (ADR 0024).
+        b.provide("triggers.event", |_, _| Ok(json!({})));
         b.provide("timeline.source", |tx, i| {
             let (project, tt, id) = (text(&i, "project"), text(&i["target"], "type"), text(&i["target"], "id"));
             let field = match tt { "tasks.task" => "task", "pages.page" => "page", _ => return Ok(json!({"items": []})) };

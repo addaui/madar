@@ -1,5 +1,5 @@
 import { createHashHistory, createRootRoute, createRoute, createRouter, redirect, RouterProvider } from "@tanstack/react-router";
-import { lazy } from "react";
+import { lazy, type ReactNode } from "react";
 import { Shell } from "./Shell";
 import { Topbar } from "./regions";
 import { Today } from "../features/today/Today";
@@ -14,6 +14,10 @@ import { spaceState } from "./ui-state";
 // the heavy screens load when first visited, so the first paint carries only the frame and Today
 const loadPageScreen = () => import("../features/pages/PageScreen");
 const loadProjectScreen = () => import("../features/projects/ProjectScreen");
+const loadSchedule = () => import("../features/doing/ScheduleScreen");
+const loadRules = () => import("../features/doing/RulesScreen");
+const ScheduleScreen = lazy(() => loadSchedule().then((m) => ({ default: m.ScheduleScreen })));
+const RulesScreen = lazy(() => loadRules().then((m) => ({ default: m.RulesScreen })));
 const PageScreen = lazy(() => loadPageScreen().then((m) => ({ default: m.PageScreen })));
 const ProjectScreen = lazy(() => loadProjectScreen().then((m) => ({ default: m.ProjectScreen })));
 
@@ -66,6 +70,16 @@ const searchRoute = createRoute({
   component: function SearchRouteView() { const p = searchRoute.useSearch(); return <SearchScreen q={p.q} kind={p.kind} all={p.all} />; },
 });
 
+const Titled = ({ title, children }: { title: string; children: ReactNode }) => <><Topbar title={title} crumbs={<span aria-current="page" className="px-1.5 font-semibold text-text">{title}</span>} />{children}</>;
+const scheduleRoute = createRoute({
+  getParentRoute: () => rootRoute, path: "schedule", loader: () => ready(reads.schedule(), loadSchedule),
+  component: function ScheduleRoute() { return <Titled title={useT()("schedule")}><ScheduleScreen /></Titled>; },
+});
+const rulesRoute = createRoute({
+  getParentRoute: () => rootRoute, path: "rules", loader: () => ready(reads.rules(), loadRules),
+  component: function RulesRoute() { return <Titled title={useT()("rules")}><RulesScreen /></Titled>; },
+});
+
 export interface ProjectSearch { tab?: "board" | "list" | "overview" | "knowledge"; task?: string; page?: string; parent?: string }
 const projectRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -80,7 +94,7 @@ const projectRoute = createRoute({
   component: function ProjectRouteView() { const { projectId } = projectRoute.useParams(); return <ProjectScreen projectId={projectId} search={projectRoute.useSearch()} />; },
 });
 
-const routeTree = rootRoute.addChildren([indexRoute, todayRoute, searchRoute, pagesRoute, pageRoute, projectRoute]);
+const routeTree = rootRoute.addChildren([indexRoute, todayRoute, scheduleRoute, rulesRoute, searchRoute, pagesRoute, pageRoute, projectRoute]);
 
 export const router = createRouter({ routeTree, history: createHashHistory(), defaultPreload: "intent", defaultPendingMs: 120, defaultPendingMinMs: 0, defaultPendingComponent: StageSkeleton });
 

@@ -190,8 +190,14 @@ impl Plugin for Tasks {
         let date = json!({"type":["string","null"]});
         let proj = json!({"type":"string"});
         manifest_stoppable(json!({
-            "id": "@madar/tasks", "version": "0.4.0", "name": "Tasks", "namespaces": ["tasks"],
-            "provides": [{"extension_point": "prefs.item", "optional": true}, {"extension_point": "appearance.items", "optional": true}],
+            "id": "@madar/tasks", "version": "0.5.0", "name": "Tasks", "namespaces": ["tasks"],
+            "provides": [{"extension_point": "prefs.item", "optional": true}, {"extension_point": "appearance.items", "optional": true},
+                {"extension_point": "actions.action", "optional": true, "operations": ["tasks.create"], "data": {"actions": [{"id": "tasks.create", "operation": "tasks.create", "title": "Add a task", "icon": "task", "fields": [
+                    {"name": "title", "title": "Title", "type": "text", "required": true},
+                    {"name": "project", "title": "Project", "type": "choice", "required": true, "choices": {"operation": "projects.list", "at": "projects", "value": "id", "title": "name"}}]}]}},
+                {"extension_point": "triggers.event", "optional": true, "data": {"events": [
+                    {"id": "tasks.completed", "kind": "tasks.completed", "title": "A task is finished", "icon": "check", "fields": [{"name": "title", "title": "Title", "path": "title"}]},
+                    {"id": "tasks.assigned", "kind": "tasks.assigned", "title": "A task is given to me", "icon": "task", "to": "assignee", "fields": [{"name": "title", "title": "Title", "path": "title"}]}]}}],
             "description": "Tasks on a board: columns, order, subtasks, labels, and a Today view",
             "requires": {"plugins": ["@madar/projects", "@madar/spaces"], "capabilities": ["emit", "call:@madar/projects:projects.get", "call:@madar/projects:projects.list", "call:@madar/projects:projects.members", "call:@madar/spaces:spaces.list"], "extension_points": ["tasks.limit"]},
             "defines": {"extension_points": {"tasks.limit": {"policy": "many", "on_failure": "stop",
@@ -271,6 +277,9 @@ impl Plugin for Tasks {
             ]))
         });
         b.provide("appearance.items", |_tx, _i| Ok(crate::look::options()));
+        // declared without code
+        b.provide("actions.action", |_, _| Ok(json!({})));
+        b.provide("triggers.event", |_, _| Ok(json!({})));
         b.op("tasks.create", |tx, i| {
             let project = text(&i, "project").to_string();
             let p = project_of(tx, &project)?;

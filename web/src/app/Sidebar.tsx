@@ -33,6 +33,7 @@ export function Sidebar() {
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const { closed, auto } = useSideMode();
   const drawer = useDrawer();
+  const can = useDescribe().operations;
   // a rail opens over the page while the pointer rests on it, or while the toggle holds it open (a screen too small for the sidebar open)
   const peek = hover || (auto && drawer);
   const rail = closed && !peek;
@@ -64,6 +65,8 @@ export function Sidebar() {
       <SearchPill />
       <nav aria-label={t("today")} className="px-2.5 pb-0.5">
         <NavLink href="#/today" icon="today" label={t("today")} />
+        {can["schedule.list"] && <NavLink href="#/schedule" icon="calendar" label={t("schedule")} />}
+        {can["triggers.list"] && <NavLink href="#/rules" icon="repeat" label={t("rules")} />}
       </nav>
       <SideTabs />
       <Foot />
