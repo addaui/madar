@@ -10,10 +10,12 @@ const TASKS: &str = "@madar/tasks";
 const PAGES: &str = "@madar/pages";
 const DISCUSSION: &str = "@madar/discussion";
 const SPACES: &str = "@madar/spaces";
+pub const COMMENTS: &str = "@nuah/comments";
+pub const COMMENTS_MOVE: &str = "@madar/comments-move";
 
 /// Capabilities of the Core itself.
 const OWN: &[(&str, &[&str])] = &[
-    (PROJECTS, &["emit"]), (TASKS, &["emit"]), (DISCUSSION, &["emit"]), (PAGES, &["emit"]), (SPACES, &["emit"]), ("@madar/shares", &["emit"]), ("@madar/notify-inbox", &["emit"]),
+    (PROJECTS, &["emit"]), (TASKS, &["emit"]), (DISCUSSION, &["emit"]), (COMMENTS, &["emit"]), (COMMENTS_MOVE, &["serve"]), (PAGES, &["emit"]), (SPACES, &["emit"]), ("@madar/shares", &["emit"]), ("@madar/notify-inbox", &["emit"]),
     ("@nuah/prefs", &["emit"]), ("@nuah/appearance", &["emit"]), ("@nuah/fonts", &["net"]),
     ("@nuah/schedule", &["serve", "delegate"]), ("@nuah/triggers", &["serve", "delegate"]),
 ];
@@ -23,8 +25,9 @@ const CALLS: &[(&str, &str, &[&str])] = &[
     (TASKS, PROJECTS, &["projects.get", "projects.list", "projects.members"]),
     (TASKS, SPACES, &["spaces.list"]),
     (DISCUSSION, PROJECTS, &["projects.get"]),
-    (DISCUSSION, TASKS, &["tasks.get"]),
-    (DISCUSSION, PAGES, &["knowledge.get"]),
+    (PAGES, DISCUSSION, &["discussion.rights"]),
+    (DISCUSSION, COMMENTS, &["comments.add", "comments.list", "comments.counts", "comments.remove", "comments.import"]),
+    (COMMENTS_MOVE, DISCUSSION, &["discussion.move"]),
     (PAGES, PROJECTS, &["projects.list"]),
     (PAGES, SPACES, &["spaces.list"]),
     (PAGES, "@nuah/editor", &["editor.elements"]),
@@ -52,38 +55,40 @@ const CALLS: &[(&str, &str, &[&str])] = &[
 /// Who hears which Events of whom.
 const HEARS: &[(&str, &str, &[&str])] = &[
     (TASKS, PROJECTS, &["projects.deleted", "projects.unshared"]),
-    (DISCUSSION, PROJECTS, &["projects.deleted"]),
     (PAGES, PROJECTS, &["projects.deleted"]),
-    (DISCUSSION, TASKS, &["tasks.removed"]),
-    (DISCUSSION, PAGES, &["pages.removed"]),
+    // comments go with what they are on
+    (COMMENTS, TASKS, &["tasks.removed"]),
+    (COMMENTS, PAGES, &["pages.removed"]),
     ("@madar/shares", SPACES, &["spaces.deleted"]),
     ("@madar/notify", TASKS, &["tasks.assigned", "tasks.completed"]),
     // what a person may have a rule for
     ("@nuah/triggers", TASKS, &["tasks.assigned", "tasks.completed"]),
     ("@nuah/triggers", PAGES, &["pages.created"]),
-    ("@nuah/triggers", DISCUSSION, &["discussion.added"]),
+    ("@nuah/triggers", COMMENTS, &["comments.added"]),
     // where files are used: every Event that carries references
     ("@madar/files", PROJECTS, &["projects.deleted"]),
     ("@madar/files", TASKS, &["tasks.created", "tasks.recurred", "tasks.updated", "tasks.removed"]),
     ("@madar/files", PAGES, &["pages.created", "pages.updated", "pages.removed", "pages.style.saved", "pages.style.removed"]),
-    ("@madar/files", DISCUSSION, &["discussion.added", "discussion.removed"]),
+    ("@madar/files", COMMENTS, &["comments.added", "comments.imported", "comments.removed"]),
+    ("@madar/files", DISCUSSION, &["discussion.removed"]),
     ("@madar/files", "@madar/shares", &["shares.released", "shares.dropped"]),
     // the index: every Event that announces an entity or references
     ("@nuah/entities", TASKS, &["tasks.created", "tasks.recurred", "tasks.updated", "tasks.moved", "tasks.removed"]),
     ("@nuah/entities", PAGES, &["pages.created", "pages.updated", "pages.moved", "pages.removed", "pages.style.saved", "pages.style.removed"]),
-    ("@nuah/entities", DISCUSSION, &["discussion.added", "discussion.removed"]),
+    ("@nuah/entities", COMMENTS, &["comments.added", "comments.imported", "comments.removed"]),
+    ("@nuah/entities", DISCUSSION, &["discussion.removed"]),
     ("@nuah/entities", "@madar/shares", &["shares.released", "shares.dropped"]),
     // the history of a project: everything that happens in one
     ("@madar/audit", PROJECTS, &["projects.created", "projects.updated", "projects.deleted", "projects.shared", "projects.unshared"]),
     ("@madar/audit", TASKS, &["tasks.created", "tasks.recurred", "tasks.updated", "tasks.moved", "tasks.removed", "tasks.assigned", "tasks.completed", "tasks.label_created", "tasks.label_removed"]),
     ("@madar/audit", PAGES, &["pages.created", "pages.updated", "pages.moved", "pages.removed", "pages.style.saved", "pages.style.removed"]),
-    ("@madar/audit", DISCUSSION, &["discussion.added", "discussion.removed"]),
+    ("@madar/audit", COMMENTS, &["comments.added", "comments.removed"]),
 ];
 
 /// What a Space can switch off: the Operations that must not run before Spaces has said the feature is on there.
 pub const SPACE_GUARDED: &[(&str, &[&str])] = &[
     (TASKS, &["tasks.create", "tasks.get", "tasks.labels.create", "tasks.labels.list", "tasks.labels.remove", "tasks.list", "tasks.move", "tasks.query", "tasks.remove", "tasks.stats", "tasks.update"]),
-    (DISCUSSION, &["discussion.add", "discussion.block_counts", "discussion.list", "discussion.remove"]),
+    (DISCUSSION, &["discussion.add", "discussion.block_counts", "discussion.list", "discussion.remove", "discussion.rights"]),
     (PAGES, &["knowledge.blocks", "knowledge.blocks.delete", "knowledge.blocks.insert", "knowledge.blocks.move", "knowledge.blocks.update", "knowledge.body.pull", "knowledge.body.push", "knowledge.create", "knowledge.delete", "knowledge.get", "knowledge.list", "knowledge.move", "knowledge.presence", "knowledge.restore", "knowledge.search",
         "knowledge.set_task", "knowledge.tags", "knowledge.update", "knowledge.version", "knowledge.version_name", "knowledge.versions"]),
     ("@madar/audit", &["audit.list"]),
@@ -113,8 +118,18 @@ pub fn grants() -> BTreeMap<String, Vec<String>> {
     out
 }
 
-/// The work that stops, instead of running unchecked, when Spaces cannot say whether a feature is on.
+/// Who holds a permission no role has by itself.
+pub fn permissions() -> BTreeMap<String, Vec<String>> {
+    BTreeMap::from([
+        // who may look at a project may read what is said there
+        ("comments.read".to_string(), ["admin", "member", "viewer"].map(String::from).to_vec()),
+        ("comments.import".to_string(), vec![format!("plugin:{COMMENTS_MOVE}")]),
+    ])
+}
+
+/// The work that stops, instead of running unchecked, when Spaces cannot say whether a feature is on. An instance remembers what it was told
+/// last: a change to this list raises the revision, or the next version does not start on an older instance.
 pub fn protections() -> BTreeMap<String, Protection> {
     let operations = SPACE_GUARDED.iter().flat_map(|(_, ops)| ops.iter().map(|op| op.to_string())).collect();
-    BTreeMap::from([("space-features".to_string(), Protection { revision: 1, operations, stage: Stage::Before, providers: vec![SPACES.into()], retired: false })])
+    BTreeMap::from([("space-features".to_string(), Protection { revision: 2, operations, stage: Stage::Before, providers: vec![SPACES.into()], retired: false })])
 }

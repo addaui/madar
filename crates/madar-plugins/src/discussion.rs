@@ -1,20 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
-//! `discussion`: comments with one level of replies, and updates (a note on a task that is not an edit).
+//! `discussion`: comments on Madar's tasks and pages. The comments themselves are kept by `@nuah/comments`, which knows neither: this
+//! plugin tells it who may read and write on a task (the point `comments.item`; pages answer for themselves), and lets a project ask for
+//! its own by task, page and block.
+//!
+//! Until 0.6.0 the comments were kept here. `@madar/comments-move` hands them over when Madar starts.
 
-use crate::content::{links, richtext};
 use crate::util::*;
+use crate::content::links;
 use nuah_kernel::*;
 use serde_json::{json, Value};
 
+/// Where comments were kept until 0.6.0. Nothing is written here any more.
 pub const COMMENTS: &str = "discussion.comments";
-
-fn view(d: &Doc) -> Value {
-    let b = &d.body;
-    json!({"id": d.id, "rev": d.rev, "project": b["project"], "task": b["task"], "page": b["page"], "block": b.get("block").cloned().unwrap_or(Value::Null), "kind": b["kind"], "parent": b["parent"], "body": b["body"],
-           "author": b["author"], "author_display": b["author_display"], "at": b["at"],
-           "reply_count": b.get("reply_count").cloned().unwrap_or(json!(0)), "last_reply_at": b.get("last_reply_at").cloned().unwrap_or(Value::Null),
-           "participants": b.get("participants").cloned().unwrap_or_else(|| json!([]))})
-}
+/// How many comments, each with its answers, are handed over in one step.
+const STEP: usize = 50;
 
 /// Comments belong to a task or to a page: `("task", id)` or `("page", id)`.
 fn target(i: &Value) -> Result<(&'static str, String)> {
@@ -25,20 +24,56 @@ fn target(i: &Value) -> Result<(&'static str, String)> {
     }
 }
 
-fn check_target(tx: &mut Tx, project: &str, kind: &str, id: &str) -> Result<()> {
-    if kind == "task" {
-        tx.call("tasks.get", json!({"project": project, "id": id}))?;
-    } else {
-        tx.import("pages", "knowledge.get", json!({"project": project, "id": id}))?;
-    }
-    Ok(())
+fn kind_of(field: &str) -> &'static str {
+    if field == "task" { "tasks.task" } else { "pages.page" }
 }
 
-fn check_body(v: &Value) -> Result<()> {
-    match v {
-        Value::String(s) if !s.trim().is_empty() && s.len() <= 5000 => Ok(()),
-        Value::Object(_) if v.to_string().len() <= 100_000 => crate::content::richtext::check("body", v),
-        _ => Err(Error::invalid("body", "write some text (up to 5000 characters) or give a rich-text document")),
+/// The project the comments on a task or page belong to, as whoever keeps it says: none for one this person cannot see, one of no
+/// project, or one whose comments are switched off.
+fn project_of(tx: &mut Tx, on: &Value) -> Result<Option<String>> {
+    Ok(tx.extension_call("comments.item", json!({"on": on}))?["about"]["project"].as_str().map(String::from))
+}
+
+/// The task or page in this project, as `@nuah/comments` names it.
+fn asked(tx: &mut Tx, i: &Value) -> Result<Value> {
+    let (field, id) = target(i)?;
+    let on = json!({"type": kind_of(field), "id": id});
+    if project_of(tx, &on)?.as_deref() != i["project"].as_str() {
+        return Err(Error::not_found(field));
+    }
+    Ok(on)
+}
+
+/// What a keeper of a project's items tells `@nuah/comments` about one of them: who may do what is what they may do in the project. It is
+/// asked through an Operation of a project, so a Space that does not use comments says no here too.
+pub fn item(project: &str, field: &str, id: &Value, rights: Result<Value>) -> Result<Value> {
+    match rights {
+        Ok(r) => Ok(json!({"audience": Audience::scope("projects.members", project), "can": r["can"], "about": {"project": project, field: id}})),
+        Err(e) if matches!(e.category, Category::NotFound | Category::Denied | Category::Unsupported) || e.reason.as_deref() == Some("spaces.feature_off") => Ok(Value::Null),
+        Err(e) => Err(e),
+    }
+}
+
+/// A comment as a project sees it.
+fn view(project: &Value, c: &Value) -> Value {
+    let id = |field: &str| if text(&c["on"], "type") == kind_of(field) { c["on"]["id"].clone() } else { Value::Null };
+    let mut v = c.clone();
+    v["project"] = project.clone();
+    v["task"] = id("task");
+    v["page"] = id("page");
+    v["block"] = c["place"].clone();
+    for k in ["on", "place"] {
+        v.as_object_mut().expect("a comment").remove(k);
+    }
+    v
+}
+
+/// The reasons keep the names a project's callers know.
+fn ours(e: Error) -> Error {
+    match e.reason.as_deref() {
+        Some("comments.bad_parent") => Error::reason(Category::Invalid, "discussion.bad_parent", "Replies go to a top-level comment of the same task or page"),
+        Some("comments.not_yours") => Error::reason(Category::Denied, "discussion.not_yours", "Only the author or the project owner can remove a comment"),
+        _ => e,
     }
 }
 
@@ -62,200 +97,196 @@ impl Plugin for Discussion {
     }
     fn manifest(&self) -> Manifest {
         let pr = json!({"type":"string"});
+        let mine = json!({"type":"projects.project","id":"project"});
         manifest_stoppable(json!({
-            "id": "@madar/discussion", "version": "0.5.0", "name": "Discussion", "namespaces": ["discussion"],
+            "id": "@madar/discussion", "version": "0.6.0", "name": "Discussion", "namespaces": ["discussion"],
             "description": "Comments on tasks and pages with threads (one level of replies), and updates",
-            "provides": [{"extension_point": "timeline.source", "optional": true}, {"extension_point": "editor.element", "optional": true, "data": {"kinds": []}},
-                {"extension_point": "triggers.event", "optional": true, "data": {"events": [{"id": "discussion.added", "kind": "discussion.added", "title": "A comment is added", "icon": "comment",
-                    "fields": [{"name": "comment", "title": "Comment", "path": "text"}, {"name": "by", "title": "Written by", "path": "comment.author_display"}]}]}}],
-            "requires": {"plugins": ["@madar/projects", "@madar/tasks"], "capabilities": ["emit", "call:@madar/projects:projects.get", "call:@madar/tasks:tasks.get"]},
-            "imports": {"pages": {"plugin": "@madar/pages", "version": ">=0.1, <1", "operations": ["knowledge.get"], "optional": true}},
+            "provides": [{"extension_point": "comments.item"}, {"extension_point": "timeline.source", "optional": true}, {"extension_point": "editor.element", "optional": true, "data": {"kinds": []}}],
+            "requires": {"plugins": ["@madar/projects", "@madar/tasks", "@nuah/comments"], "extension_points": ["comments.item@^1"],
+                "capabilities": ["emit", "call:@madar/projects:projects.get",
+                    "call:@nuah/comments:comments.add", "call:@nuah/comments:comments.list", "call:@nuah/comments:comments.counts", "call:@nuah/comments:comments.remove", "call:@nuah/comments:comments.import"]},
             // comments on a block, as a margin action, when an editor is on (ADR 0094)
             "browser": {"editor.element": "index.js"},
-            "data": {"schema": schema(include_str!("../schema/discussion.json"))},
-            "events": {"discussion.added": {}, "discussion.removed": {}},
+            "data": {"schema": schema(include_str!("../schema/discussion.json")), "reads": {"tasks.tasks": ["project"]}},
+            "permissions": {"discussion.move": {"description": "Hand the comments kept here over to @nuah/comments", "default": ["plugin:@madar/comments-move"]}},
+            "events": {"discussion.removed": {}},
             "operations": {
-                "discussion.add": {"kind": "command", "description": "Write a comment or an update on a task", "permission": "projects.write", "resource": {"type":"projects.project","id":"project"},
+                "discussion.add": {"kind": "command", "description": "Write a comment or an update on a task", "permission": "projects.write", "resource": mine,
                     "reasons": {"discussion.bad_parent": "Replies go to a top-level comment of the same task"},
                     "input": {"type":"object","required":["project","body"],"properties":{"project":pr,"task":pr,"page":pr,"block":{"type":"string","minLength":1,"maxLength":40},"body":{"type":["string","object"]},"kind":{"enum":["comment","update"]},"parent":{"type":["string","null"]}},"additionalProperties":false},
                     "output": {"type":"object","required":["id","body"]}},
-                "discussion.list": {"kind": "query", "description": "The comments on a task or page; roots only with roots=true, or the replies of one thread with parent", "permission": "projects.read", "resource": {"type":"projects.project","id":"project"},
+                "discussion.list": {"kind": "query", "description": "The comments on a task or page; roots only with roots=true, or the replies of one thread with parent", "permission": "projects.read", "resource": mine,
                     "input": {"type":"object","required":["project"],"properties":{"project":pr,"task":pr,"page":pr,"block":{"type":"string","minLength":1,"maxLength":40},"roots":{"type":"boolean"},"parent":pr,"before":{"type":"integer"},"after":{"type":"string","maxLength":200,"description":"`next` of the page before"},"limit":{"type":"integer","minimum":1,"maximum":500}},"additionalProperties":false},
                     "output": {"type":"object","required":["comments"],"properties":{"comments":{"type":"array"},"next":{"type":["string","null"]}}}},
-                "discussion.block_counts": {"kind": "query", "description": "How many threads each block of a page has", "permission": "projects.read", "resource": {"type":"projects.project","id":"project"},
+                "discussion.block_counts": {"kind": "query", "description": "How many threads each block of a page has", "permission": "projects.read", "resource": mine,
                     "input": {"type":"object","required":["project","page"],"properties":{"project":pr,"page":pr},"additionalProperties":false},
                     "output": {"type":"object","required":["counts"]}},
-                "discussion.remove": {"kind": "command", "output": {"type":"object"}, "description": "Remove a comment (its author or the project's owner)", "permission": "projects.write", "resource": {"type":"projects.project","id":"project"},
+                "discussion.remove": {"kind": "command", "output": {"type":"object"}, "description": "Remove a comment (its author or the project's owner)", "permission": "projects.write", "resource": mine,
                     "reasons": {"discussion.not_yours": "Only the author or the project owner can remove a comment"},
-                    "input": {"type":"object","required":["project","id"],"properties":{"project":pr,"id":pr},"additionalProperties":false}}
-            },
-            "listeners": [{"id": "discussion.cleanup", "on": ["tasks.removed", "projects.deleted", "pages.*"], "handler": "discussion.cleanup"}]
+                    "input": {"type":"object","required":["project","id"],"properties":{"project":pr,"id":pr},"additionalProperties":false}},
+                "discussion.rights": {"kind": "query", "description": "What you may do with the comments of a project (asked before any comment is read or written)", "permission": "projects.read", "resource": mine,
+                    "input": {"type":"object","required":["project"],"properties":{"project":pr},"additionalProperties":false},
+                    "output": {"type":"object","required":["can"],"properties":{"can":{"type":"array","items":{"type":"string","enum":["write","manage"]}}}}},
+                "discussion.move": {"kind": "command", "description": "Hand some of the comments kept here over to @nuah/comments, as they are; asked again until none is left", "permission": "discussion.move",
+                    "input": {"type":"object","additionalProperties":false}, "output": {"type":"object","required":["moved","left"],"properties":{"moved":{"type":"integer"},"left":{"type":"integer"}}}}
+            }
         }), "discussion.")
     }
 
     fn bind(&self, b: &mut Bindings) {
         b.op("discussion.add", |tx, i| {
-            let project = text(&i, "project").to_string();
-            let (kind, tid) = target(&i)?;
-            check_target(tx, &project, kind, &tid)?; // the task or page must be in this project
-            check_body(&i["body"])?;
-            let block = i.get("block").cloned().unwrap_or(Value::Null);
-            if !block.is_null() && kind != "page" {
-                return Err(Error::invalid("block", "a block belongs to a page"));
-            }
-            let parent = i.get("parent").cloned().unwrap_or(Value::Null);
-            let mut root: Option<Doc> = None;
-            if let Some(pid) = parent.as_str() {
-                root = tx.get(COMMENTS, pid)?.filter(|c| text(&c.body, kind) == tid && c.body["parent"].is_null() && c.body.get("block").cloned().unwrap_or(Value::Null) == block);
-                if root.is_none() {
-                    return Err(Error::reason(Category::Invalid, "discussion.bad_parent", "Replies go to a top-level comment of the same task or page"));
+            let on = asked(tx, &i)?;
+            let mut ask = json!({"on": on, "body": i["body"], "kind": i["kind"].as_str().unwrap_or("comment"), "parent": i["parent"]});
+            if let Some(b) = i["block"].as_str() {
+                if text(&on, "type") != "pages.page" {
+                    return Err(Error::invalid("block", "a block belongs to a page"));
                 }
+                ask["place"] = json!(b);
             }
-            let me = tx.who().clone();
-            let now = tx.now();
-            let d = tx.create(COMMENTS, json!({"project": project, kind: tid, "block": block, "kind": i.get("kind").cloned().unwrap_or(json!("comment")), "parent": parent, "body": i["body"],
-                "author": me.subject, "author_display": me.display, "at": now, "reply_count": 0, "participants": []}))?;
-            if let Some(r) = root {
-                let mut rb = r.body.clone();
-                rb["reply_count"] = json!(rb["reply_count"].as_u64().unwrap_or(0) + 1);
-                rb["last_reply_at"] = json!(now);
-                let mut who_ = ids_of(&rb["participants"]);
-                if !who_.contains(&me.subject) && who_.len() < 10 {
-                    who_.push(me.subject.clone());
-                }
-                rb["participants"] = json!(who_);
-                tx.put(COMMENTS, &r.id, rb, Expect::Rev(r.rev))?;
-            }
-            let body_doc = if i["body"].is_object() { i["body"].clone() } else { Value::Null };
-            let links = richtext::refs_for("discussion.comment", &d.id, "", &body_doc);
-            tx.emit("discussion.added", Audience::scope("projects.members", &project), json!({"project": project, kind: tid, "comment": view(&d), "text": i["body"].as_str().map(String::from).unwrap_or_else(|| richtext::text_of(&i["body"])), "refs": links}))?;
+            let c = tx.call("comments.add", ask).map_err(ours)?;
             tx.metrics().inc("madar_comments_added_total", &[], 1.0);
-            Ok(view(&d))
+            Ok(view(&i["project"], &c))
         });
         b.op("discussion.list", |tx, i| {
-            let project = text(&i, "project").to_string();
-            let (kind, tid) = target(&i)?;
-            check_target(tx, &project, kind, &tid)?;
-            let limit = i.get("limit").and_then(|l| l.as_u64()).unwrap_or(200) as usize;
-            let mut q = Query::new().eq(kind, tid.as_str());
-            if i["roots"] == true {
-                q = q.eq("parent", Value::Null);
+            let mut ask = json!({"on": asked(tx, &i)?});
+            for (theirs, ours) in [("roots", "roots"), ("parent", "parent"), ("place", "block"), ("before", "before"), ("after", "after"), ("limit", "limit")] {
+                if !i[ours].is_null() {
+                    ask[theirs] = i[ours].clone();
+                }
             }
-            if let Some(p) = i.get("parent").and_then(|p| p.as_str()) {
-                q = q.eq("parent", p);
-            }
-            if let Some(b) = i.get("block").and_then(|b| b.as_str()) {
-                q = q.eq("block", b);
-            }
-            if let Some(b) = i.get("before").and_then(|b| b.as_i64()) {
-                q = q.lt("at", b);
-            }
-            let mut rows: Vec<Doc> = vec![];
-            if let Some(c) = i.get("after").and_then(|a| a.as_str()) {
-                // the rest of the moment the page before stopped in, then what came later
-                let (at, id) = cursor_of("after", c)?;
-                rows = all(tx, COMMENTS, q.clone().eq("at", at))?;
-                rows.retain(|d| d.id > id);
-                q = q.gt("at", at);
-            }
-            rows.extend(tx.query(COMMENTS, &q.asc("at").limit(limit + 1))?.items);
-            let next = if rows.len() > limit { cursor(&rows[limit - 1].body["at"], &rows[limit - 1].id) } else { Value::Null };
-            rows.truncate(limit);
-            let me = tx.who().subject.clone();
-            let manage = tx.call("projects.get", json!({"project": project}))?["can"].as_array().is_some_and(|c| c.iter().any(|x| x == "projects.manage"));
-            let rows: Vec<Value> = rows.iter().map(|d| {
-                let mut v = view(d);
-                v["can_remove"] = json!(manage || text(&d.body, "author") == me);
-                v
-            }).collect();
-            Ok(json!({"comments": rows, "next": next}))
+            let got = tx.call("comments.list", ask)?;
+            Ok(json!({"comments": got["comments"].as_array().into_iter().flatten().map(|c| view(&i["project"], c)).collect::<Vec<_>>(), "next": got["next"]}))
         });
         b.op("discussion.block_counts", |tx, i| {
-            let (project, page) = (text(&i, "project").to_string(), text(&i, "page").to_string());
-            check_target(tx, &project, "page", &page)?;
-            let rows = all(tx, COMMENTS, Query::new().eq("page", page.as_str()).eq("parent", Value::Null))?;
-            let mut counts = serde_json::Map::new();
-            for d in rows {
-                if let Some(b) = d.body.get("block").and_then(|b| b.as_str()) {
-                    let n = counts.get(b).and_then(|n| n.as_u64()).unwrap_or(0) + 1;
-                    counts.insert(b.to_string(), json!(n));
-                }
-            }
-            Ok(json!({"counts": counts}))
-        });
-        // The timeline asks every source for its newest items before a moment (ADR 0024).
-        b.provide("triggers.event", |_, _| Ok(json!({})));
-        b.provide("timeline.source", |tx, i| {
-            let (project, tt, id) = (text(&i, "project"), text(&i["target"], "type"), text(&i["target"], "id"));
-            let field = match tt { "tasks.task" => "task", "pages.page" => "page", _ => return Ok(json!({"items": []})) };
-            let before = i["before"].as_i64().unwrap_or(i64::MAX);
-            let (q, limit) = (Query::new().eq(field, id).eq("project", project).eq("parent", Value::Null), i["limit"].as_u64().unwrap_or(30) as usize);
-            let mut rows: Vec<Doc> = vec![];
-            if let Some(tie) = i["tie"].as_str() {
-                rows = all(tx, COMMENTS, q.clone().eq("at", before))?;
-                rows.retain(|d| d.id.as_str() > tie);
-            }
-            rows.extend(tx.query(COMMENTS, &q.lt("at", before).desc("at").limit(limit))?.items);
-            rows.truncate(limit);
-            Ok(json!({"items": rows.iter().map(|d| json!({"at": d.body["at"], "source": "discussion", "kind": d.body["kind"], "block": d.body.get("block").cloned().unwrap_or(Value::Null), "id": d.id, "actor": d.body["author"],
-                "actor_display": d.body["author_display"], "body": d.body["body"], "reply_count": d.body.get("reply_count").cloned().unwrap_or(json!(0)),
-                "participants": d.body.get("participants").cloned().unwrap_or_else(|| json!([]))})).collect::<Vec<_>>()}))
+            let on = asked(tx, &i)?;
+            tx.call("comments.counts", json!({"on": on}))
         });
         b.op("discussion.remove", |tx, i| {
-            let project = text(&i, "project").to_string();
-            let c = tx.get(COMMENTS, text(&i, "id"))?.filter(|c| text(&c.body, "project") == project).ok_or_else(|| Error::not_found("comment"))?;
-            let manage = tx.call("projects.get", json!({"project": project}))?["can"].as_array().is_some_and(|c| c.iter().any(|x| x == "projects.manage"));
-            if !manage && text(&c.body, "author") != tx.who().subject {
-                return Err(Error::reason(Category::Denied, "discussion.not_yours", "Only the author or the project owner can remove a comment"));
+            let gone = tx.call("comments.remove", json!({"id": i["id"]})).map_err(ours)?;
+            // one of another project is not one of this project: refusing undoes the removal
+            if project_of(tx, &gone["on"])?.as_deref() != i["project"].as_str() {
+                return Err(Error::not_found("comment"));
             }
-            for r in all(tx, COMMENTS, Query::new().eq("parent", c.id.as_str()))? {
-                drop_with(tx, &r)?;
-            }
-            if let Some(pid) = c.body["parent"].as_str() {
-                if let Some(root) = tx.get(COMMENTS, pid)? {
-                    let mut rb = root.body.clone();
-                    rb["reply_count"] = json!(rb["reply_count"].as_u64().unwrap_or(1).saturating_sub(1));
-                    tx.put(COMMENTS, &root.id, rb, Expect::Rev(root.rev))?;
-                }
-            }
-            tx.delete(COMMENTS, &c.id)?;
-            tx.emit("discussion.removed", Audience::scope("projects.members", &project), json!({"project": project, "task": c.body["task"], "page": c.body["page"], "comment": c.id,
-                "refs": richtext::refs_for("discussion.comment", &c.id, "", &Value::Null)}))?;
             Ok(json!({}))
         });
-        b.listener("discussion.cleanup", |tx, d| {
-            let (field, value) = match d.event.kind.as_str() {
-                "tasks.removed" => {
-                    let mut ids = vec![text(&d.event.data, "task").to_string()];
-                    ids.extend(ids_of(&d.event.data["subtasks"]));
-                    for id in ids {
-                        purge(tx, "task", &id)?;
-                    }
-                    return Ok(());
+        b.op("discussion.rights", |tx, i| {
+            let can = tx.call("projects.get", json!({"project": i["project"]}))?["can"].clone();
+            let may = |p: &str| can.as_array().is_some_and(|c| c.iter().any(|x| x == p));
+            let can: Vec<&str> = [("projects.write", "write"), ("projects.manage", "manage")].iter().filter(|(p, _)| may(p)).map(|(_, c)| *c).collect();
+            Ok(json!({"can": can}))
+        });
+        b.provide("comments.item", |tx, i| {
+            let on = &i["on"];
+            if text(on, "type") != "tasks.task" {
+                return Ok(Value::Null);
+            }
+            let Some(project) = tx.get("tasks.tasks", text(on, "id"))?.and_then(|d| d.body["project"].as_str().map(String::from)) else { return Ok(Value::Null) };
+            let rights = tx.call("discussion.rights", json!({"project": project}));
+            item(&project, "task", &on["id"], rights)
+        });
+        // The timeline asks every source for its newest items before a moment (ADR 0024).
+        b.provide("timeline.source", |tx, i| {
+            let on = json!({"type": i["target"]["type"], "id": i["target"]["id"]});
+            if project_of(tx, &on)?.as_deref() != i["project"].as_str() {
+                return Ok(json!({"items": []}));
+            }
+            let mut ask = json!({"on": on, "roots": true, "newest": true, "limit": i["limit"].as_u64().unwrap_or(30)});
+            for k in ["before", "tie"] {
+                if !i[k].is_null() {
+                    ask[k] = i[k].clone();
                 }
-                "pages.removed" => ("page", text(&d.event.data, "page").to_string()),
-                "projects.deleted" => ("project", text(&d.event.data, "project").to_string()),
-                _ => return Ok(()),
-            };
-            purge(tx, field, &value)
+            }
+            let got = tx.call("comments.list", ask)?;
+            Ok(json!({"items": got["comments"].as_array().into_iter().flatten().map(|c| json!({"at": c["at"], "source": "discussion", "kind": c["kind"], "block": c["place"], "id": c["id"], "actor": c["author"],
+                "actor_display": c["author_display"], "body": c["body"], "reply_count": c["reply_count"], "participants": c["participants"]})).collect::<Vec<_>>()}))
+        });
+        b.op("discussion.move", |tx, _| {
+            let mut going = tx.query(COMMENTS, &Query::new().eq("parent", Value::Null).limit(STEP))?.items;
+            for r in going.clone() {
+                going.extend(all(tx, COMMENTS, Query::new().eq("parent", r.id.as_str()))?);
+            }
+            if going.is_empty() {
+                // an answer whose comment is gone stands by itself
+                going = tx.query(COMMENTS, &Query::new().limit(STEP))?.items;
+                going.iter_mut().for_each(|d| d.body["parent"] = Value::Null);
+            }
+            let as_told: Vec<Value> = going.iter().map(handed_over).collect::<Result<_>>()?;
+            for some in as_told.chunks(1000) {
+                tx.call("comments.import", json!({"comments": some}))?;
+            }
+            for (d, c) in going.iter().zip(&as_told) {
+                tx.delete(COMMENTS, &d.id)?;
+                if d.body["body"].is_object() {
+                    // what its text shows is held by the comment in its new place from now on
+                    let to = serde_json::from_value(c["audience"].clone()).map_err(|e| Error::internal(e.to_string()))?;
+                    tx.emit("discussion.removed", to, json!({"project": d.body["project"], "comment": d.id, "cascade": true, "refs": {"from": {"type": "discussion.comment", "id": d.id}, "title": "", "to": []}}))?;
+                }
+            }
+            Ok(json!({"moved": going.len(), "left": tx.count(COMMENTS, &[])?}))
         });
     }
 }
 
-fn purge(tx: &mut Tx, field: &str, value: &str) -> Result<()> {
-    for c in all(tx, COMMENTS, Query::new().eq(field, value))? {
-        drop_with(tx, &c)?;
+/// A comment kept here, as `@nuah/comments` takes it.
+fn handed_over(d: &Doc) -> Result<Value> {
+    let b = &d.body;
+    let (field, id) = target(b).map_err(|_| Error::internal(format!("the comment {} is on nothing", d.id)))?;
+    let project = text(b, "project");
+    let mut c = json!({"id": d.id, "on": {"type": kind_of(field), "id": id}, "place": b["block"], "about": {"project": project, field: id}, "audience": Audience::scope("projects.members", project)});
+    for k in ["kind", "parent", "body", "author", "author_display", "at", "reply_count", "last_reply_at", "participants"] {
+        if !b[k].is_null() {
+            c[k] = b[k].clone();
+        }
     }
-    Ok(())
+    Ok(c)
 }
 
-/// A comment goes because what it belongs to does. What it referred to is let go of too.
-fn drop_with(tx: &mut Tx, c: &Doc) -> Result<()> {
-    tx.delete(COMMENTS, &c.id)?;
-    if c.body["body"].is_object() {
-        let project = text(&c.body, "project");
-        tx.emit("discussion.removed", Audience::scope("projects.members", project), json!({"project": project, "task": c.body["task"], "page": c.body["page"], "comment": c.id, "cascade": true,
-            "refs": richtext::refs_for("discussion.comment", &c.id, "", &Value::Null)}))?;
+/// Hands the comments Madar kept until 0.6.0 over to `@nuah/comments` when Madar starts, before anyone can open it. It has nothing to do
+/// afterwards, and goes once no older instance is left to bring up to date.
+pub struct CommentsMove;
+
+struct Moving(String);
+impl Service for Moving {
+    fn stop(self: Box<Self>) {}
+    fn health_probe(&self) -> Option<HealthProbe> {
+        let why = self.0.clone();
+        Some(std::sync::Arc::new(move || (false, why.clone())))
     }
-    Ok(())
+}
+
+impl Plugin for CommentsMove {
+    fn manifest(&self) -> Manifest {
+        manifest(json!({
+            "id": "@madar/comments-move", "version": "0.1.0", "name": "Comments of older versions", "namespaces": ["comments-move"],
+            "description": "Brings the comments of an older Madar to where they are kept now",
+            "requires": {"capabilities": ["serve"]},
+            "imports": {"older": {"plugin": "@madar/discussion", "version": ">=0.6, <1", "operations": ["discussion.move"], "optional": true}}
+        }))
+    }
+    fn serve(&self, ctx: ServiceContext) -> Result<Option<Box<dyn Service>>> {
+        if !ctx.core.plugin_ids().iter().any(|p| p == "@madar/discussion") {
+            return Ok(None);
+        }
+        let mut moved = 0;
+        loop {
+            match ctx.core.call_as_self("discussion.move", json!({})) {
+                Ok(r) => {
+                    moved += r["moved"].as_u64().unwrap_or(0);
+                    if r["left"] == 0 {
+                        break;
+                    }
+                }
+                // what was not handed over is still where it was, and the next start goes on
+                Err(e) => {
+                    let why = format!("the comments of an older version were not all moved: {}", e.message);
+                    ctx.core.log(telemetry::Level::Error, "@madar/comments-move", "comments.move_failed", json!({"moved": moved, "error": e.message}));
+                    return Ok(Some(Box::new(Moving(why))));
+                }
+            }
+        }
+        if moved > 0 {
+            ctx.core.log(telemetry::Level::Info, "@madar/comments-move", "comments.moved", json!({"moved": moved}));
+        }
+        Ok(None)
+    }
 }

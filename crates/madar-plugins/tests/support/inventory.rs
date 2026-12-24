@@ -174,12 +174,20 @@ impl Store {
                 "priority": b["priority"], "due": b["due"], "parent": self.named("tasks.tasks", &b["parent"], "title"), "labels": b["labels"].as_array().unwrap().iter().map(|l| self.named("tasks.labels", l, "name")).collect::<Vec<_>>(),
                 "custom": b["custom"], "done": !b["completed_at"].is_null(), "repeat": b["repeat"], "description": self.read_json(&b["description"]).0}))
         }).collect()));
-        let mut comments: Vec<(&str, &Row)> = self.live("discussion.comments").collect();
+        // kept by Madar itself until 0.6.0, by the plugin for comments on anything since: a person sees the same either way
+        let mut comments: Vec<(&str, &Row)> = self.live("discussion.comments").chain(self.live("comments.comments")).collect();
         comments.sort_by_key(|(id, r)| (r.body["at"].as_i64(), id.to_string()));
         f.insert("comments".into(), Value::Array(comments.iter().enumerate().map(|(n, (_, r))| {
             let b = &r.body;
-            json!({"on": if b["task"].is_string() { self.named("tasks.tasks", &b["task"], "title") } else { self.named("pages.pages", &b["page"], "title") }, "text": b["body"], "author": self.person(&b["author"]), "same_moment_as_the_one_before": n > 0 && comments[n - 1].1.body["at"] == b["at"],
-                "answers": self.named("discussion.comments", &b["parent"], "body"), "replies": b["reply_count"], "block": b["block"]})
+            let (kind, on) = match b["on"].as_str().and_then(|o| o.split_once(':')) {
+                Some((kind, id)) => (kind.to_string(), json!(id)),
+                None if b["task"].is_string() => ("tasks.task".into(), b["task"].clone()),
+                None => ("pages.page".into(), b["page"].clone()),
+            };
+            let answers = self.named(if b["on"].is_null() { "discussion.comments" } else { "comments.comments" }, &b["parent"], "body");
+            let block = if b["on"].is_null() { &b["block"] } else { &b["place"] };
+            json!({"on": if kind == "tasks.task" { self.named("tasks.tasks", &on, "title") } else { self.named("pages.pages", &on, "title") }, "text": b["body"], "author": self.person(&b["author"]), "same_moment_as_the_one_before": n > 0 && comments[n - 1].1.body["at"] == b["at"],
+                "answers": answers, "replies": b["reply_count"], "block": block})
         }).collect()));
         f.insert("pages".into(), by(self.live("pages.pages").map(|(id, r)| {
             let b = &r.body;
@@ -227,8 +235,11 @@ impl Store {
         f.insert("history".into(), json!(audit));
         // what was deleted stays known as deleted: how many of each kind
         let mut gone: BTreeMap<&str, u64> = BTreeMap::new();
-        for ((c, _), r) in &self.docs {
-            if r.deleted && ["projects.", "spaces.", "tasks.tasks", "pages.pages", "discussion.", "files.files", "files-db.", "shares.shares"].iter().any(|p| c.starts_with(p)) {
+        for ((c, id), r) in &self.docs {
+            // a comment that was handed over is not a comment that was removed
+            let moved = c == "discussion.comments" && self.docs.keys().any(|(c, i)| c == "comments.comments" && i == id);
+            let c = if c == "discussion.comments" { "comments.comments" } else { c.as_str() };
+            if r.deleted && !moved && ["projects.", "spaces.", "tasks.tasks", "pages.pages", "comments.", "files.files", "files-db.", "shares.shares"].iter().any(|p| c.starts_with(p)) {
                 *gone.entry(c).or_default() += 1;
             }
         }

@@ -2,7 +2,9 @@
   "about": "Written by the Rust test `the_declared_events_match_the_golden_file_the_face_tests_read`; do not edit by hand.",
   "events": [
     "appearance.changed",
-    "discussion.added",
+    "comments.added",
+    "comments.imported",
+    "comments.removed",
     "discussion.removed",
     "inbox.received",
     "pages.created",

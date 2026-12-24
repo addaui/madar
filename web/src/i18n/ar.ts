@@ -825,7 +825,7 @@ export const ar: Record<keyof typeof en, string> = {
   "do_tasks.completed": "انتهت مهمة",
   "do_tasks.assigned": "أُسندت إليّ مهمة",
   "do_pages.created": "أُنشئت صفحة",
-  "do_discussion.added": "أُضيف تعليق",
+  "do_comments.added": "أُضيف تعليق",
   "do_field_text": "الكلمات",
   "do_field_title": "العنوان",
   "do_field_project": "المشروع",

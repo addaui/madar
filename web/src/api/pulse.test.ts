@@ -26,7 +26,8 @@ import { resolve } from "node:path";
 describe("every event a plugin declares makes some reads stale", () => {
   const events: string[] = JSON.parse(readFileSync(resolve(__dirname, "../../../fixtures/events.json"), "utf8")).events;
   /** Events that no cached read depends on. Listed here so that is a decision, not an omission. */
-  const NO_READS: string[] = [];
+  // comments of an older version moving to their new place while Madar starts: nobody has a page open yet
+  const NO_READS: string[] = ["discussion.removed"];
   it("has an entry for each, or says why not", () => {
     const missing = events.filter((e) => !NO_READS.includes(e) && affectedBy(e).length === 0);
     expect(missing, `events with no entry in AFFECTS (api/pulse.ts): ${missing.join(", ")}`).toEqual([]);
@@ -35,7 +36,7 @@ describe("every event a plugin declares makes some reads stale", () => {
     expect(NO_READS.filter((e) => !events.includes(e) || affectedBy(e).length > 0)).toEqual([]);
   });
   it("makes the reads that show the changed thing stale", () => {
-    for (const e of events) {
+    for (const e of events.filter((e) => !NO_READS.includes(e))) {
       const owner = e.split(".")[0]!;
       const ops = affectedBy(e);
       // an event refreshes at least the reads of its own plugin (pages.style.* refreshes the styles read)

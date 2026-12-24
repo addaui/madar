@@ -24,7 +24,7 @@ impl Plugin for Audit {
     }
     fn manifest(&self) -> Manifest {
         manifest_stoppable(json!({
-            "id": "@madar/audit", "version": "0.3.0", "name": "Audit", "namespaces": ["audit"],
+            "id": "@madar/audit", "version": "0.3.1", "name": "Audit", "namespaces": ["audit"],
             "description": "A history of everything that happened in a project, for its owners",
             "requires": {"plugins": ["@madar/projects"]},
             "provides": [{"extension_point": "timeline.source", "optional": true}],
@@ -34,7 +34,7 @@ impl Plugin for Audit {
                     "input": {"type":"object","required":["project"],"properties":{"project":{"type":"string"},"limit":{"type":"integer","minimum":1,"maximum":500},"after":{"type":"integer","minimum":0}},"additionalProperties":false},
                     "output": crate::schemas::audit()}
             },
-            "listeners": [{"id": "audit.record", "on": ["projects.*", "tasks.*", "discussion.*", "pages.*"], "handler": "audit.record"}]
+            "listeners": [{"id": "audit.record", "on": ["projects.*", "tasks.*", "comments.added", "comments.removed", "pages.*"], "handler": "audit.record"}]
         }), "audit.")
     }
     fn bind(&self, b: &mut Bindings) {
@@ -55,7 +55,7 @@ impl Plugin for Audit {
             let mut items: Vec<Value> = all(tx, ENTRIES, Query::new().eq("project", project).lte("at", before))?.iter().filter(|d| {
                 let t = &d.body["data"][field];
                 (t.as_str() == Some(id) || t["id"].as_str() == Some(id)) && (d.body["at"].as_i64().unwrap_or(0) < before || tie.is_some_and(|t| d.id.as_str() > t))
-                    && !text(&d.body, "kind").starts_with("discussion.") // comments are shown as themselves
+                    && !["discussion.", "comments."].iter().any(|n| text(&d.body, "kind").starts_with(n)) // comments are shown as themselves
             }).map(|d| json!({"at": d.body["at"], "source": "audit", "kind": d.body["kind"], "id": d.id, "actor": d.body["actor"], "data": d.body["data"]})).collect();
             items.sort_by(|a, b| b["at"].as_i64().cmp(&a["at"].as_i64()).then_with(|| text(a, "id").cmp(text(b, "id"))));
             items.truncate(i["limit"].as_u64().unwrap_or(30) as usize);
@@ -223,7 +223,7 @@ impl Plugin for NotifyInbox {
     }
     fn manifest(&self) -> Manifest {
         manifest(json!({
-            "id": "@madar/notify-inbox", "version": "0.4.0", "name": "Inbox", "namespaces": ["inbox"],
+            "id": "@madar/notify-inbox", "version": "0.4.1", "name": "Inbox", "namespaces": ["inbox"],
             "description": "Keeps messages for each person to read in the app",
             "requires": {"extension_points": ["notify.channel@^1"], "capabilities": ["emit"]},
             "provides": [{"extension_point": "notify.channel"}],

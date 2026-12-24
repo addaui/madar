@@ -54,8 +54,8 @@ fn the_written_permissions_are_the_ones_the_plugins_ask_for() {
     let not_given = |who: &str, grant: &str| -> bool {
         let name = grant.rsplit(':').next().unwrap();
         match who {
-            // only the removal of a page matters to its comments
-            "@madar/discussion" => grant.starts_with("event:@madar/pages:"),
+            // it hears of everything that can be commented on; only a task or a page that is gone matters
+            "@nuah/comments" => grant.starts_with("event:"),
             // these Events carry no references, so they cannot say where a file is used
             "@madar/files" => ["tasks.assigned", "tasks.completed", "tasks.label_created", "tasks.label_removed", "tasks.moved", "pages.moved"].contains(&name),
             // these Events announce no entity and no references
@@ -286,7 +286,7 @@ fn a_repeated_request_is_answered_again_only_while_the_person_still_may_also_aft
 fn a_permission_taken_away_holds_from_the_next_start_and_the_rest_goes_on() {
     let mut p = profile_test(&[]);
     p.grants.get_mut("@madar/shares").unwrap().retain(|g| !g.contains("fonts.families"));
-    p.grants.get_mut("@madar/discussion").unwrap().retain(|g| !g.contains("knowledge.get"));
+    p.grants.get_mut("@madar/pages").unwrap().retain(|g| !g.contains("discussion.rights"));
     let c = start(p, vec![]).unwrap_or_else(|p| panic!("{p:#?}"));
     let al = who("alice");
     let pr = id(&call(&c, &al, "projects.create", json!({"name": "Home"})).unwrap());
@@ -294,7 +294,7 @@ fn a_permission_taken_away_holds_from_the_next_start_and_the_rest_goes_on() {
     let pg = id(&call(&c, &al, "knowledge.create", json!({"project": pr, "title": "Notes"})).unwrap());
     call(&c, &al, "discussion.add", json!({"project": pr, "task": t, "body": "hello"})).unwrap();
     let e = call(&c, &al, "discussion.add", json!({"project": pr, "page": pg, "body": "hello"})).unwrap_err();
-    assert!([Category::Denied, Category::Unsupported].contains(&e.category), "{e}");
+    assert_eq!(e.category, Category::NotFound, "{e}");
     call(&c, &Identity::new("root", "root", &["member", "admin"]), "shares.acknowledge", json!({})).unwrap();
     let s = call(&c, &al, "shares.create_page", json!({"page": pg, "project": pr, "audience": "anyone", "mode": "live"})).unwrap();
     let open = c.call(CallRequest { credential: None, op: "shares.open".into(), input: json!({"id": s["id"]}), key: None, contract: None }).unwrap().output;
@@ -328,7 +328,44 @@ fn without_pages_tasks_are_still_discussed_and_a_page_is_not() {
     let pr = id(&call(&c, &al, "projects.create", json!({"name": "Home"})).unwrap());
     let t = id(&call(&c, &al, "tasks.create", json!({"project": pr, "title": "x"})).unwrap());
     call(&c, &al, "discussion.add", json!({"project": pr, "task": t, "body": "hello"})).unwrap();
-    assert_eq!(call(&c, &al, "discussion.add", json!({"project": pr, "page": "p1", "body": "hello"})).unwrap_err().reason.as_deref(), Some("kernel.import_unavailable"));
+    assert_eq!(call(&c, &al, "discussion.add", json!({"project": pr, "page": "p1", "body": "hello"})).unwrap_err().category, Category::NotFound);
+}
+
+/// The plugin that keeps the comments can be asked directly too, and says no more there than the project would.
+#[test]
+fn asking_for_comments_directly_opens_nothing_a_project_keeps_shut() {
+    let w = World::plain(&folder().join("madar.db").display().to_string(), &[]);
+    let (al, bo, eve) = (who("alice"), who("bob"), who("eve"));
+    let space = id(&w.ok(&al, "spaces.create", json!({"name": "Office"})));
+    let p = id(&w.ok(&al, "projects.create", json!({"name": "Zebra", "space": space})));
+    w.ok(&al, "projects.share", json!({"project": p, "subject": "bob", "level": "viewer"}));
+    let t = id(&w.ok(&al, "tasks.create", json!({"project": p, "title": "x"})));
+    let pg = id(&w.ok(&al, "knowledge.create", json!({"project": p, "title": "Notes"})));
+    let mine = id(&w.ok(&al, "pages.create", json!({"title": "Diary"})));
+    let refused = |who: &Identity, op: &str, i: Value| w.call(who, op, i).unwrap_err().category;
+    for on in [json!({"type": "tasks.task", "id": t}), json!({"type": "pages.page", "id": pg})] {
+        let c = id(&w.ok(&al, "comments.add", json!({"on": on, "body": "hello"})));
+        assert!(w.ok(&bo, "comments.list", json!({"on": on})).to_string().contains("hello"), "who may look reads along");
+        assert_eq!(refused(&bo, "comments.add", json!({"on": on, "body": "no"})), Category::Denied);
+        assert_eq!(refused(&bo, "comments.remove", json!({"id": c})), Category::Denied);
+        for (op, i) in [("comments.list", json!({"on": on})), ("comments.counts", json!({"on": on})), ("comments.add", json!({"on": on, "body": "x"})), ("comments.remove", json!({"id": c}))] {
+            assert_eq!(refused(&eve, op, i), Category::NotFound, "{op}");
+        }
+        assert_eq!(refused(&al, "comments.import", json!({"comments": []})), Category::Denied);
+        assert_eq!(refused(&al, "discussion.move", json!({})), Category::Denied);
+    }
+    assert_eq!(refused(&al, "comments.add", json!({"on": {"type": "pages.page", "id": mine}, "body": "x"})), Category::NotFound, "your own pages have none");
+    // a comment of one project is not removed through another
+    let other = id(&w.ok(&al, "projects.create", json!({"name": "Other"})));
+    let c = id(&w.ok(&al, "discussion.add", json!({"project": p, "task": t, "body": "stays"})));
+    assert_eq!(refused(&al, "discussion.remove", json!({"project": other, "id": c})), Category::NotFound);
+    assert!(w.ok(&al, "discussion.list", json!({"project": p, "task": t})).to_string().contains("stays"));
+    // a Space without comments has none by the side door either
+    w.ok(&al, "spaces.set_features", json!({"space": space, "features": ["@madar/tasks", "@madar/pages"]}));
+    for on in [json!({"type": "tasks.task", "id": t}), json!({"type": "pages.page", "id": pg})] {
+        assert_eq!(refused(&al, "comments.list", json!({"on": on})), Category::NotFound);
+        assert_eq!(refused(&al, "comments.add", json!({"on": on, "body": "x"})), Category::NotFound);
+    }
 }
 
 // ---- people who have nothing to do with each other -------------------------------------------------

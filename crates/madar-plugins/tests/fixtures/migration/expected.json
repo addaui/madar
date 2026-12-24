@@ -48,7 +48,7 @@
   }
  ],
  "deleted": {
-  "discussion.comments": 1,
+  "comments.comments": 1,
   "files-db.blobs": 1,
   "files.files": 1,
   "pages.pages": 1,
@@ -93,9 +93,9 @@
   }
  },
  "history": {
-  "discussion.added by alice in Alpha": 2,
-  "discussion.added by bob in Alpha": 4,
-  "discussion.removed by bob in Alpha": 1,
+  "comments.added by alice in Alpha": 2,
+  "comments.added by bob in Alpha": 4,
+  "comments.removed by bob in Alpha": 1,
   "pages.created by alice in Alpha": 2,
   "pages.created by bob in Alpha": 1,
   "pages.created by dave in Beta": 1,

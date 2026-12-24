@@ -168,7 +168,7 @@ impl Plugin for Files {
     }
     fn manifest(&self) -> Manifest {
         manifest(json!({
-            "id": "@madar/files", "version": "0.2.0", "name": "Files", "namespaces": ["files"],
+            "id": "@madar/files", "version": "0.2.1", "name": "Files", "namespaces": ["files"],
             "description": "Uploaded images, PDFs and text files, kept by whichever plugin provides files.store",
             "requires": {"plugins": ["@madar/projects"], "capabilities": ["call:@madar/projects:projects.get"], "extension_points": ["files.store"]},
             // its elements, when an editor is on (ADR 0094)
@@ -183,7 +183,7 @@ impl Plugin for Files {
                     "description": "A file that nothing shows any more is out of sight at once. Its contents are deleted for good after this many days."},
                 "never_purge": {"type": "boolean", "default": false, "title": "Never delete files for good", "x-tier": "owner", "x-apply": "live",
                     "description": "Keep the contents of every file, whatever is removed. Turn this on while moving or restoring this instance."}}},
-            "listeners": [{"id": "files.track", "on": ["pages.*", "tasks.*", "discussion.*"], "handler": "files.track"},
+            "listeners": [{"id": "files.track", "on": ["pages.*", "tasks.*", "comments.*", "discussion.removed"], "handler": "files.track"},
                            {"id": "files.releases", "on": ["shares.released", "shares.dropped"], "handler": "files.releases"},
                            {"id": "files.project_gone", "on": ["projects.deleted"], "handler": "files.project_gone"}],
             "operations": {

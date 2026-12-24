@@ -5,7 +5,7 @@ const AFFECTS: [prefix: string, ops: string[]][] = [
   ["pages.style", ["pages.styles"]],
   ["pages.", ["pages.", "knowledge.", "refs.", "search."]],
   ["knowledge.", ["knowledge.", "refs."]],
-  ["discussion.", ["discussion.", "timeline.", "inbox."]],
+  ["comments.", ["comments.", "discussion.", "timeline.", "inbox."]],
   ["inbox.", ["inbox."]],
   ["prefs.", ["prefs."]],
   ["appearance.", ["appearance."]],

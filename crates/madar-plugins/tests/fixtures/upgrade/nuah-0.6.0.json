@@ -1,0 +1,447 @@
+{
+ "name": "server",
+ "contract": "a7407f271e8e3bb2",
+ "plugins": {
+  "@madar/audit": {
+   "enabled": true,
+   "grants": [
+    "event:@madar/projects:projects.created",
+    "event:@madar/projects:projects.updated",
+    "event:@madar/projects:projects.deleted",
+    "event:@madar/projects:projects.shared",
+    "event:@madar/projects:projects.unshared",
+    "event:@madar/tasks:tasks.created",
+    "event:@madar/tasks:tasks.recurred",
+    "event:@madar/tasks:tasks.updated",
+    "event:@madar/tasks:tasks.moved",
+    "event:@madar/tasks:tasks.removed",
+    "event:@madar/tasks:tasks.assigned",
+    "event:@madar/tasks:tasks.completed",
+    "event:@madar/tasks:tasks.label_created",
+    "event:@madar/tasks:tasks.label_removed",
+    "event:@madar/pages:pages.created",
+    "event:@madar/pages:pages.updated",
+    "event:@madar/pages:pages.moved",
+    "event:@madar/pages:pages.removed",
+    "event:@madar/pages:pages.style.saved",
+    "event:@madar/pages:pages.style.removed",
+    "event:@madar/discussion:discussion.added",
+    "event:@madar/discussion:discussion.removed"
+   ]
+  },
+  "@madar/discussion": {
+   "enabled": true,
+   "grants": [
+    "emit",
+    "call:@madar/projects:projects.get",
+    "call:@madar/tasks:tasks.get",
+    "call:@madar/pages:knowledge.get",
+    "event:@madar/projects:projects.deleted",
+    "event:@madar/tasks:tasks.removed",
+    "event:@madar/pages:pages.removed"
+   ]
+  },
+  "@madar/export": {
+   "enabled": true,
+   "grants": [
+    "call:@madar/projects:projects.get",
+    "call:@madar/tasks:tasks.list",
+    "call:@madar/tasks:tasks.labels.list",
+    "call:@madar/discussion:discussion.list"
+   ]
+  },
+  "@madar/files": {
+   "enabled": true,
+   "grants": [
+    "call:@madar/projects:projects.get",
+    "event:@madar/projects:projects.deleted",
+    "event:@madar/tasks:tasks.created",
+    "event:@madar/tasks:tasks.recurred",
+    "event:@madar/tasks:tasks.updated",
+    "event:@madar/tasks:tasks.removed",
+    "event:@madar/pages:pages.created",
+    "event:@madar/pages:pages.updated",
+    "event:@madar/pages:pages.removed",
+    "event:@madar/pages:pages.style.saved",
+    "event:@madar/pages:pages.style.removed",
+    "event:@madar/discussion:discussion.added",
+    "event:@madar/discussion:discussion.removed",
+    "event:@madar/shares:shares.released",
+    "event:@madar/shares:shares.dropped"
+   ]
+  },
+  "@madar/files-db": {
+   "enabled": true
+  },
+  "@madar/notify": {
+   "enabled": true,
+   "grants": [
+    "event:@madar/tasks:tasks.assigned",
+    "event:@madar/tasks:tasks.completed"
+   ]
+  },
+  "@madar/notify-inbox": {
+   "enabled": true,
+   "grants": [
+    "emit"
+   ]
+  },
+  "@madar/pages": {
+   "enabled": true,
+   "grants": [
+    "emit",
+    "call:@madar/projects:projects.list",
+    "call:@madar/spaces:spaces.list",
+    "call:@nuah/editor:editor.elements",
+    "event:@madar/projects:projects.deleted"
+   ]
+  },
+  "@madar/projects": {
+   "enabled": true,
+   "grants": [
+    "emit"
+   ]
+  },
+  "@madar/quota": {
+   "enabled": true,
+   "settings": {
+    "max_tasks": 5000
+   }
+  },
+  "@madar/refs": {
+   "enabled": true,
+   "grants": [
+    "call:@nuah/entities:entities.backlinks"
+   ]
+  },
+  "@madar/search": {
+   "enabled": true,
+   "grants": [
+    "call:@nuah/entities:entities.search",
+    "call:@madar/projects:projects.list",
+    "call:@madar/spaces:spaces.list"
+   ]
+  },
+  "@madar/shares": {
+   "enabled": true,
+   "grants": [
+    "emit",
+    "call:@madar/pages:knowledge.get",
+    "call:@madar/pages:pages.get",
+    "call:@nuah/editor:editor.elements",
+    "call:@nuah/fonts:fonts.families",
+    "event:@madar/spaces:spaces.deleted"
+   ]
+  },
+  "@madar/spaces": {
+   "enabled": true,
+   "grants": [
+    "emit",
+    "call:@madar/projects:projects.delete",
+    "hook:before:@madar/tasks:tasks.create:reads=project;veto",
+    "hook:before:@madar/tasks:tasks.get:reads=project;veto",
+    "hook:before:@madar/tasks:tasks.labels.create:reads=project;veto",
+    "hook:before:@madar/tasks:tasks.labels.list:reads=project;veto",
+    "hook:before:@madar/tasks:tasks.labels.remove:reads=project;veto",
+    "hook:before:@madar/tasks:tasks.list:reads=project;veto",
+    "hook:before:@madar/tasks:tasks.move:reads=project;veto",
+    "hook:before:@madar/tasks:tasks.query:reads=project;veto",
+    "hook:before:@madar/tasks:tasks.remove:reads=project;veto",
+    "hook:before:@madar/tasks:tasks.stats:reads=project;veto",
+    "hook:before:@madar/tasks:tasks.update:reads=project;veto",
+    "hook:before:@madar/discussion:discussion.add:reads=project;veto",
+    "hook:before:@madar/discussion:discussion.block_counts:reads=project;veto",
+    "hook:before:@madar/discussion:discussion.list:reads=project;veto",
+    "hook:before:@madar/discussion:discussion.remove:reads=project;veto",
+    "hook:before:@madar/pages:knowledge.blocks:reads=project;veto",
+    "hook:before:@madar/pages:knowledge.blocks.delete:reads=project;veto",
+    "hook:before:@madar/pages:knowledge.blocks.insert:reads=project;veto",
+    "hook:before:@madar/pages:knowledge.blocks.move:reads=project;veto",
+    "hook:before:@madar/pages:knowledge.blocks.update:reads=project;veto",
+    "hook:before:@madar/pages:knowledge.body.pull:reads=project;veto",
+    "hook:before:@madar/pages:knowledge.body.push:reads=project;veto",
+    "hook:before:@madar/pages:knowledge.create:reads=project;veto",
+    "hook:before:@madar/pages:knowledge.delete:reads=project;veto",
+    "hook:before:@madar/pages:knowledge.get:reads=project;veto",
+    "hook:before:@madar/pages:knowledge.list:reads=project;veto",
+    "hook:before:@madar/pages:knowledge.move:reads=project;veto",
+    "hook:before:@madar/pages:knowledge.presence:reads=project;veto",
+    "hook:before:@madar/pages:knowledge.restore:reads=project;veto",
+    "hook:before:@madar/pages:knowledge.search:reads=project;veto",
+    "hook:before:@madar/pages:knowledge.set_task:reads=project;veto",
+    "hook:before:@madar/pages:knowledge.tags:reads=project;veto",
+    "hook:before:@madar/pages:knowledge.update:reads=project;veto",
+    "hook:before:@madar/pages:knowledge.version:reads=project;veto",
+    "hook:before:@madar/pages:knowledge.version_name:reads=project;veto",
+    "hook:before:@madar/pages:knowledge.versions:reads=project;veto",
+    "hook:before:@madar/audit:audit.list:reads=project;veto",
+    "hook:before:@madar/export:export.project:reads=project;veto",
+    "hook:before:@madar/timeline:timeline.feed:reads=project;veto"
+   ]
+  },
+  "@madar/task-block": {
+   "enabled": true
+  },
+  "@madar/tasks": {
+   "enabled": true,
+   "grants": [
+    "emit",
+    "call:@madar/projects:projects.get",
+    "call:@madar/projects:projects.list",
+    "call:@madar/projects:projects.members",
+    "call:@madar/spaces:spaces.list",
+    "event:@madar/projects:projects.deleted",
+    "event:@madar/projects:projects.unshared",
+    "hook:before:@madar/projects:projects.update:reads=project,statuses;veto"
+   ]
+  },
+  "@madar/timeline": {
+   "enabled": true,
+   "grants": [
+    "call:@madar/projects:projects.get"
+   ]
+  },
+  "@madar/web-react": {
+   "enabled": true
+  },
+  "@nuah/appearance": {
+   "enabled": true,
+   "grants": [
+    "emit"
+   ]
+  },
+  "@nuah/auth-password": {
+   "enabled": true,
+   "settings": {
+    "accounts": [
+     {
+      "display": "root",
+      "password_hash": "$argon2id$v=19$m=19456,t=2,p=1$bWFkZS11cA$bWFkZS11cC1oYXNoLW9mLW5vdGhpbmc",
+      "roles": [
+       "admin"
+      ],
+      "username": "root"
+     }
+    ]
+   }
+  },
+  "@nuah/clock-system": {
+   "enabled": true
+  },
+  "@nuah/console": {
+   "enabled": true,
+   "grants": [
+    "shell"
+   ]
+  },
+  "@nuah/db-sqlite": {
+   "enabled": true,
+   "settings": {
+    "path": "/data/madar.db",
+    "backup_dir": "/data/backups"
+   }
+  },
+  "@nuah/editor": {
+   "enabled": true
+  },
+  "@nuah/editor-basic": {
+   "enabled": true
+  },
+  "@nuah/emoji": {
+   "enabled": true
+  },
+  "@nuah/entities": {
+   "enabled": true,
+   "grants": [
+    "event:@madar/tasks:tasks.created",
+    "event:@madar/tasks:tasks.recurred",
+    "event:@madar/tasks:tasks.updated",
+    "event:@madar/tasks:tasks.moved",
+    "event:@madar/tasks:tasks.removed",
+    "event:@madar/pages:pages.created",
+    "event:@madar/pages:pages.updated",
+    "event:@madar/pages:pages.moved",
+    "event:@madar/pages:pages.removed",
+    "event:@madar/pages:pages.style.saved",
+    "event:@madar/pages:pages.style.removed",
+    "event:@madar/discussion:discussion.added",
+    "event:@madar/discussion:discussion.removed",
+    "event:@madar/shares:shares.released",
+    "event:@madar/shares:shares.dropped"
+   ]
+  },
+  "@nuah/excalidraw": {
+   "enabled": true
+  },
+  "@nuah/features": {
+   "enabled": true,
+   "grants": [
+    "shell"
+   ]
+  },
+  "@nuah/fonts": {
+   "enabled": true,
+   "grants": [
+    "net"
+   ]
+  },
+  "@nuah/fonts-fontshare": {
+   "enabled": true
+  },
+  "@nuah/fonts-google": {
+   "enabled": true
+  },
+  "@nuah/http": {
+   "enabled": true,
+   "grants": [
+    "serve"
+   ],
+   "settings": {
+    "face_paths": {
+     "/share": "web-react"
+    },
+    "root": "web-react"
+   }
+  },
+  "@nuah/ids-random": {
+   "enabled": true
+  },
+  "@nuah/inspect": {
+   "enabled": true,
+   "grants": [
+    "inspect"
+   ]
+  },
+  "@nuah/log-console": {
+   "enabled": true
+  },
+  "@nuah/mcp": {
+   "enabled": true
+  },
+  "@nuah/mermaid": {
+   "enabled": true
+  },
+  "@nuah/net-public": {
+   "enabled": true
+  },
+  "@nuah/notebook": {
+   "enabled": true
+  },
+  "@nuah/policy-roles": {
+   "enabled": true
+  },
+  "@nuah/prefs": {
+   "enabled": true,
+   "grants": [
+    "emit"
+   ]
+  },
+  "@nuah/python": {
+   "enabled": true
+  },
+  "@nuah/storage": {
+   "enabled": true,
+   "grants": [
+    "storage"
+   ]
+  },
+  "@nuah/theme-clay-pop": {
+   "enabled": true
+  },
+  "@nuah/theme-editorial-paper": {
+   "enabled": true
+  },
+  "@nuah/theme-elevated": {
+   "enabled": true
+  },
+  "@nuah/theme-elite-ledger": {
+   "enabled": true
+  },
+  "@nuah/theme-glass": {
+   "enabled": true
+  },
+  "@nuah/theme-glass-orbit": {
+   "enabled": true
+  },
+  "@nuah/theme-neo-brutal": {
+   "enabled": true
+  },
+  "@nuah/theme-phantom-onyx": {
+   "enabled": true
+  },
+  "@nuah/theme-shadcn": {
+   "enabled": true
+  },
+  "@nuah/theme-soft-studio": {
+   "enabled": true
+  },
+  "@nuah/theme-swiss-grid": {
+   "enabled": true
+  },
+  "@nuah/theme-terminal": {
+   "enabled": true
+  },
+  "@nuah/theme-ventablack": {
+   "enabled": true
+  }
+ },
+ "bindings": {},
+ "permissions": {},
+ "telemetry": {
+  "level": null,
+  "levels": {},
+  "trace_sample": null,
+  "queue": null
+ },
+ "reach": "this-computer",
+ "protections": {
+  "space-features": {
+   "revision": 1,
+   "operations": [
+    "tasks.create",
+    "tasks.get",
+    "tasks.labels.create",
+    "tasks.labels.list",
+    "tasks.labels.remove",
+    "tasks.list",
+    "tasks.move",
+    "tasks.query",
+    "tasks.remove",
+    "tasks.stats",
+    "tasks.update",
+    "discussion.add",
+    "discussion.block_counts",
+    "discussion.list",
+    "discussion.remove",
+    "knowledge.blocks",
+    "knowledge.blocks.delete",
+    "knowledge.blocks.insert",
+    "knowledge.blocks.move",
+    "knowledge.blocks.update",
+    "knowledge.body.pull",
+    "knowledge.body.push",
+    "knowledge.create",
+    "knowledge.delete",
+    "knowledge.get",
+    "knowledge.list",
+    "knowledge.move",
+    "knowledge.presence",
+    "knowledge.restore",
+    "knowledge.search",
+    "knowledge.set_task",
+    "knowledge.tags",
+    "knowledge.update",
+    "knowledge.version",
+    "knowledge.version_name",
+    "knowledge.versions",
+    "audit.list",
+    "export.project",
+    "timeline.feed"
+   ],
+   "stage": "before",
+   "providers": [
+    "@madar/spaces"
+   ]
+  }
+ }
+}

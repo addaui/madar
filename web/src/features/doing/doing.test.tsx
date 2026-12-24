@@ -13,7 +13,7 @@ const actions = [
 ];
 const events = [
   { id: "tasks.completed", title: "A task is finished", plugin: "@madar/tasks", fields: [{ name: "title", title: "Title" }] },
-  { id: "discussion.added", title: "A comment is added", plugin: "@madar/discussion", fields: [{ name: "comment", title: "Comment" }, { name: "by", title: "Written by" }] },
+  { id: "comments.added", title: "A comment is added", plugin: "@madar/discussion", fields: [{ name: "comment", title: "Comment" }, { name: "by", title: "Written by" }] },
 ];
 let jobs: object[] = [], rules: object[] = [], done: object[] = [], refuse = "";
 const calls: [string, Record<string, unknown>][] = [];

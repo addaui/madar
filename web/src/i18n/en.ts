@@ -823,7 +823,7 @@ export const en = {
   "do_tasks.completed": "A task is finished",
   "do_tasks.assigned": "A task is given to me",
   "do_pages.created": "A page is made",
-  "do_discussion.added": "A comment is added",
+  "do_comments.added": "A comment is added",
   "do_field_text": "Words",
   "do_field_title": "Title",
   "do_field_project": "Project",

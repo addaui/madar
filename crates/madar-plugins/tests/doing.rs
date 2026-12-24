@@ -42,7 +42,7 @@ fn everything_offered_can_be_picked_and_nothing_else_was_let_in() {
     a.sort();
     e.sort();
     assert_eq!(a, ["notify.me", "tasks.create"]);
-    assert_eq!(e, ["discussion.added", "pages.created", "tasks.assigned", "tasks.completed"]);
+    assert_eq!(e, ["comments.added", "pages.created", "tasks.assigned", "tasks.completed"]);
     let mut let_in = grants::grants()["@nuah/actions"].clone();
     let_in.sort();
     assert_eq!(let_in, ["call:@madar/notify:notify.me", "call:@madar/tasks:tasks.create"]);
@@ -79,7 +79,7 @@ fn a_rule_tells_about_a_task_a_page_and_a_comment() {
     b.w.ok(&al, "projects.share", json!({"project": p, "username": "bob", "level": "editor"}));
     b.rule(&al, "tasks.completed", json!([{"field": "title", "is": "contains", "value": "invoice"}]), "Paid: {title}");
     b.rule(&al, "pages.created", json!([]), "New page: {title}");
-    b.rule(&al, "discussion.added", json!([]), "{by} says {comment}");
+    b.rule(&al, "comments.added", json!([]), "{by} says {comment}");
     b.rule(&bo, "tasks.assigned", json!([]), "Mine: {title}");
     b.rule(&al, "tasks.assigned", json!([]), "Mine: {title}");
     for title in ["Buy milk", "Send Invoice 7"] {

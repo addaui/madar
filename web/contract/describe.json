@@ -1,5 +1,5 @@
 {
-  "contract": "355d8b33b0cdc196",
+  "contract": "227722b65ba76d67",
   "operations": {
     "actions.check": {
       "allowed": true,
@@ -1052,6 +1052,620 @@
       "resource": null,
       "rules": []
     },
+    "comments.add": {
+      "allowed": true,
+      "description": "Comment on an item, or answer a comment with `parent`",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "type": [
+              "string",
+              "object"
+            ]
+          },
+          "kind": {
+            "enum": [
+              "comment",
+              "update"
+            ],
+            "type": "string"
+          },
+          "on": {
+            "additionalProperties": false,
+            "description": "The item: its kind and id",
+            "properties": {
+              "id": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "type": {
+                "maxLength": 80,
+                "minLength": 3,
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "id"
+            ],
+            "type": "object"
+          },
+          "parent": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "place": {
+            "description": "A part of the item, for example one block of a page",
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "on",
+          "body"
+        ],
+        "type": "object"
+      },
+      "kind": "command",
+      "output": {
+        "properties": {
+          "at": {
+            "type": "integer"
+          },
+          "author": {
+            "type": "string"
+          },
+          "author_display": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "body": {
+            "type": [
+              "string",
+              "object"
+            ]
+          },
+          "can_remove": {
+            "type": "boolean"
+          },
+          "id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "last_reply_at": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "on": {
+            "additionalProperties": false,
+            "description": "The item: its kind and id",
+            "properties": {
+              "id": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "type": {
+                "maxLength": 80,
+                "minLength": 3,
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "id"
+            ],
+            "type": "object"
+          },
+          "parent": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "participants": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "place": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reply_count": {
+            "type": "integer"
+          },
+          "rev": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "on",
+          "body",
+          "author",
+          "at",
+          "reply_count"
+        ],
+        "type": "object"
+      },
+      "permission": "comments.write",
+      "plugin": "@nuah/comments",
+      "public": false,
+      "reasons": {
+        "comments.bad_parent": "An answer goes to a comment of the same item that is not an answer itself",
+        "comments.read_only": "You may read the comments here, not write any"
+      },
+      "resource": null,
+      "rules": []
+    },
+    "comments.counts": {
+      "allowed": true,
+      "description": "How many comments, without their answers, each part of an item has",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "on": {
+            "additionalProperties": false,
+            "description": "The item: its kind and id",
+            "properties": {
+              "id": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "type": {
+                "maxLength": 80,
+                "minLength": 3,
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "id"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "type": "object"
+      },
+      "kind": "query",
+      "output": {
+        "properties": {
+          "counts": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "counts"
+        ],
+        "type": "object"
+      },
+      "permission": "comments.read",
+      "plugin": "@nuah/comments",
+      "public": false,
+      "reasons": {},
+      "resource": null,
+      "rules": []
+    },
+    "comments.import": {
+      "allowed": false,
+      "description": "Bring in comments written elsewhere as they are: id, writer, time and answers. One that is already here is left alone, so it is safe to repeat",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "comments": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "about": {
+                  "type": "object"
+                },
+                "at": {
+                  "type": "integer"
+                },
+                "audience": {
+                  "type": "object"
+                },
+                "author": {
+                  "type": "string"
+                },
+                "author_display": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "body": {
+                  "type": [
+                    "string",
+                    "object"
+                  ]
+                },
+                "id": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "last_reply_at": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "on": {
+                  "additionalProperties": false,
+                  "description": "The item: its kind and id",
+                  "properties": {
+                    "id": {
+                      "maxLength": 200,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "type": {
+                      "maxLength": 80,
+                      "minLength": 3,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "id"
+                  ],
+                  "type": "object"
+                },
+                "parent": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "participants": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "place": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reply_count": {
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "id",
+                "on",
+                "body",
+                "author",
+                "at",
+                "audience"
+              ],
+              "type": "object"
+            },
+            "maxItems": 2000,
+            "type": "array"
+          }
+        },
+        "required": [
+          "comments"
+        ],
+        "type": "object"
+      },
+      "kind": "command",
+      "output": {
+        "properties": {
+          "imported": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "imported"
+        ],
+        "type": "object"
+      },
+      "permission": "comments.import",
+      "plugin": "@nuah/comments",
+      "public": false,
+      "reasons": {},
+      "resource": null,
+      "rules": []
+    },
+    "comments.list": {
+      "allowed": true,
+      "description": "The comments on an item, oldest first; only those that are not answers with roots=true, or the answers to one with `parent`. Newest first with newest=true: go on with `before` (and `tie`, the last id of that moment)",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "after": {
+            "description": "`next` of the page before",
+            "maxLength": 300,
+            "type": "string"
+          },
+          "before": {
+            "type": "integer"
+          },
+          "limit": {
+            "maximum": 500,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "newest": {
+            "type": "boolean"
+          },
+          "on": {
+            "additionalProperties": false,
+            "description": "The item: its kind and id",
+            "properties": {
+              "id": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "type": {
+                "maxLength": 80,
+                "minLength": 3,
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "id"
+            ],
+            "type": "object"
+          },
+          "parent": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "place": {
+            "description": "A part of the item, for example one block of a page",
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "roots": {
+            "type": "boolean"
+          },
+          "tie": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "type": "object"
+      },
+      "kind": "query",
+      "output": {
+        "properties": {
+          "comments": {
+            "items": {
+              "properties": {
+                "at": {
+                  "type": "integer"
+                },
+                "author": {
+                  "type": "string"
+                },
+                "author_display": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "body": {
+                  "type": [
+                    "string",
+                    "object"
+                  ]
+                },
+                "can_remove": {
+                  "type": "boolean"
+                },
+                "id": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "last_reply_at": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "on": {
+                  "additionalProperties": false,
+                  "description": "The item: its kind and id",
+                  "properties": {
+                    "id": {
+                      "maxLength": 200,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "type": {
+                      "maxLength": 80,
+                      "minLength": 3,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "id"
+                  ],
+                  "type": "object"
+                },
+                "parent": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "participants": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "place": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reply_count": {
+                  "type": "integer"
+                },
+                "rev": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "id",
+                "on",
+                "body",
+                "author",
+                "at",
+                "reply_count"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "comments"
+        ],
+        "type": "object"
+      },
+      "permission": "comments.read",
+      "plugin": "@nuah/comments",
+      "public": false,
+      "reasons": {},
+      "resource": null,
+      "rules": []
+    },
+    "comments.remove": {
+      "allowed": true,
+      "description": "Remove a comment and its answers (whoever wrote it, or whoever looks after the item)",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "on": {
+            "additionalProperties": false,
+            "description": "The item: its kind and id",
+            "properties": {
+              "id": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "type": {
+                "maxLength": 80,
+                "minLength": 3,
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "id"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "kind": "command",
+      "output": {
+        "properties": {
+          "on": {
+            "additionalProperties": false,
+            "description": "The item: its kind and id",
+            "properties": {
+              "id": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "type": {
+                "maxLength": 80,
+                "minLength": 3,
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "id"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "type": "object"
+      },
+      "permission": "comments.write",
+      "plugin": "@nuah/comments",
+      "public": false,
+      "reasons": {
+        "comments.not_yours": "Only who wrote it, or who looks after the item, can remove a comment",
+        "comments.read_only": "You may read the comments here, not write any"
+      },
+      "resource": null,
+      "rules": []
+    },
     "discussion.add": {
       "allowed": true,
       "description": "Write a comment or an update on a task",
@@ -1234,6 +1848,37 @@
       },
       "rules": []
     },
+    "discussion.move": {
+      "allowed": false,
+      "description": "Hand some of the comments kept here over to @nuah/comments, as they are; asked again until none is left",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "type": "object"
+      },
+      "kind": "command",
+      "output": {
+        "properties": {
+          "left": {
+            "type": "integer"
+          },
+          "moved": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "moved",
+          "left"
+        ],
+        "type": "object"
+      },
+      "permission": "discussion.move",
+      "plugin": "@madar/discussion",
+      "public": false,
+      "reasons": {},
+      "resource": null,
+      "rules": []
+    },
     "discussion.remove": {
       "allowed": true,
       "description": "Remove a comment (its author or the project's owner)",
@@ -1263,6 +1908,53 @@
       "public": false,
       "reasons": {
         "discussion.not_yours": "Only the author or the project owner can remove a comment",
+        "spaces.feature_off": "This feature is switched off in the Space"
+      },
+      "resource": {
+        "id": "project",
+        "type": "projects.project"
+      },
+      "rules": []
+    },
+    "discussion.rights": {
+      "allowed": true,
+      "description": "What you may do with the comments of a project (asked before any comment is read or written)",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "project": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "project"
+        ],
+        "type": "object"
+      },
+      "kind": "query",
+      "output": {
+        "properties": {
+          "can": {
+            "items": {
+              "enum": [
+                "write",
+                "manage"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "can"
+        ],
+        "type": "object"
+      },
+      "permission": "projects.read",
+      "plugin": "@madar/discussion",
+      "public": false,
+      "reasons": {
         "spaces.feature_off": "This feature is switched off in the Space"
       },
       "resource": {

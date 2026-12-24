@@ -399,7 +399,7 @@ impl Plugin for Shares {
         let open_in = json!({"type":"object","properties":{"id":{"type":"string"},"subdomain":{"type":"string","maxLength":40},"page":{"type":"string"},"pin":{"type":"string","maxLength":64}},"additionalProperties":false});
         let file_in = json!({"type":"object","required":["file"],"properties":{"id":{"type":"string"},"subdomain":{"type":"string","maxLength":40},"file":{"type":"string"},"pin":{"type":"string","maxLength":64}},"additionalProperties":false});
         manifest(json!({
-            "id": "@madar/shares", "version": "0.2.0", "name": "Sharing", "namespaces": ["shares"],
+            "id": "@madar/shares", "version": "0.2.1", "name": "Sharing", "namespaces": ["shares"],
             "description": "Share a page, or a Space as a website, with anyone, people with a PIN, or people with an account; pinned to a release or kept live",
             "requires": {"plugins": ["@madar/pages", "@madar/spaces", "@madar/files"], "capabilities": ["emit", "call:@madar/pages:knowledge.get", "call:@madar/pages:pages.get"], "extension_points": ["files.store"]},
             "imports": {"editor": {"plugin": "@nuah/editor", "version": ">=0.1, <1", "operations": ["editor.elements"], "optional": true}, "fonts": {"plugin": "@nuah/fonts", "version": ">=0.1, <1", "operations": ["fonts.families"], "optional": true}},

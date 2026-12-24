@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "collections": {
     "pages.pages": {
       "type": "object",
@@ -99,10 +99,10 @@
         "updated_at"
       ],
       "x-extracts": {
-        "version": 1,
+        "version": 2,
         "refs": [
           {
-            "to": "discussion.comments",
+            "to": "comments.comments",
             "as": "link"
           },
           {
@@ -224,10 +224,10 @@
         "owner"
       ],
       "x-extracts": {
-        "version": 1,
+        "version": 2,
         "refs": [
           {
-            "to": "discussion.comments",
+            "to": "comments.comments",
             "as": "link"
           },
           {

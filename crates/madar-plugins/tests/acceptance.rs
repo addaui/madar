@@ -50,7 +50,7 @@ fn a_deleted_project_leaves_nothing_behind() {
     assert!(w.public("shares.open", json!({"id": live})).is_err(), "not even for a moment");
     w.settle();
     let s = Store::open(&path);
-    for c in ["pages.pages", "pages.bodies", "pages.body_updates", "pages.versions", "pages.counters", "tasks.tasks", "tasks.labels", "tasks.counters", "discussion.comments", "audit.entries", "projects.members", "entities.entries", "entities.links", "files.uses"] {
+    for c in ["pages.pages", "pages.bodies", "pages.body_updates", "pages.versions", "pages.counters", "tasks.tasks", "tasks.labels", "tasks.counters", "comments.comments", "audit.entries", "projects.members", "entities.entries", "entities.links", "files.uses"] {
         assert_eq!(s.live(c).map(|(i, r)| format!("{i} {}", r.body)).collect::<Vec<_>>(), Vec::<String>::new(), "{c}");
     }
     assert!(w.ok(&al, "search.query", json!({"q": "words"}))["items"].as_array().unwrap().is_empty());

@@ -32,7 +32,7 @@ pub fn catalog() -> Catalog {
     let mut list: Vec<Arc<dyn Plugin>> = vec![
         Arc::new(AdapterMemory), Arc::new(AdapterSqlite), Arc::new(AdapterPostgres), Arc::new(AuthLocal), Arc::new(nuah_adapters::AuthOpen), Arc::new(AuthPassword),
         Arc::new(PolicyAllowAll), Arc::new(PolicyRoles), Arc::new(StdClock), Arc::new(StdIds),
-        Arc::new(projects::Projects), Arc::new(tasks::Tasks), Arc::new(discussion::Discussion),
+        Arc::new(projects::Projects), Arc::new(tasks::Tasks), Arc::new(discussion::Discussion), Arc::new(discussion::CommentsMove), Arc::new(nuah_comments::Comments),
         Arc::new(small::Audit), Arc::new(small::Quota), Arc::new(nuah_prefs::Prefs), Arc::new(nuah_appearance::Appearance), Arc::new(nuah_metric_prometheus::MetricPrometheus), Arc::new(LogConsole), Arc::new(LogFile), Arc::new(small::Export),
         Arc::new(small::Notify), Arc::new(small::NotifyInbox),
         Arc::new(nuah_actions::Actions), Arc::new(nuah_schedule::Schedule), Arc::new(nuah_triggers::Triggers),
@@ -48,7 +48,7 @@ pub fn catalog() -> Catalog {
     Catalog(list)
 }
 
-const FEATURES: [&str; 31] = ["@nuah/mcp", "@nuah/entities", "@madar/projects", "@madar/tasks", "@madar/discussion", "@madar/audit", "@madar/quota", "@nuah/prefs", "@madar/export", "@madar/notify", "@madar/notify-inbox", "@nuah/appearance", "@nuah/editor", "@nuah/editor-basic", "@nuah/mermaid", "@nuah/excalidraw", "@nuah/notebook", "@nuah/python", "@madar/refs", "@madar/pages", "@madar/timeline", "@madar/spaces", "@madar/shares", "@madar/search", "@madar/files", "@madar/files-db", "@nuah/emoji", "@madar/task-block", "@nuah/actions", "@nuah/schedule", "@nuah/triggers"];
+const FEATURES: [&str; 33] = ["@nuah/mcp", "@nuah/entities", "@madar/projects", "@madar/tasks", "@madar/discussion", "@nuah/comments", "@madar/comments-move", "@madar/audit", "@madar/quota", "@nuah/prefs", "@madar/export", "@madar/notify", "@madar/notify-inbox", "@nuah/appearance", "@nuah/editor", "@nuah/editor-basic", "@nuah/mermaid", "@nuah/excalidraw", "@nuah/notebook", "@nuah/python", "@madar/refs", "@madar/pages", "@madar/timeline", "@madar/spaces", "@madar/shares", "@madar/search", "@madar/files", "@madar/files-db", "@nuah/emoji", "@madar/task-block", "@nuah/actions", "@nuah/schedule", "@nuah/triggers"];
 
 fn base_profile(name: &str, adapters: &[&str]) -> Profile {
     let mut enabled: Vec<String> = adapters.iter().map(|s| s.to_string()).collect();
@@ -60,6 +60,7 @@ fn base_profile(name: &str, adapters: &[&str]) -> Profile {
     let mut p = Profile { name: name.into(), enabled, ..Default::default() };
     p.grants = grants::grants();
     p.protections = grants::protections();
+    p.permissions = grants::permissions();
     p
 }
 

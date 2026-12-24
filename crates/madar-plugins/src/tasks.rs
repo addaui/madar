@@ -190,7 +190,7 @@ impl Plugin for Tasks {
         let date = json!({"type":["string","null"]});
         let proj = json!({"type":"string"});
         manifest_stoppable(json!({
-            "id": "@madar/tasks", "version": "0.5.0", "name": "Tasks", "namespaces": ["tasks"],
+            "id": "@madar/tasks", "version": "0.5.1", "name": "Tasks", "namespaces": ["tasks"],
             "provides": [{"extension_point": "prefs.item", "optional": true}, {"extension_point": "appearance.items", "optional": true},
                 {"extension_point": "actions.action", "optional": true, "operations": ["tasks.create"], "data": {"actions": [{"id": "tasks.create", "operation": "tasks.create", "title": "Add a task", "icon": "task", "fields": [
                     {"name": "title", "title": "Title", "type": "text", "required": true},

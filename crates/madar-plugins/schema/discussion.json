@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "collections": {
     "discussion.comments": {
       "type": "object",
@@ -45,6 +45,7 @@
             "string",
             "null"
           ],
+          "index": true,
           "x-ref": {
             "to": "discussion.comments",
             "as": "part_of"
@@ -84,10 +85,10 @@
         "participants"
       ],
       "x-extracts": {
-        "version": 1,
+        "version": 2,
         "refs": [
           {
-            "to": "discussion.comments",
+            "to": "comments.comments",
             "as": "link"
           },
           {

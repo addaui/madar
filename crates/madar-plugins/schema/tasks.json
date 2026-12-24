@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "collections": {
     "tasks.tasks": {
       "type": "object",
@@ -121,10 +121,10 @@
         "number"
       ],
       "x-extracts": {
-        "version": 1,
+        "version": 2,
         "refs": [
           {
-            "to": "discussion.comments",
+            "to": "comments.comments",
             "as": "link"
           },
           {

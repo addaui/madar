@@ -217,7 +217,7 @@ pub mod links {
     /// Where items of a kind are kept. Of a kind nobody here keeps there is no document to point at.
     fn kept(kind: &str) -> Option<&'static str> {
         Some(match kind {
-            "discussion.comment" => "discussion.comments",
+            "comments.comment" | "discussion.comment" => "comments.comments",
             "files.file" => "files.files",
             "pages.page" => "pages.pages",
             "pages.style" => "pages.styles",
@@ -272,7 +272,7 @@ pub mod links {
     pub fn of_event(about: &str, v: &Value, out: &mut Vec<Reference>) {
         of_text(v, out);
         let own = match about.split('.').next().unwrap_or("") {
-            "discussion" => "discussion.comments",
+            "comments" | "discussion" => "comments.comments",
             "pages" => "pages.pages",
             "projects" => "projects.projects",
             "spaces" => "spaces.spaces",
@@ -288,7 +288,7 @@ pub mod links {
         for (k, x) in v.as_object().into_iter().flatten() {
             let to = match k.as_str() {
                 "parent" => own,
-                "comment" => "discussion.comments",
+                "comment" => "comments.comments",
                 "file" | "files" => "files.files",
                 "label" | "labels" => "tasks.labels",
                 "page" => "pages.pages",
@@ -322,7 +322,7 @@ pub mod links {
 // ---- editor: the registry of blocks ----------------------------------------------------------------------
 
 /// What refers to an item. The index of entities (`@nuah/entities`) keeps the links from the `refs` that pages, tasks
-/// and discussion put in their Events, and answers only with links from what the caller can see.
+/// and comments put in their Events, and answers only with links from what the caller can see.
 const REFS_FILES: &[(&str, &[u8])] = include!("../browser/refs/files.rs");
 const REFS_KINDS: &str = include_str!("../browser/refs/kinds.json");
 

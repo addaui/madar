@@ -8,8 +8,8 @@ use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use support::{inventory::Store, story::*};
 
-/// The index of entities names items by kind and id, as events do, for plugins it knows nothing about. It holds none of them.
-const NAMES_ITEMS: [&str; 2] = ["entities.entries", "entities.links"];
+/// The index of entities and the comments name items by kind and id, as events do, for plugins they know nothing about. They hold none of them.
+const NAMES_ITEMS: [&str; 3] = ["entities.entries", "entities.links", "comments.comments"];
 /// Kept under the id of something else, which is what an id found in a text means.
 const SAME_ID: [&str; 6] = ["pages.counters", "tasks.counters", "files-db.blobs", "pages.bodies", "prefs.prefs", "appearance.overrides"];
 
@@ -111,6 +111,9 @@ fn mentions_and_pictures_are_links_wherever_they_are_written() {
     let page = b.made("knowledge.create", json!({"project": p, "title": "Plan", "body": text}));
     let task = b.made("tasks.create", json!({"project": p, "title": "Read", "description": doc(vec![mention("pages.page", &page), image("i", &two)])}));
     let said = b.made("discussion.add", json!({"project": p, "task": t, "body": doc(vec![mention("pages.page", &page)])}));
+    b.w.settle();
+    let to_page = b.w.ok(&b.al, "entities.backlinks", json!({"kind": "pages.page", "id": page}));
+    assert!(to_page.to_string().contains(&said), "a page knows the comment that names it: {to_page}");
     let look = b.made("pages.style_save", json!({"name": "Mine", "settings": {"bg_image": format!("/files/{back}")}}));
     let share = b.made("shares.create_page", json!({"project": p, "page": page}));
 
@@ -118,7 +121,6 @@ fn mentions_and_pictures_are_links_wherever_they_are_written() {
     b.points(("pages.pages", &page), ("files.files", &one), "link");
     b.points(("tasks.tasks", &task), ("pages.pages", &page), "link");
     b.points(("tasks.tasks", &task), ("files.files", &two), "link");
-    b.points(("discussion.comments", &said), ("pages.pages", &page), "link");
     b.points(("pages.styles", &look), ("files.files", &back), "link");
     let release = format!("{share}:1");
     b.points(("shares.releases", &release), ("shares.shares", &share), "part_of");
@@ -153,16 +155,16 @@ fn what_belongs_to_a_page_a_thread_or_a_share_says_so_and_goes_with_it() {
     let reply = b.made("discussion.add", json!({"project": p, "task": t, "body": "two", "parent": said}));
     b.points(("pages.bodies", &page), ("pages.pages", &page), "part_of");
     b.points(("tasks.tasks", &part), ("tasks.tasks", &t), "part_of");
-    b.points(("discussion.comments", &reply), ("discussion.comments", &said), "part_of");
+    b.points(("comments.comments", &reply), ("comments.comments", &said), "part_of");
     assert!(b.edges().iter().any(|(f, to, k)| f.starts_with("pages.body_updates/") && *to == format!("pages.pages/{page}") && k == "part_of"));
 
     b.w.ok(&b.al, "projects.delete", json!({"project": p}));
     b.w.settle();
     let s = Store::open(&b.path);
-    for c in ["pages.pages", "pages.bodies", "pages.body_updates", "pages.versions", "tasks.tasks", "discussion.comments", "projects.members", "files.uses"] {
+    for c in ["pages.pages", "pages.bodies", "pages.body_updates", "pages.versions", "tasks.tasks", "comments.comments", "projects.members", "files.uses"] {
         assert_eq!(s.live(c).count(), 0, "{c}");
     }
-    assert!(edges(&s).iter().all(|(f, ..)| !f.starts_with("pages.") && !f.starts_with("tasks.") && !f.starts_with("discussion.")), "their links are gone too");
+    assert!(edges(&s).iter().all(|(f, ..)| !f.starts_with("pages.") && !f.starts_with("tasks.") && !f.starts_with("comments.")), "their links are gone too");
 }
 
 /// A plugin that forgets this makes every backup of Madar unproved again.

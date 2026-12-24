@@ -134,7 +134,7 @@ fn every_kind_of_damage_is_noticed() {
         ("a file's bytes gone", "DELETE FROM docs WHERE collection='files-db.blobs'".into()),
         ("a release page gone", "DELETE FROM docs WHERE collection='shares.snapshots' AND id=(SELECT id FROM docs WHERE collection='shares.snapshots' LIMIT 1)".into()),
         ("a share opened to all", set("shares.shares", "json_extract(body,'$.audience')='pin'", "audience", "'anyone'")),
-        ("a comment's author changed", set("discussion.comments", "1", "author", "'x'")),
+        ("a comment's author changed", set("comments.comments", "1", "author", "'x'")),
         ("a counter set back", set("tasks.counters", "json_extract(body,'$.next')=8", "next", "1")),
         ("a message read again", set("inbox.messages", "1", "read", "0")),
         ("history lost", "DELETE FROM docs WHERE collection='audit.entries'".into()),

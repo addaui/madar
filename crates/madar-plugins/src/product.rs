@@ -140,6 +140,39 @@ fn save_copies(p: &mut Profile) -> Option<String> {
     Some(dir)
 }
 
+/// Comments moved out of `@madar/discussion` into a plugin of their own. A Profile that has never named it gets it, with what it and its
+/// neighbours may do; one that names it, on or off, is left as it is.
+fn comments_moved(p: &mut Profile) -> Vec<String> {
+    use crate::grants::{grants, permissions, COMMENTS, COMMENTS_MOVE};
+    const OLD: &str = "@madar/discussion";
+    if !p.enabled.iter().any(|e| e == OLD) {
+        return vec![];
+    }
+    p.enabled.extend([COMMENTS, COMMENTS_MOVE].map(String::from));
+    for (who, needed) in grants() {
+        let new = |g: &String| [COMMENTS, COMMENTS_MOVE].contains(&who.as_str()) || g.contains(&format!(":{COMMENTS}:")) || g.contains(&format!(":{OLD}:"));
+        if !p.enabled.contains(&who) && !p.grants.contains_key(&who) {
+            continue;
+        }
+        let had = p.grants.remove(&who).unwrap_or_default();
+        let extra: Vec<String> = had.iter().filter(|g| !needed.contains(g) && !g.starts_with(&format!("event:{OLD}:"))).cloned().collect();
+        let mut now: Vec<String> = needed.into_iter().filter(|g| had.contains(g) || new(g)).collect();
+        now.extend(extra);
+        p.grants.insert(who, now);
+    }
+    p.grants.entry(OLD.into()).or_default().retain(|g| !g.starts_with("event:") && !g.contains("knowledge.get") && !g.contains("tasks.get"));
+    for (name, protection) in crate::grants::protections() {
+        // what a Space can switch off has one more Operation; a guard that was taken away stays away
+        if let Some(have) = p.protections.get_mut(&name) {
+            *have = protection;
+        }
+    }
+    for (name, roles) in permissions() {
+        p.permissions.entry(name).or_insert(roles);
+    }
+    vec![format!("comments are kept by {COMMENTS} now; the ones written before are moved there at this start")]
+}
+
 /// Madar as the shell sees it.
 pub struct Madar;
 
@@ -187,32 +220,43 @@ impl nuah_shell::Product for Madar {
     /// A Profile of Madar 0.3.0 gives a plugin `call`: any Operation of any other. Now each is written down, and so is what a plugin hears
     /// and may stop, which was open to all of them. Only that old form is changed, so what a person takes away later stays away.
     fn upgrade_profile(&self, p: &mut Profile) -> Vec<String> {
-        let ours: Vec<String> = full_catalog().0.iter().map(|x| x.manifest().id).collect();
-        if !p.grants.iter().any(|(id, g)| ours.contains(id) && g.iter().any(|x| x == "call")) {
-            return vec![];
-        }
-        let mut notes = vec!["what each plugin may do is written down one by one, instead of `call` for everything".to_string()];
-        for (_, g) in p.grants.iter_mut().filter(|(id, _)| ours.contains(id)) {
-            g.retain(|x| x != "call");
-        }
-        for (id, needed) in crate::grants::grants() {
-            let has = p.grants.entry(id.clone()).or_default();
-            for g in needed.into_iter().filter(|g| !has.contains(g)).collect::<Vec<_>>() {
-                if !["call:", "event:", "hook:"].iter().any(|k| g.starts_with(k)) {
-                    notes.push(format!("{id} has a permission it did not have before: {g}"));
-                }
-                has.push(g);
-            }
-        }
-        for (name, protection) in crate::grants::protections() {
-            p.protections.entry(name).or_insert(protection);
-        }
-        if let Some(dir) = save_copies(p) {
-            notes.push(format!("a copy of the database is saved in {dir} before an upgrade changes it"));
+        use crate::grants::COMMENTS;
+        let knows_comments = p.enabled.iter().any(|e| e == COMMENTS) || p.grants.contains_key(COMMENTS);
+        let mut notes = asked_one_by_one(p);
+        if !knows_comments {
+            notes.extend(comments_moved(p));
         }
         notes
     }
     fn bootstrap(&self) -> Option<Box<dyn nuah_shell::Bootstrap>> {
         Some(Box::new(nuah_setup_web::SetupWeb::new()))
     }
+}
+
+/// Until 0.4.0 a plugin was granted `call` for everything; since then what each may do is written down.
+fn asked_one_by_one(p: &mut Profile) -> Vec<String> {
+    let ours: Vec<String> = full_catalog().0.iter().map(|x| x.manifest().id).collect();
+    if !p.grants.iter().any(|(id, g)| ours.contains(id) && g.iter().any(|x| x == "call")) {
+        return vec![];
+    }
+    let mut notes = vec!["what each plugin may do is written down one by one, instead of `call` for everything".to_string()];
+    for (_, g) in p.grants.iter_mut().filter(|(id, _)| ours.contains(id)) {
+        g.retain(|x| x != "call");
+    }
+    for (id, needed) in crate::grants::grants() {
+        let has = p.grants.entry(id.clone()).or_default();
+        for g in needed.into_iter().filter(|g| !has.contains(g)).collect::<Vec<_>>() {
+            if !["call:", "event:", "hook:"].iter().any(|k| g.starts_with(k)) {
+                notes.push(format!("{id} has a permission it did not have before: {g}"));
+            }
+            has.push(g);
+        }
+    }
+    for (name, protection) in crate::grants::protections() {
+        p.protections.entry(name).or_insert(protection);
+    }
+    if let Some(dir) = save_copies(p) {
+        notes.push(format!("a copy of the database is saved in {dir} before an upgrade changes it"));
+    }
+    notes
 }

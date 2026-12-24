@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "upgrades_from": 1,
   "steps": [
     2
@@ -84,10 +84,10 @@
         "file"
       ],
       "x-extracts": {
-        "version": 1,
+        "version": 2,
         "refs": [
           {
-            "to": "discussion.comments",
+            "to": "comments.comments",
             "as": "link"
           },
           {
