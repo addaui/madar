@@ -89,8 +89,8 @@ fn what_a_person_chose_in_0_3_0_is_kept() {
     p.permissions.insert("tasks.write".into(), vec!["admin".into()]);
     let (q, notes) = upgraded(p.clone());
     assert!(!notes.is_empty());
-    // comments, history and the timeline have plugins of their own since; nothing else is switched on, and nothing chosen is changed
-    p.enabled.extend([grants::COMMENTS, grants::COMMENTS_MOVE, grants::HISTORY, grants::HISTORY_MOVE, grants::ACTIVITY, grants::EXPORTS].map(String::from));
+    // comments, history and the timeline have plugins of their own since, which ask one more who may do what; nothing else is switched on, and nothing chosen is changed
+    p.enabled.extend([grants::COMMENTS, grants::COMMENTS_MOVE, grants::HISTORY, grants::HISTORY_MOVE, grants::ACTIVITY, grants::EXPORTS, grants::ACCESS].map(String::from));
     // sharing was off, so nothing is said of the plugin that keeps the links
     p.permissions.extend(grants::permissions().into_iter().filter(|(k, _)| !k.starts_with("sharing.")));
     assert_eq!((&q.enabled, &q.settings, &q.permissions), (&p.enabled, &p.settings, &p.permissions));

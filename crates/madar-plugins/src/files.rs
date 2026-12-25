@@ -212,11 +212,11 @@ impl Plugin for Files {
             // its elements, when an editor is on (ADR 0094)
             "browser": {"editor.element": "index.js"},
             // a file a shared page shows; what is shared is the page, never the file
-            "provides": [{"extension_point": "entities.shown", "optional": true, "data": {"kinds": [KIND]}}, {"extension_point": "sharing.item", "optional": true, "data": {"types": []}}, {"extension_point": "editor.element", "optional": true, "data": serde_json::from_str::<Value>(FILES_KINDS).expect("kinds.json is JSON")}],
+            "provides": [{"extension_point": "access.item", "optional": true, "data": {"types": ["files.file"]}}, {"extension_point": "entities.shown", "optional": true, "data": {"kinds": [KIND]}}, {"extension_point": "sharing.item", "optional": true, "data": {"types": []}}, {"extension_point": "editor.element", "optional": true, "data": serde_json::from_str::<Value>(FILES_KINDS).expect("kinds.json is JSON")}],
             "defines": {"extension_points": {"files.store": {"policy": "single",
                 "description": "Keep and return bytes. {action: put|get|delete, id, data (base64, for put)}; get answers {data}.",
                 "input": {"type":"object","required":["action","id"]}}}},
-            "data": {"schema": schema(include_str!("../schema/files.json"))},
+            "data": {"schema": schema(include_str!("../schema/files.json")), "reads": {"projects.projects": ["space"], "projects.members": ["access_level"], "spaces.spaces": [], "spaces.members": ["access_level"]}},
             "settings_schema": {"type": "object", "additionalProperties": false, "properties": {
                 "keep_removed_days": {"type": "integer", "minimum": 0, "maximum": 3650, "default": 30, "title": "Days a removed file is kept", "x-tier": "owner", "x-apply": "live",
                     "description": "A file that nothing shows any more is out of sight at once. Its contents are deleted for good after this many days."},
@@ -359,6 +359,16 @@ impl Plugin for Files {
             announce(tx)
         });
         // Asked only for a file that a link was found to show, by the plugin that found it.
+        crate::access::keep(b, KIND, |tx, person, id| {
+            let Some(d) = tx.get(FILES, id)?.filter(|d| !is_removed(d)) else { return Ok(Value::Null) };
+            let own = text(&d.body, "owner") == person.subject;
+            let Some(project) = d.body["project"].as_str() else {
+                return Ok(if own { crate::access::seen(&[("change", true), ("manage", true)], None) } else { Value::Null });
+            };
+            // whoever uploaded it looks after it, as long as they see the project
+            let may = person.in_project(tx, project)?;
+            Ok(may.map_or(Value::Null, |m| crate::access::seen(&[("change", own || m.manage), ("manage", own || m.manage)], Some(("projects.project", project)))))
+        });
         b.provide("sharing.item", |tx, i| {
             if text(&i["on"], "type") != "files.file" || i["ask"] != "file" {
                 return Ok(Value::Null);

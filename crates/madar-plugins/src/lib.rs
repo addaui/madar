@@ -3,6 +3,7 @@
 //! Design: <https://docs.addaui.com/nuah/specs/madar-v2/>
 
 #![recursion_limit = "512"]
+pub mod access;
 pub mod content;
 pub mod discussion;
 pub mod pages;
@@ -35,7 +36,7 @@ pub fn catalog() -> Catalog {
     let mut list: Vec<Arc<dyn Plugin>> = vec![
         Arc::new(AdapterMemory), Arc::new(AdapterSqlite), Arc::new(AdapterPostgres), Arc::new(AuthLocal), Arc::new(nuah_adapters::AuthOpen), Arc::new(AuthPassword),
         Arc::new(PolicyAllowAll), Arc::new(PolicyRoles), Arc::new(StdClock), Arc::new(StdIds),
-        Arc::new(projects::Projects), Arc::new(tasks::Tasks), Arc::new(discussion::Discussion), Arc::new(handover::COMMENTS), Arc::new(nuah_comments::Comments), Arc::new(handover::HISTORY), Arc::new(nuah_history::History), Arc::new(nuah_activity::Activity), Arc::new(nuah_export::Export),
+        Arc::new(projects::Projects), Arc::new(tasks::Tasks), Arc::new(discussion::Discussion), Arc::new(handover::COMMENTS), Arc::new(nuah_access::Access), Arc::new(nuah_comments::Comments), Arc::new(handover::HISTORY), Arc::new(nuah_history::History), Arc::new(nuah_activity::Activity), Arc::new(nuah_export::Export),
         Arc::new(audit::Audit), Arc::new(small::Quota), Arc::new(nuah_prefs::Prefs), Arc::new(nuah_appearance::Appearance), Arc::new(nuah_metric_prometheus::MetricPrometheus), Arc::new(LogConsole), Arc::new(LogFile), Arc::new(small::Export),
         Arc::new(small::Notify), Arc::new(small::NotifyInbox),
         Arc::new(nuah_actions::Actions), Arc::new(nuah_schedule::Schedule), Arc::new(nuah_triggers::Triggers),
@@ -51,7 +52,7 @@ pub fn catalog() -> Catalog {
     Catalog(list)
 }
 
-const FEATURES: [&str; 39] = ["@nuah/mcp", "@nuah/entities", "@madar/projects", "@madar/tasks", "@madar/discussion", "@nuah/comments", "@madar/comments-move", "@madar/audit", "@nuah/history", "@madar/history-move", "@madar/quota", "@nuah/prefs", "@madar/export", "@madar/notify", "@madar/notify-inbox", "@nuah/appearance", "@nuah/editor", "@nuah/editor-basic", "@nuah/mermaid", "@nuah/excalidraw", "@nuah/notebook", "@nuah/python", "@madar/refs", "@madar/pages", "@madar/timeline", "@nuah/activity", "@nuah/export", "@madar/spaces", "@madar/shares", "@nuah/sharing", "@madar/shares-move", "@madar/search", "@madar/files", "@madar/files-db", "@nuah/emoji", "@madar/task-block", "@nuah/actions", "@nuah/schedule", "@nuah/triggers"];
+const FEATURES: [&str; 40] = ["@nuah/mcp", "@nuah/access", "@nuah/entities", "@madar/projects", "@madar/tasks", "@madar/discussion", "@nuah/comments", "@madar/comments-move", "@madar/audit", "@nuah/history", "@madar/history-move", "@madar/quota", "@nuah/prefs", "@madar/export", "@madar/notify", "@madar/notify-inbox", "@nuah/appearance", "@nuah/editor", "@nuah/editor-basic", "@nuah/mermaid", "@nuah/excalidraw", "@nuah/notebook", "@nuah/python", "@madar/refs", "@madar/pages", "@madar/timeline", "@nuah/activity", "@nuah/export", "@madar/spaces", "@madar/shares", "@nuah/sharing", "@madar/shares-move", "@madar/search", "@madar/files", "@madar/files-db", "@nuah/emoji", "@madar/task-block", "@nuah/actions", "@nuah/schedule", "@nuah/triggers"];
 
 fn base_profile(name: &str, adapters: &[&str]) -> Profile {
     let mut enabled: Vec<String> = adapters.iter().map(|s| s.to_string()).collect();

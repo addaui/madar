@@ -7,12 +7,13 @@ use std::collections::BTreeMap;
 
 pub const PROJECTS: &str = "@madar/projects";
 const TASKS: &str = "@madar/tasks";
-const PAGES: &str = "@madar/pages";
+pub const PAGES: &str = "@madar/pages";
 const DISCUSSION: &str = "@madar/discussion";
 pub const SPACES: &str = "@madar/spaces";
 pub const FILES: &str = "@madar/files";
 pub const SEARCH: &str = "@madar/search";
 pub const ENTITIES: &str = "@nuah/entities";
+pub const ACCESS: &str = "@nuah/access";
 pub const COMMENTS: &str = "@nuah/comments";
 pub const COMMENTS_MOVE: &str = "@madar/comments-move";
 pub const HISTORY: &str = "@nuah/history";
@@ -41,7 +42,7 @@ const CALLS: &[(&str, &str, &[&str])] = &[
     (COMMENTS_MOVE, DISCUSSION, &["discussion.move"]),
     ("@madar/audit", HISTORY, &["history.list", "history.import"]),
     (HISTORY_MOVE, "@madar/audit", &["audit.move"]),
-    (PAGES, PROJECTS, &["projects.list"]),
+    (PAGES, PROJECTS, &["projects.get", "projects.list"]),
     (PAGES, SPACES, &["spaces.list"]),
     (PAGES, "@nuah/editor", &["editor.elements"]),
     // whether a feature is on in the Space a project is in
@@ -58,6 +59,11 @@ const CALLS: &[(&str, &str, &[&str])] = &[
     ("@madar/timeline", ACTIVITY, &["activity.feed"]),
     ("@madar/export", PROJECTS, &["projects.get"]),
     ("@madar/export", EXPORTS, &["exports.make"]),
+    // who may do what with an item, before anything of it is given
+    (COMMENTS, ACCESS, &["access.may"]),
+    (HISTORY, ACCESS, &["access.may"]),
+    (SHARING, ACCESS, &["access.may"]),
+    (EXPORTS, ACCESS, &["access.may"]),
     // what a schedule or a rule may do for its person, and no more
     ("@nuah/actions", "@madar/notify", &["notify.me"]),
     ("@nuah/actions", TASKS, &["tasks.create"]),

@@ -78,10 +78,10 @@ fn effective_level(tx: &Tx, project: &Doc, subject: &str) -> Result<Option<Strin
     Ok(best(level_of(tx, &project.id, subject)?, space_level_tx(tx, &project.body, subject)?))
 }
 
-/// May this person read the project, now? For a plugin that keeps what is in it and acts for someone who is not there.
-pub fn reads(tx: &Tx, project: &str, subject: &str) -> Result<bool> {
-    let Some(p) = tx.get(PROJECTS, project)? else { return Ok(false) };
-    Ok(effective_level(tx, &p, subject)?.is_some())
+/// What this person may do in the project, now; none when they may not see it. For someone who is not there: no Operation answers that.
+pub fn grants_of(tx: &Tx, project: &str, subject: &str) -> Result<Option<Vec<String>>> {
+    let Some(p) = tx.get(PROJECTS, project)? else { return Ok(None) };
+    Ok(effective_level(tx, &p, subject)?.map(|l| grants(&l)))
 }
 
 fn level_of(tx: &Tx, project: &str, subject: &str) -> Result<Option<String>> {
@@ -165,7 +165,7 @@ impl Plugin for Projects {
         let project_out = crate::schemas::project();
         manifest(json!({
             "id": "@madar/projects", "version": "0.5.0", "name": "Projects", "namespaces": ["projects"],
-            "provides": [{"extension_point": "exports.part", "optional": true, "data": {"parts": ["projects"]}}, {"extension_point": "prefs.item", "optional": true}, {"extension_point": "spaces.holding"}],
+            "provides": [{"extension_point": "access.item", "optional": true, "data": {"types": ["projects.project"]}}, {"extension_point": "exports.part", "optional": true, "data": {"parts": ["projects"]}}, {"extension_point": "prefs.item", "optional": true}, {"extension_point": "spaces.holding"}],
             "description": "Projects, their members and Access levels",
             "requires": {"plugins": ["@madar/spaces"], "capabilities": ["emit", "call:@madar/spaces:spaces.check"]},
             // every Operation that lets others see its project and stop it, also of a plugin that comes later
@@ -255,6 +255,16 @@ impl Plugin for Projects {
                 tx.call("spaces.check", json!({"space": space, "operation": op}))?;
             }
             Ok(())
+        });
+        crate::access::keep(b, "projects.project", |tx, person, id| {
+            let Some(may) = person.in_project(tx, id)? else { return Ok(Value::Null) };
+            // somebody let into the project alone is not told whose Space it is in
+            let space = tx.get(PROJECTS, id)?.map(|p| space_of(&p.body).to_string()).filter(|s| s != PERSONAL);
+            let space = match space {
+                Some(s) if spaces::role_in_tx(tx, &s, &person.subject)?.is_some() => Some(s),
+                _ => None,
+            };
+            Ok(crate::access::seen(&[("change", may.change), ("share", may.manage), ("manage", may.manage)], space.as_deref().map(|s| ("spaces.space", s))))
         });
         // A project by itself; what is in it is for its keepers to give. Members and whose Space it is in are not for taking away.
         b.provide("exports.part", |tx, i| {

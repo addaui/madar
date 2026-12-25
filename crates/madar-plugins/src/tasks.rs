@@ -243,7 +243,7 @@ impl Plugin for Tasks {
         let proj = json!({"type":"string"});
         manifest_switchable(json!({
             "id": "@madar/tasks", "version": "0.5.2", "name": "Tasks", "namespaces": ["tasks"],
-            "provides": [{"extension_point": "prefs.item", "optional": true}, {"extension_point": "appearance.items", "optional": true}, {"extension_point": "entities.shown", "optional": true, "data": {"kinds": ["tasks.task"]}},
+            "provides": [{"extension_point": "access.item", "optional": true, "data": {"types": ["tasks.task"]}}, {"extension_point": "prefs.item", "optional": true}, {"extension_point": "appearance.items", "optional": true}, {"extension_point": "entities.shown", "optional": true, "data": {"kinds": ["tasks.task"]}},
                 {"extension_point": "exports.part", "optional": true, "data": {"parts": ["tasks", "tasks.labels"]}},
                 {"extension_point": "actions.action", "optional": true, "operations": ["tasks.create"], "data": {"actions": [{"id": "tasks.create", "operation": "tasks.create", "title": "Add a task", "icon": "task", "fields": [
                     {"name": "title", "title": "Title", "type": "text", "required": true},
@@ -256,7 +256,7 @@ impl Plugin for Tasks {
             "defines": {"extension_points": {"tasks.limit": {"policy": "many", "on_failure": "stop",
                 "description": "How many active tasks may this project hold? {max}. The smallest answer counts, for a new task, a restored one and the next one of a repeating task.",
                 "input": {"type":"object","required":["project"],"properties":{"project":{"type":"string"}}}, "output": {"type":"object","required":["max"],"properties":{"max":{"type":"integer","minimum":0}}}}}},
-            "data": {"schema": schema(include_str!("../schema/tasks.json"))},
+            "data": {"schema": schema(include_str!("../schema/tasks.json")), "reads": {"projects.projects": ["space"], "projects.members": ["access_level"], "spaces.spaces": [], "spaces.members": ["access_level"]}},
             "events": {
                 "tasks.created": {}, "tasks.recurred": {}, "tasks.updated": {}, "tasks.moved": {}, "tasks.removed": {},
                 "tasks.assigned": {}, "tasks.completed": {}, "tasks.label_created": {}, "tasks.label_removed": {}
@@ -334,6 +334,11 @@ impl Plugin for Tasks {
         // declared without code
         b.provide("exports.part", exported);
         b.provide("actions.action", |_, _| Ok(json!({})));
+        crate::access::keep(b, "tasks.task", |tx, person, id| {
+            let Some(project) = tx.get(TASKS, id)?.map(|d| text(&d.body, "project").to_string()) else { return Ok(Value::Null) };
+            let may = person.in_project(tx, &project)?;
+            Ok(may.map_or(Value::Null, |m| crate::access::seen(&[("change", m.change), ("manage", m.manage)], Some(("projects.project", &project)))))
+        });
         b.provide("entities.shown", |tx, i| {
             let (ids, mut out) = (search::asked(&i, "tasks.task"), vec![]);
             let places = if ids.is_empty() { Default::default() } else { search::places(tx, "@madar/tasks")? };
