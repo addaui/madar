@@ -8,8 +8,8 @@ import { useDateFormat } from "../../lib/format";
 import { TextField } from "../../ui/Field";
 import { Select } from "../../ui/Select";
 import { ToggleChip } from "../../ui/Toggle";
-import { asked, called, Card, complete, DoThis, Form, iconOf, Screen, Step, useActions, useOffered, type Words } from "./parts";
-import { dayName, nextHere, say, type When } from "./when";
+import { asked, called, Card, complete, DoThis, Form, goesOn, iconOf, Screen, Step, useActions, useLater, useOffered, type Words } from "./parts";
+import { dayName, inDays, nextHere, say, type When } from "./when";
 
 type Job = Ops["schedule.list"]["output"]["jobs"][number];
 const zoneHere = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -21,6 +21,7 @@ export function ScheduleScreen() {
   const { t, lang } = useI18n();
   const f = useDateFormat();
   const name = useOffered();
+  const later = useLater();
   const actions = useActions();
   const { jobs } = useRead("schedule.list").data;
   const [open, setOpen] = useState<Job | "new" | null>(null);
@@ -30,7 +31,7 @@ export function ScheduleScreen() {
         {jobs.map((j) => {
           const a = actions.find((x) => x.id === j.action);
           return (
-            <Card key={j.id} id={j.id} name={j.name} icon={iconOf(actions, j.action)} state={j.state}
+            <Card key={j.id} id={j.id} name={j.name} later={later(j.state === "on" || !a ? j.later ?? [] : goesOn(a), a)} icon={iconOf(actions, j.action)} state={j.state}
               line={`${say(j.when as When, t, lang)}${j.zone === zoneHere() ? "" : ` (${city(j.zone)})`}. ${a ? name(a.id, a.title) : t("actionGone")}`}
               note={j.next ? t("nextTime", { at: f.time(j.next) }) : undefined}
               onSwitch={(on) => link.call("schedule.save", { ...saved(j), enabled: on } as never)} onEdit={() => setOpen(j)}
@@ -50,6 +51,7 @@ function ScheduleForm({ job, onClose }: { job: Job | null; onClose: () => void }
   const f = useDateFormat();
   const qc = useQueryClient();
   const name = useOffered();
+  const later = useLater();
   const actions = useActions();
   const [action, setAction] = useState(job?.action ?? actions[0]?.id ?? "");
   const [words, setWords] = useState<Words>((job?.input ?? {}) as Words);
@@ -71,13 +73,13 @@ function ScheduleForm({ job, onClose }: { job: Job | null; onClose: () => void }
   };
   const kinds: [When["kind"], string][] = [["day", t("everyDay")], ["week", t("everyWeek")], ["month", t("everyMonth")], ["minutes", t("throughTheDay")]];
   return (
-    <Form title={t(job ? "changeSchedule" : "addSchedule")} saveLabel={t("saveSchedule")} ready={complete(picked, words) && !!next} onSave={save} onClose={onClose}>
+    <Form title={t(job ? "changeSchedule" : "addSchedule")} saveLabel={t("saveSchedule")} later={later(goesOn(picked), picked)} ready={complete(picked, words) && !!next} onSave={save} onClose={onClose}>
       <DoThis actions={actions} action={action} words={words} onAction={setAction} onWords={setWords} />
       <Step title={t("whenIsIt")}>
         <div className="flex gap-2">
           <Select label={t("howOften")} className="grow" value={kind} onChange={(k) => setKind(k as When["kind"])} options={kinds.map(([value, label]) => ({ value, label }))} />
           {kind === "minutes"
-            ? <Select label={t("everyMinutesLabel")} className="grow" value={String(minutes)} onChange={(v) => setMinutes(Number(v))} options={[...new Set([15, 30, 60, 120, 240, 480, minutes])].sort((a, b) => a - b).map((n) => ({ value: String(n), label: n % 60 ? t("everyMinutes", { n }) : t("everyHours", { n: n / 60 }) }))} />
+            ? <Select label={t("everyMinutesLabel")} className="grow" value={String(minutes)} onChange={(v) => setMinutes(Number(v))} options={[...new Set([15, 30, 60, 120, 240, 480, 720, 1440, 4320, 10080, minutes])].sort((a, b) => a - b).map((n) => ({ value: String(n), label: inDays(n, t, lang) ?? (n % 60 ? t("everyMinutes", { n }) : t("everyHours", { n: n / 60 })) }))} />
             : <TextField type="time" isRequired label={t("atTime")} className="w-[8.5rem]" value={at} onChange={setAt} />}
         </div>
         {kind === "week" && (

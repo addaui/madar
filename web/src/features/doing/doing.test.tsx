@@ -10,9 +10,11 @@ const actions = [
   { id: "notify.me", plugin: "@madar/notify", title: "Send me a message", fields: [{ name: "text", title: "Words", type: "text", required: true }] },
   { id: "tasks.create", plugin: "@madar/tasks", title: "Add a task", fields: [{ name: "title", title: "Title", type: "text", required: true }, { name: "project", title: "Project", type: "choice", required: true, choices: { operation: "projects.list", at: "projects", value: "id", title: "name" } }] },
   { id: "x.wave", plugin: "@x/wave", title: "Wave", fields: [] },
+  { id: "x.work", plugin: "@x/work", title: "Work", fields: [], later: [{ operation: "work.do", plugin: "@x/work", description: "Read your pages" }, { operation: "runs.finish", plugin: "@nuah/runs", description: "End a run" }] },
 ];
 const events = [
   { id: "tasks.completed", title: "A task is finished", plugin: "@madar/tasks", fields: [{ name: "title", title: "Title" }] },
+  { id: "budgets.reached", title: "A spending limit is used", plugin: "@nuah/usage", fields: [{ name: "percent", title: "Percent" }, { name: "source", title: "Source" }] },
   { id: "comments.added", title: "A comment is added", plugin: "@madar/discussion", fields: [{ name: "comment", title: "Comment" }, { name: "by", title: "Written by" }] },
 ];
 let jobs: object[] = [], rules: object[] = [], done: object[] = [], refuse = "";
@@ -121,5 +123,117 @@ describe("a rule", () => {
     rules = [{ id: "r1", name: "x", event: "tasks.completed", only: [{ field: "title", is: "contains", value: "فاتورة" }], action: "x.wave", input: {}, state: "on", last: null, until: 1 }];
     show(<RulesScreen />, "ar");
     expect(await screen.findByText("انتهت مهمة. العنوان يحتوي على “فاتورة”. Wave")).toBeTruthy();
+  });
+});
+
+/** The choices a select offers, then closed again. */
+const offered = async (label: string) => {
+  await userEvent.click(screen.getByRole("combobox", { name: label }));
+  const all = (await screen.findAllByRole("option")).map((o) => o.textContent);
+  await userEvent.keyboard("{Escape}");
+  return all;
+};
+const rule = { id: "r1", name: "Watch", event: "budgets.reached", action: "x.wave", input: {}, state: "on", last: null, until: 1, later: [] };
+const job = { id: "j1", name: "Work", action: "x.work", input: {}, when: { kind: "day", at: "09:00" }, zone, state: "on", next: null, last: null, until: 1, later: ["work.do"] };
+
+describe("what the work goes on to do", () => {
+  it("is said before a schedule is saved, and is tied to the button", async () => {
+    show(<ScheduleScreen />);
+    await userEvent.click(await screen.findByRole("button", { name: "Add a schedule" }));
+    expect(screen.queryByText("After it starts, it also goes on to:")).toBeNull();
+    await pick("Do this", "Work");
+    const list = screen.getByRole("list", { name: "After it starts, it also goes on to:" });
+    expect(within(list).getAllByRole("listitem").map((l) => l.textContent)).toEqual(["Read your pages", "Finish its run"]);
+    expect(screen.getByRole("button", { name: "Save schedule" })).toHaveAccessibleDescription(/Read your pages.*Finish its run/);
+  });
+
+  it("is said before a rule is saved", async () => {
+    show(<RulesScreen />, "ar");
+    await userEvent.click(await screen.findByRole("button", { name: "أضف قاعدة" }));
+    await userEvent.click(screen.getByRole("combobox", { name: "افعل هذا" }));
+    await userEvent.click(await screen.findByRole("option", { name: "Work" }));
+    expect(within(screen.getByRole("list", { name: "بعد أن يبدأ، يتابع أيضاً بـ:" })).getByText("إنهاء تشغيله")).toBeTruthy();
+  });
+
+  it("is on the card: what was approved while on, and what a new yes would cover", async () => {
+    jobs = [job];
+    const view = show(<ScheduleScreen />);
+    expect(await screen.findByText("After it starts, it also goes on to: Read your pages")).toBeTruthy();
+    expect(screen.getByRole("switch")).toHaveAccessibleDescription(/Read your pages/);
+    view.unmount();
+    jobs = [{ ...job, state: "ended", later: [] }];
+    show(<ScheduleScreen />);
+    expect(await screen.findByText(/goes on to: Read your pages; Finish its run/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Say yes again" })).toHaveAccessibleDescription(/Finish its run/);
+  });
+});
+
+describe("a condition on a number", () => {
+  it("is offered for a number only", async () => {
+    show(<RulesScreen />);
+    await userEvent.click(await screen.findByRole("button", { name: "Add a rule" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add a condition" }));
+    expect(await offered("How to compare")).toEqual(["contains", "is", "is not"]);
+    await pick("When this happens", "A spending limit is used");
+    await userEvent.click(screen.getByRole("button", { name: "Add a condition" }));
+    expect(await offered("How to compare")).toEqual(["contains", "is", "is not", "is at least", "is at most"]);
+  });
+
+  it("is saved only with a number, also one typed in Arabic digits, and is not kept for words", async () => {
+    show(<RulesScreen />);
+    await userEvent.click(await screen.findByRole("button", { name: "Add a rule" }));
+    await pick("When this happens", "A spending limit is used");
+    await userEvent.click(screen.getByRole("button", { name: "Add a condition" }));
+    await pick("How to compare", "is at least");
+    const box = screen.getByRole("textbox", { name: "Number" });
+    await userEvent.type(box, "lots");
+    expect(box).toHaveAccessibleDescription("Write a number.");
+    expect(screen.getByRole("button", { name: "Save rule" })).toBeDisabled();
+    await userEvent.clear(box);
+    await userEvent.type(box, "٩٠٫٥");
+    await userEvent.type(screen.getByRole("textbox", { name: "Words" }), "Near");
+    await userEvent.click(screen.getByRole("button", { name: "Save rule" }));
+    await waitFor(() => expect(sent("triggers.save")[0]!.only).toEqual([{ field: "percent", is: "at_least", value: "90.5" }]));
+  });
+
+  it("turns into words again when the word looked at is no number", async () => {
+    rules = [{ ...rule, only: [{ field: "percent", is: "at_most", value: "5" }] }];
+    show(<RulesScreen />);
+    await userEvent.click(await screen.findByRole("button", { name: "More for Watch" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Change" }));
+    await pick("What to look at", "Source");
+    expect(screen.getByRole("combobox", { name: "How to compare" }).textContent).toContain("contains");
+  });
+
+  it("of a saved rule is drawn and kept, and so is one this screen does not know", async () => {
+    const only = [{ field: "percent", is: "at_least", value: "90" }, { field: "source", is: "starts_with", value: " ai " }];
+    rules = [{ ...rule, only }];
+    show(<RulesScreen />);
+    expect(await screen.findByText(/Percent is at least “90”. Source starts_with “ ai ”/)).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "More for Watch" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Change" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("combobox", { name: "How to compare" }).textContent).toContain("is at least");
+    expect(within(dialog).getByText(/Source starts_with/)).toBeTruthy();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save rule" }));
+    await waitFor(() => expect(sent("triggers.save")[0]!.only).toEqual(only));
+  });
+});
+
+describe("a schedule days apart", () => {
+  it("can be up to 7 days apart", async () => {
+    show(<ScheduleScreen />);
+    await userEvent.click(await screen.findByRole("button", { name: "Add a schedule" }));
+    await pick("Do this", "Wave");
+    await pick("How often", "Through the day");
+    await pick("How far apart", "Every 7 days");
+    await userEvent.click(screen.getByRole("button", { name: "Save schedule" }));
+    await waitFor(() => expect(sent("schedule.save")[0]!.when).toEqual({ kind: "minutes", minutes: 10080 }));
+  });
+
+  it("is said in days on its card", async () => {
+    jobs = [{ ...job, when: { kind: "minutes", minutes: 4320 } }];
+    show(<ScheduleScreen />);
+    expect(await screen.findByText(/Every 3 days\. Work/)).toBeTruthy();
   });
 });

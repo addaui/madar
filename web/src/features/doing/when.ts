@@ -9,9 +9,13 @@ type T = (key: Key, vars?: Record<string, string | number>) => string;
 export const dayName = (n: number, lang: string, style: "long" | "short" = "long") => new Intl.DateTimeFormat(lang, { weekday: style, timeZone: "UTC" }).format(new Date(Date.UTC(1970, 0, 4 + n)));
 export const clock = (at: string, lang: string) => new Intl.DateTimeFormat(lang, { timeStyle: "short", timeZone: "UTC" }).format(new Date(`1970-01-01T${at}:00Z`));
 
+/** "Every 3 days", for whole days from two on; else nothing, and it is said in minutes or hours. */
+export const inDays = (minutes: number, t: T, lang: string) => minutes >= 2880 && minutes % 1440 === 0
+  ? t("everySpan", { span: new Intl.NumberFormat(lang, { style: "unit", unit: "day", unitDisplay: "long" }).format(minutes / 1440) }) : null;
+
 /** "Every Monday at 9:00 AM". */
 export function say(w: When, t: T, lang: string): string {
-  if (w.kind === "minutes") return t("everyMinutes", { n: w.minutes });
+  if (w.kind === "minutes") return inDays(w.minutes, t, lang) ?? t("everyMinutes", { n: w.minutes });
   const at = clock(w.at, lang);
   if (w.kind === "day" || (w.kind === "week" && w.days.length === 7)) return t("everyDayAt", { at });
   if (w.kind === "month") return t("everyMonthAt", { day: w.day, at });

@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { invalidate, useRead } from "../../api/hooks";
 import { link } from "../../api/link";
 import type { Ops } from "../../api/contract";
@@ -29,6 +29,17 @@ export function useOffered() {
   const { lang } = useI18n();
   return (id: string, title: string) => { const key = "do_" + id; const own = translate(lang, key); return own === key ? title : own; };
 }
+
+/** What an action's work goes on to do after it has started, in plain words: ours where we have them, else its owner's. */
+export function useLater() {
+  const { lang } = useI18n();
+  return (operations: string[], action: Action | undefined) => operations.map((op) => {
+    const own = translate(lang, "later_" + op);
+    return own !== "later_" + op ? own : action?.later?.find((l) => l.operation === op)?.description || op;
+  });
+}
+/** What a new yes to this action would cover. */
+export const goesOn = (a: Action | undefined) => (a?.later ?? []).map((l) => l.operation);
 
 export const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -105,8 +116,9 @@ export const asked = (a: Action | undefined, w: Words): Words => Object.fromEntr
 /** What a schedule or rule is called: its own first words, or else what it does. */
 export const called = (a: Action, w: Words, title: string) => ((a.fields ?? []).filter((f) => f.type !== "choice").map((f) => w[f.name]?.trim()).find(Boolean) ?? title).slice(0, 100);
 
-export function Form({ title, ready, saveLabel, onSave, onClose, children }: { title: string; ready: boolean; saveLabel: string; onSave: () => Promise<unknown>; onClose: () => void; children: ReactNode }) {
+export function Form({ title, ready, later, saveLabel, onSave, onClose, children }: { title: string; ready: boolean; /** What the work also does: read before the yes. */ later: string[]; saveLabel: string; onSave: () => Promise<unknown>; onClose: () => void; children: ReactNode }) {
   const { t, lang } = useI18n();
+  const id = useId();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [until] = useState(() => { const d = new Date(); d.setMonth(d.getMonth() + MONTHS); return new Intl.DateTimeFormat(lang, { month: "long", year: "numeric" }).format(d); });
@@ -119,9 +131,15 @@ export function Form({ title, ready, saveLabel, onSave, onClose, children }: { t
       <form className="grid gap-5" onSubmit={(e) => { e.preventDefault(); if (ready && !busy) void save(); }}>
         <ModalTitle>{title}</ModalTitle>
         {children}
+        {later.length > 0 && (
+          <div className="grid gap-1 text-[13px]">
+            <b id={`${id}-title`} className="font-semibold">{t("laterList")}</b>
+            <ul id={id} aria-labelledby={`${id}-title`} className="m-0 ps-5 [overflow-wrap:anywhere]">{later.map((l, n) => <li key={n} dir="auto">{l}</li>)}</ul>
+          </div>
+        )}
         <p className="m-0 flex gap-2 rounded-md bg-soft p-2.5 text-[13px] text-muted-foreground"><Icon name="lock" className="mt-0.5 size-4 shrink-0" /><span>{t("actsAsYou", { until })}</span></p>
         {error && <p role="alert" className="m-0 text-[13px] text-danger">{error}</p>}
-        <div className="flex justify-end gap-2"><Button onPress={onClose}>{t("cancel")}</Button><Button kind="primary" type="submit" isDisabled={!ready} isPending={busy}>{saveLabel}</Button></div>
+        <div className="flex justify-end gap-2"><Button onPress={onClose}>{t("cancel")}</Button><Button kind="primary" type="submit" aria-describedby={later.length ? id : undefined} isDisabled={!ready} isPending={busy}>{saveLabel}</Button></div>
       </form>
     </ModalFrame>
   );
@@ -145,12 +163,14 @@ export function Screen({ title, intro, addLabel, onAdd, empty, count, children }
 }
 
 /** One schedule or rule: its words, when, whether it is on, and what it did. */
-export function Card({ id, name, line, note, state, icon, onSwitch, onEdit, onDelete, onRun }: {
-  id: string; name: string; line: string; note?: string; state: "on" | "off" | "ended"; icon: string; onSwitch: (on: boolean) => Promise<unknown>; onEdit: () => void; onDelete: () => Promise<unknown>; onRun?: () => Promise<unknown>;
+export function Card({ id, name, line, later, note, state, icon, onSwitch, onEdit, onDelete, onRun }: {
+  id: string; name: string; line: string; later: string[]; note?: string; state: "on" | "off" | "ended"; icon: string; onSwitch: (on: boolean) => Promise<unknown>; onEdit: () => void; onDelete: () => Promise<unknown>; onRun?: () => Promise<unknown>;
 }) {
   const { t } = useI18n();
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
+  const said = useId();
+  const described = later.length ? said : undefined;
   const run = async (what: () => Promise<unknown>) => {
     setBusy(true);
     try { await what(); } catch (e) { toast(why(e)); } finally { setBusy(false); await invalidate(qc, ["schedule.", "triggers.", "actions.history", "inbox."]); }
@@ -168,12 +188,13 @@ export function Card({ id, name, line, note, state, icon, onSwitch, onEdit, onDe
         <div className={cn("grid min-w-0 grow gap-0.5", state === "off" && "text-muted-foreground")}>
           <b className="font-semibold [overflow-wrap:anywhere]" dir="auto">{name}</b>
           <span className="text-[13px] text-muted-foreground [overflow-wrap:anywhere]">{line}</span>
+          {later.length > 0 && <span id={said} className="text-[13px] [overflow-wrap:anywhere]" dir="auto">{t("laterCard", { list: later.join("; ") })}</span>}
           {note && <span className="text-[13px]">{note}</span>}
         </div>
-        {state !== "ended" && <Switch aria-label={t("onOff", { name })} isSelected={state === "on"} isDisabled={busy} onChange={(on) => void run(() => onSwitch(on))} />}
+        {state !== "ended" && <Switch aria-label={t("onOff", { name })} aria-describedby={described} isSelected={state === "on"} isDisabled={busy} onChange={(on) => void run(() => onSwitch(on))} />}
         <MenuButton label={t("moreFor", { name })} entries={entries} placement="bottom end" buttonProps={{ className: "inline-grid size-[var(--hit)] shrink-0 -my-1.5 place-items-center rounded-sm text-muted-foreground hoverable" }}><Icon name="more" /></MenuButton>
       </div>
-      {state === "ended" && <div className="flex flex-wrap items-center gap-2 rounded-md bg-soft p-2.5 text-[13px]"><span className="grow">{t("yesEnded")}</span><Button size="sm" isPending={busy} onPress={() => void run(() => onSwitch(true))}>{t("sayYesAgain")}</Button></div>}
+      {state === "ended" && <div className="flex flex-wrap items-center gap-2 rounded-md bg-soft p-2.5 text-[13px]"><span className="grow">{t("yesEnded")}</span><Button size="sm" aria-describedby={described} isPending={busy} onPress={() => void run(() => onSwitch(true))}>{t("sayYesAgain")}</Button></div>}
       <Disclosure title={<span className="text-[13px] font-medium text-muted-foreground">{t("whatHappened")}</span>}><History id={id} /></Disclosure>
     </li>
   );
