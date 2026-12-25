@@ -6,6 +6,8 @@
     "comments.imported",
     "comments.removed",
     "discussion.removed",
+    "files.announced",
+    "files.removed",
     "inbox.received",
     "pages.created",
     "pages.moved",

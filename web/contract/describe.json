@@ -1,5 +1,5 @@
 {
-  "contract": "befe793f30b31322",
+  "contract": "56542665ade6aa81",
   "operations": {
     "actions.check": {
       "allowed": true,
@@ -2361,6 +2361,128 @@
       "output": {
         "required": [
           "links"
+        ],
+        "type": "object"
+      },
+      "permission": null,
+      "plugin": "@nuah/entities",
+      "public": false,
+      "reasons": {},
+      "resource": null,
+      "rules": []
+    },
+    "entities.find": {
+      "allowed": true,
+      "description": "Find items of any kind by words in their title or text, or by a tag, best match first: only what you can see, each named by whoever keeps it, with the place it is in. With `in`, only what is in that place, near or far. `incomplete` when a plugin could not answer for its items, which are then left out",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "in": {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "type": {
+                "maxLength": 80,
+                "minLength": 3,
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "id"
+            ],
+            "type": "object"
+          },
+          "kinds": {
+            "items": {
+              "maxLength": 80,
+              "minLength": 3,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "limit": {
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "q": {
+            "maxLength": 100,
+            "minLength": 2,
+            "type": "string"
+          },
+          "tag": {
+            "maxLength": 60,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "kind": "query",
+      "output": {
+        "properties": {
+          "incomplete": {
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "properties": {
+                "context": {
+                  "type": "object"
+                },
+                "id": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "place": {
+                  "type": [
+                    "object",
+                    "null"
+                  ]
+                },
+                "score": {
+                  "type": "number"
+                },
+                "snippet": {
+                  "type": "string"
+                },
+                "tags": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "type": {
+                  "maxLength": 80,
+                  "minLength": 3,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "id",
+                "label",
+                "score"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "incomplete"
         ],
         "type": "object"
       },
@@ -9181,7 +9303,7 @@
     },
     "search.query": {
       "allowed": true,
-      "description": "Find tasks, knowledge and pages by words in their title or text, or pages by #tag",
+      "description": "Find tasks, knowledge and pages by words in their title or text, or pages by #tag. Files, by their name, only when `kinds` names them",
       "effects": null,
       "input": {
         "additionalProperties": false,
@@ -9191,10 +9313,11 @@
               "enum": [
                 "task",
                 "knowledge",
-                "page"
+                "page",
+                "file"
               ]
             },
-            "maxItems": 3,
+            "maxItems": 4,
             "type": "array"
           },
           "limit": {
