@@ -52,11 +52,6 @@ fn about(kind: &str, project: &str, data: &Value) -> Value {
     json!({"type": kind, "id": id})
 }
 
-/// Not for this person, or switched off in this Space: they learn no more than that there is nothing.
-fn shut(e: &Error) -> bool {
-    matches!(e.category, Category::NotFound | Category::Denied | Category::Unsupported) || e.reason.as_deref() == Some("spaces.feature_off")
-}
-
 pub struct Audit;
 impl Plugin for Audit {
     /// What it points at that the schema cannot mark.

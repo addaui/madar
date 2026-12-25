@@ -36,6 +36,41 @@ pub fn view(d: &Doc) -> Value {
     })
 }
 
+/// For an export: a task by itself, or the tasks of a project, those in the archive after the others, and then its labels.
+fn exported(tx: &mut Tx, i: Value) -> Result<Value> {
+    if of_another(&i, "@madar/tasks") {
+        return Ok(Value::Null);
+    }
+    let id = &i["on"]["id"];
+    match text(&i["on"], "type") {
+        // one that comes with its project was told there
+        "tasks.task" if i["in"].is_null() => {
+            let Some(project) = tx.get(TASKS, text(&i["on"], "id"))?.map(|d| d.body["project"].clone()) else { return Ok(Value::Null) };
+            let t = or_nothing(tx.call("tasks.get", json!({"project": project, "id": id})))?;
+            Ok(if t.is_null() { t } else { json!({"name": "tasks", "items": [t]}) })
+        }
+        "projects.project" => {
+            let after = i["after"].as_str().unwrap_or("active:0");
+            if after == "labels" {
+                let got = or_nothing(tx.call("tasks.labels.list", json!({"project": id})))?;
+                return Ok(if got.is_null() { got } else { json!({"name": "tasks.labels", "items": got["labels"]}) });
+            }
+            let (archived, from) = after.split_once(':').and_then(|(a, n)| Some((a == "archived", n.parse::<u64>().ok()?))).ok_or_else(|| Error::invalid("after", "is not a place in this list"))?;
+            let got = or_nothing(tx.call("tasks.list", json!({"project": id, "archived": archived, "limit": i["limit"], "after": from})))?;
+            if got.is_null() {
+                return Ok(got);
+            }
+            let next = match got["next"].as_u64() {
+                Some(n) => format!("{}:{n}", if archived { "archived" } else { "active" }),
+                None if !archived => "archived:0".into(),
+                None => "labels".into(),
+            };
+            Ok(json!({"name": "tasks", "holds": "tasks.task", "items": got["tasks"], "next": next}))
+        }
+        _ => Ok(Value::Null),
+    }
+}
+
 fn project_of(tx: &mut Tx, id: &str) -> Result<Value> {
     tx.call("projects.get", json!({"project": id}))
 }
@@ -190,8 +225,9 @@ impl Plugin for Tasks {
         let date = json!({"type":["string","null"]});
         let proj = json!({"type":"string"});
         manifest_stoppable(json!({
-            "id": "@madar/tasks", "version": "0.5.1", "name": "Tasks", "namespaces": ["tasks"],
+            "id": "@madar/tasks", "version": "0.5.2", "name": "Tasks", "namespaces": ["tasks"],
             "provides": [{"extension_point": "prefs.item", "optional": true}, {"extension_point": "appearance.items", "optional": true},
+                {"extension_point": "exports.part", "optional": true, "data": {"parts": ["tasks", "tasks.labels"]}},
                 {"extension_point": "actions.action", "optional": true, "operations": ["tasks.create"], "data": {"actions": [{"id": "tasks.create", "operation": "tasks.create", "title": "Add a task", "icon": "task", "fields": [
                     {"name": "title", "title": "Title", "type": "text", "required": true},
                     {"name": "project", "title": "Project", "type": "choice", "required": true, "choices": {"operation": "projects.list", "at": "projects", "value": "id", "title": "name"}}]}]}},
@@ -278,6 +314,7 @@ impl Plugin for Tasks {
         });
         b.provide("appearance.items", |_tx, _i| Ok(crate::look::options()));
         // declared without code
+        b.provide("exports.part", exported);
         b.provide("actions.action", |_, _| Ok(json!({})));
         b.provide("triggers.event", |_, _| Ok(json!({})));
         b.op("tasks.create", |tx, i| {

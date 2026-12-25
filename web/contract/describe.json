@@ -1,5 +1,5 @@
 {
-  "contract": "befe793f30b31322",
+  "contract": "5657684e6e25773b",
   "operations": {
     "actions.check": {
       "allowed": true,
@@ -2484,12 +2484,97 @@
       "plugin": "@madar/export",
       "public": false,
       "reasons": {
+        "export.part_shut": "The tasks or the comments of this project are switched off or not for you, and an export has both",
         "spaces.feature_off": "This feature is switched off in the Space"
       },
       "resource": {
         "id": "project",
         "type": "projects.project"
       },
+      "rules": []
+    },
+    "exports.make": {
+      "allowed": true,
+      "description": "An item as one document: for each part, what a plugin keeps about it and about the items in it, as far as you may read it. `incomplete` names the parts that failed or did not fit. This is not a backup: it cannot be loaded again",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "on": {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "type": {
+                "maxLength": 80,
+                "minLength": 3,
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "id"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "type": "object"
+      },
+      "kind": "query",
+      "output": {
+        "properties": {
+          "exported_at": {
+            "type": "integer"
+          },
+          "incomplete": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "on": {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "type": {
+                "maxLength": 80,
+                "minLength": 3,
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "id"
+            ],
+            "type": "object"
+          },
+          "parts": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "exported_at",
+          "on",
+          "parts",
+          "incomplete"
+        ],
+        "type": "object"
+      },
+      "permission": "exports.read",
+      "plugin": "@nuah/export",
+      "public": false,
+      "reasons": {},
+      "resource": null,
       "rules": []
     },
     "features.apply": {

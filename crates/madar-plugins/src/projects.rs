@@ -149,8 +149,8 @@ impl Plugin for Projects {
             "type":{"enum":["text","number","date","boolean","choice"]},"choices":{"type":"array","maxItems":30,"items":{"type":"string","minLength":1,"maxLength":40}}},"additionalProperties":false}});
         let project_out = crate::schemas::project();
         manifest(json!({
-            "id": "@madar/projects", "version": "0.4.0", "name": "Projects", "namespaces": ["projects"],
-            "provides": [{"extension_point": "prefs.item", "optional": true}],
+            "id": "@madar/projects", "version": "0.4.1", "name": "Projects", "namespaces": ["projects"],
+            "provides": [{"extension_point": "prefs.item", "optional": true}, {"extension_point": "exports.part", "optional": true, "data": {"parts": ["projects"]}}],
             "description": "Projects, their members and Access levels",
             "requires": {"plugins": ["@madar/spaces"], "capabilities": ["emit"]},
             "data": {"schema": schema(include_str!("../schema/projects.json")), "reads": {"spaces.spaces": [], "spaces.members": ["space", "subject", "access_level", "display"]}},
@@ -208,6 +208,14 @@ impl Plugin for Projects {
             Ok(nuah_prefs::pref_answer(vec![json!({"key": "projects.default_tab", "group": "behaviour", "type": "choice", "default": "board",
                 "label": {"en": "Default project view", "ar": "العرض الافتراضي للمشروع"},
                 "choices": [{"value":"board","label":{"en":"Board","ar":"اللوحة"}},{"value":"list","label":{"en":"List","ar":"القائمة"}},{"value":"overview","label":{"en":"Overview","ar":"نظرة عامة"}},{"value":"pages","label":{"en":"Pages","ar":"الصفحات"}}]})]))
+        });
+        // A project by itself; what is in it is for its keepers to give. Members and whose Space it is in are not for taking away.
+        b.provide("exports.part", |tx, i| {
+            if text(&i["on"], "type") != "projects.project" || of_another(&i, "@madar/projects") {
+                return Ok(Value::Null);
+            }
+            let p = or_nothing(tx.call("projects.get", json!({"project": i["on"]["id"]})))?;
+            Ok(if p.is_null() { p } else { json!({"name": "projects", "items": [{"id": p["id"], "key": p["key"], "name": p["name"], "statuses": p["statuses"], "attributes": p["attributes"]}]}) })
         });
         b.resource("projects.project", |db, who, id| {
             let Some(p) = db.get(PROJECTS, id)?.filter(|d| !d.deleted) else { return Ok(None) };

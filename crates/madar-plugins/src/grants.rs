@@ -14,6 +14,7 @@ pub const COMMENTS: &str = "@nuah/comments";
 pub const COMMENTS_MOVE: &str = "@madar/comments-move";
 pub const HISTORY: &str = "@nuah/history";
 pub const ACTIVITY: &str = "@nuah/activity";
+pub const EXPORTS: &str = "@nuah/export";
 pub const HISTORY_MOVE: &str = "@madar/history-move";
 
 /// Capabilities of the Core itself.
@@ -48,8 +49,7 @@ const CALLS: &[(&str, &str, &[&str])] = &[
     ("@madar/search", SPACES, &["spaces.list"]),
     ("@madar/timeline", ACTIVITY, &["activity.feed"]),
     ("@madar/export", PROJECTS, &["projects.get"]),
-    ("@madar/export", TASKS, &["tasks.list", "tasks.labels.list"]),
-    ("@madar/export", DISCUSSION, &["discussion.list"]),
+    ("@madar/export", EXPORTS, &["exports.make"]),
     // what a schedule or a rule may do for its person, and no more
     ("@nuah/actions", "@madar/notify", &["notify.me"]),
     ("@nuah/actions", TASKS, &["tasks.create"]),
@@ -132,6 +132,7 @@ pub fn permissions() -> BTreeMap<String, Vec<String>> {
         // whose history it is decides who reads it
         ("history.read".to_string(), ["admin", "member", "viewer"].map(String::from).to_vec()),
         ("activity.read".to_string(), ["admin", "member", "viewer"].map(String::from).to_vec()),
+        ("exports.read".to_string(), ["admin", "member", "viewer"].map(String::from).to_vec()),
         ("history.import".to_string(), vec![format!("plugin:{HISTORY_MOVE}")]),
     ])
 }

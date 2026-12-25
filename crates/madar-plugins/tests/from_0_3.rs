@@ -90,7 +90,7 @@ fn what_a_person_chose_in_0_3_0_is_kept() {
     let (q, notes) = upgraded(p.clone());
     assert!(!notes.is_empty());
     // comments, history and the timeline have plugins of their own since; nothing else is switched on, and nothing chosen is changed
-    p.enabled.extend([grants::COMMENTS, grants::COMMENTS_MOVE, grants::HISTORY, grants::HISTORY_MOVE, grants::ACTIVITY].map(String::from));
+    p.enabled.extend([grants::COMMENTS, grants::COMMENTS_MOVE, grants::HISTORY, grants::HISTORY_MOVE, grants::ACTIVITY, grants::EXPORTS].map(String::from));
     p.permissions.extend(grants::permissions());
     assert_eq!((&q.enabled, &q.settings, &q.permissions), (&p.enabled, &p.settings, &p.permissions));
     assert_eq!(q.grants["@acme/own"], vec!["call", "net"], "what a plugin of somebody else may do is for the operator to say");
