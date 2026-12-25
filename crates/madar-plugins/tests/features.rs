@@ -116,7 +116,7 @@ fn switching_a_feature_on_and_off_changes_only_its_entry_and_keeps_the_old_file(
 /// Off and on again keeps what was agreed; what was never agreed is named and asked for, and only that is given.
 #[test]
 fn a_feature_is_given_exactly_what_the_owner_agrees_to() {
-    let needs = json!(["call:@madar/projects:projects.get", "call:@madar/tasks:tasks.list", "call:@madar/tasks:tasks.labels.list", "call:@madar/discussion:discussion.list"]);
+    let needs = json!(["call:@madar/projects:projects.get", "call:@nuah/export:exports.make"]);
     let r = rig("grants");
     r.ok("features.disable", json!({"id": "@madar/export"}));
     r.ok("features.enable", json!({"id": "@madar/export"}));

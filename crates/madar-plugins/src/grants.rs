@@ -36,6 +36,7 @@ const CALLS: &[(&str, &str, &[&str])] = &[
     (TASKS, SPACES, &["spaces.list"]),
     (DISCUSSION, PROJECTS, &["projects.get"]),
     (PAGES, DISCUSSION, &["discussion.rights"]),
+    (PAGES, "@madar/export", &["export.rights"]),
     (DISCUSSION, COMMENTS, &["comments.add", "comments.list", "comments.counts", "comments.remove", "comments.import"]),
     (COMMENTS_MOVE, DISCUSSION, &["discussion.move"]),
     ("@madar/audit", HISTORY, &["history.list", "history.import"]),

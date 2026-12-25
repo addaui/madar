@@ -131,6 +131,7 @@ fn a_project_of_several_pages_of_tasks_is_exported_whole() {
             w.ok(&al, "discussion.add", json!({"project": p, "task": t, "body": "c"}));
         }
     }
+    w.settle();
     let got = w.ok(&al, "export.project", json!({"project": p}));
     assert_eq!((got["tasks"].as_array().unwrap().len(), got["comments"].as_array().unwrap().len()), (n, n.div_ceil(100)));
 }
