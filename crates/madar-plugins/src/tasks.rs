@@ -189,7 +189,7 @@ impl Plugin for Tasks {
         let aff = json!({"type":"projects.project","id":"project"});
         let date = json!({"type":["string","null"]});
         let proj = json!({"type":"string"});
-        manifest_stoppable(json!({
+        manifest_switchable(json!({
             "id": "@madar/tasks", "version": "0.5.1", "name": "Tasks", "namespaces": ["tasks"],
             "provides": [{"extension_point": "prefs.item", "optional": true}, {"extension_point": "appearance.items", "optional": true},
                 {"extension_point": "actions.action", "optional": true, "operations": ["tasks.create"], "data": {"actions": [{"id": "tasks.create", "operation": "tasks.create", "title": "Add a task", "icon": "task", "fields": [
@@ -266,10 +266,11 @@ impl Plugin for Tasks {
             "hooks": [{"stage": "before", "on": "projects.update", "order": 0, "handler": "tasks.guard_columns", "access": {"reads": ["project", "statuses"], "veto": true},
                        "reasons": {"tasks.status_in_use": "A column that still holds tasks cannot be removed"}}],
             "listeners": [{"id": "tasks.on_project_event", "on": ["projects.deleted", "projects.unshared"], "handler": "tasks.on_project_event"}]
-        }), "tasks.")
+        }), "tasks.", "Tasks", 60)
     }
 
     fn bind(&self, b: &mut Bindings) {
+        bind_switchable(b);
         b.provide("prefs.item", |_tx, _i| {
             Ok(nuah_prefs::pref_answer(vec![
                 json!({"key": "tasks.default_priority", "group": "behaviour", "type": "integer", "default": 0, "min": 0, "max": 10, "label": {"en": "Default task priority", "ar": "أولوية المهمة الافتراضية"}}),

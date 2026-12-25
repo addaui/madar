@@ -47,13 +47,22 @@ fn space_of(body: &Value) -> &str {
     body.get("space").and_then(|s| s.as_str()).filter(|s| !s.is_empty()).unwrap_or(PERSONAL)
 }
 
+/// What a Space role is worth in its projects: the Space's admin owns them, a member edits them, a viewer reads them.
+fn level_for(role: &str) -> &'static str {
+    match role {
+        "admin" => "owner",
+        "member" => "editor",
+        _ => "viewer",
+    }
+}
+
 /// What the project's Space gives this person (nothing for the personal Space: only the project's own rows count there).
 fn space_level(db: &dyn DbRead, project: &Value, subject: &str) -> Result<Option<String>> {
     let space = space_of(project);
     if space == PERSONAL {
         return Ok(None);
     }
-    Ok(spaces::role_in(db, space, subject)?.map(|r| spaces::level_for(&r).to_string()))
+    Ok(spaces::role_in(db, space, subject)?.map(|r| level_for(&r).to_string()))
 }
 
 fn space_level_tx(tx: &Tx, project: &Value, subject: &str) -> Result<Option<String>> {
@@ -61,7 +70,7 @@ fn space_level_tx(tx: &Tx, project: &Value, subject: &str) -> Result<Option<Stri
     if space == PERSONAL {
         return Ok(None);
     }
-    Ok(spaces::role_in_tx(tx, space, subject)?.map(|r| spaces::level_for(&r).to_string()))
+    Ok(spaces::role_in_tx(tx, space, subject)?.map(|r| level_for(&r).to_string()))
 }
 
 /// The level this person has on the project, from its own member rows and from its Space.
@@ -149,10 +158,12 @@ impl Plugin for Projects {
             "type":{"enum":["text","number","date","boolean","choice"]},"choices":{"type":"array","maxItems":30,"items":{"type":"string","minLength":1,"maxLength":40}}},"additionalProperties":false}});
         let project_out = crate::schemas::project();
         manifest(json!({
-            "id": "@madar/projects", "version": "0.4.0", "name": "Projects", "namespaces": ["projects"],
-            "provides": [{"extension_point": "prefs.item", "optional": true}],
+            "id": "@madar/projects", "version": "0.5.0", "name": "Projects", "namespaces": ["projects"],
+            "provides": [{"extension_point": "prefs.item", "optional": true}, {"extension_point": "spaces.holding"}],
             "description": "Projects, their members and Access levels",
-            "requires": {"plugins": ["@madar/spaces"], "capabilities": ["emit"]},
+            "requires": {"plugins": ["@madar/spaces"], "capabilities": ["emit", "call:@madar/spaces:spaces.check"]},
+            // every Operation that lets others see its project and stop it, also of a plugin that comes later
+            "hooks": [{"stage": "before", "on": "*", "handler": "projects.in_space", "access": {"reads": ["project"], "veto": true}}],
             "data": {"schema": schema(include_str!("../schema/projects.json")), "reads": {"spaces.spaces": [], "spaces.members": ["space", "subject", "access_level", "display"]}},
             "permissions": {
                 "projects.create": {"description": "Start a project", "default": ["admin", "member"]},
@@ -208,6 +219,36 @@ impl Plugin for Projects {
             Ok(nuah_prefs::pref_answer(vec![json!({"key": "projects.default_tab", "group": "behaviour", "type": "choice", "default": "board",
                 "label": {"en": "Default project view", "ar": "العرض الافتراضي للمشروع"},
                 "choices": [{"value":"board","label":{"en":"Board","ar":"اللوحة"}},{"value":"list","label":{"en":"List","ar":"القائمة"}},{"value":"overview","label":{"en":"Overview","ar":"نظرة عامة"}},{"value":"pages","label":{"en":"Pages","ar":"الصفحات"}}]})]))
+        });
+        b.provide("spaces.holding", |tx, i| {
+            let space = text(&i, "space");
+            let me = tx.who().subject.clone();
+            if spaces::role_in_tx(tx, space, &me)?.as_deref() != Some("admin") {
+                return Err(Error::not_found("space"));
+            }
+            let held = || Query::new().eq("space", space);
+            if i["do"] == "clear" {
+                // the admin of a Space owns its projects, so the ordinary delete (with its cleanup) is allowed
+                for p in all(tx, PROJECTS, held())? {
+                    tx.call("projects.delete", json!({"project": p.id}))?;
+                }
+            }
+            let n = all(tx, PROJECTS, held())?.len();
+            Ok(json!({"count": n, "what": if n == 1 { "project" } else { "projects" }}))
+        });
+        // What a Space switched off is off in its projects (ADR 0082). Only a member of the Space is told: anyone else gets what they would have
+        // got anyway, so the refusal cannot show them that a project or a Space exists.
+        b.before("projects.in_space", |tx, op, i| {
+            if op.starts_with("projects.") {
+                return Ok(());
+            }
+            let Some(p) = i["project"].as_str().map(|id| tx.get(PROJECTS, id)).transpose()?.flatten() else { return Ok(()) };
+            let space = space_of(&p.body);
+            let me = tx.who().subject.clone();
+            if space != PERSONAL && spaces::role_in_tx(tx, space, &me)?.is_some() {
+                tx.call("spaces.check", json!({"space": space, "operation": op}))?;
+            }
+            Ok(())
         });
         b.resource("projects.project", |db, who, id| {
             let Some(p) = db.get(PROJECTS, id)?.filter(|d| !d.deleted) else { return Ok(None) };
@@ -378,7 +419,7 @@ impl Plugin for Projects {
             let space = space_of(&p.body);
             if space != PERSONAL {
                 for m in all(tx, SPACE_MEMBERS, Query::new().eq("space", space))? {
-                    let (who, level) = (text(&m.body, "subject").to_string(), spaces::level_for(text(&m.body, "access_level")));
+                    let (who, level) = (text(&m.body, "subject").to_string(), level_for(text(&m.body, "access_level")));
                     match rows.get_mut(&who) {
                         Some(row) if rank(text(row, "level")) >= rank(level) => {}
                         Some(row) => {

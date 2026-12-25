@@ -5,11 +5,11 @@
 use nuah_kernel::*;
 use std::collections::BTreeMap;
 
-const PROJECTS: &str = "@madar/projects";
+pub const PROJECTS: &str = "@madar/projects";
 const TASKS: &str = "@madar/tasks";
 const PAGES: &str = "@madar/pages";
 const DISCUSSION: &str = "@madar/discussion";
-const SPACES: &str = "@madar/spaces";
+pub const SPACES: &str = "@madar/spaces";
 pub const COMMENTS: &str = "@nuah/comments";
 pub const COMMENTS_MOVE: &str = "@madar/comments-move";
 pub const HISTORY: &str = "@nuah/history";
@@ -36,8 +36,8 @@ const CALLS: &[(&str, &str, &[&str])] = &[
     (PAGES, PROJECTS, &["projects.list"]),
     (PAGES, SPACES, &["spaces.list"]),
     (PAGES, "@nuah/editor", &["editor.elements"]),
-    // a Space deleted with everything in it
-    (SPACES, PROJECTS, &["projects.delete"]),
+    // whether a feature is on in the Space a project is in
+    (PROJECTS, SPACES, &["spaces.check"]),
     ("@madar/files", PROJECTS, &["projects.get"]),
     ("@madar/shares", PAGES, &["knowledge.get", "pages.get"]),
     ("@madar/shares", "@nuah/editor", &["editor.elements"]),
@@ -90,7 +90,8 @@ const HEARS: &[(&str, &str, &[&str])] = &[
     (HISTORY, COMMENTS, &["comments.added", "comments.removed"]),
 ];
 
-/// What a Space can switch off: the Operations that must not run before Spaces has said the feature is on there.
+/// What a Space can switch off: the Operations that must not run before Projects has asked Spaces whether the feature is on there. The
+/// plugins say the same themselves (`spaces.feature`); here the operator agrees to it, and a test holds the two together.
 pub const SPACE_GUARDED: &[(&str, &[&str])] = &[
     (TASKS, &["tasks.create", "tasks.get", "tasks.labels.create", "tasks.labels.list", "tasks.labels.remove", "tasks.list", "tasks.move", "tasks.query", "tasks.remove", "tasks.stats", "tasks.update"]),
     (DISCUSSION, &["discussion.add", "discussion.block_counts", "discussion.list", "discussion.remove", "discussion.rights"]),
@@ -117,7 +118,7 @@ pub fn grants() -> BTreeMap<String, Vec<String>> {
         }
     }
     for (of, ops) in SPACE_GUARDED {
-        out.entry(SPACES.into()).or_default().extend(ops.iter().map(|op| stops(of, op, "project")));
+        out.entry(PROJECTS.into()).or_default().extend(ops.iter().map(|op| stops(of, op, "project")));
     }
     out.entry(TASKS.into()).or_default().push(stops(PROJECTS, "projects.update", "project,statuses"));
     out
@@ -136,9 +137,14 @@ pub fn permissions() -> BTreeMap<String, Vec<String>> {
     ])
 }
 
-/// The work that stops, instead of running unchecked, when Spaces cannot say whether a feature is on. An instance remembers what it was told
+/// The work that stops, instead of running unchecked, when nobody asks whether a feature is on. An instance remembers what it was told
 /// last: a change to this list raises the revision, or the next version does not start on an older instance.
 pub fn protections() -> BTreeMap<String, Protection> {
     let operations = SPACE_GUARDED.iter().flat_map(|(_, ops)| ops.iter().map(|op| op.to_string())).collect();
-    BTreeMap::from([("space-features".to_string(), Protection { revision: 2, operations, stage: Stage::Before, providers: vec![SPACES.into()], retired: false })])
+    BTreeMap::from([("space-features".to_string(), Protection { revision: 3, operations, stage: Stage::Before, providers: vec![PROJECTS.into()], retired: false })])
+}
+
+/// Who has to answer when a point is asked: a Space is not deleted while the plugin that knows its projects is off.
+pub fn points() -> BTreeMap<String, PointChoice> {
+    BTreeMap::from([("spaces.holding".to_string(), PointChoice { on_failure: None, needs: vec![PROJECTS.into()] })])
 }

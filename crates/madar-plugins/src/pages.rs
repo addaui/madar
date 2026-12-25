@@ -1030,7 +1030,7 @@ impl Plugin for Pages {
     fn manifest(&self) -> Manifest {
         let mut ops = ops_for("knowledge", false).as_object().cloned().unwrap();
         ops.extend(ops_for("pages", true).as_object().cloned().unwrap());
-        manifest_stoppable(json!({
+        manifest_switchable(json!({
             "id": "@madar/pages", "version": "0.4.0", "name": "Pages", "namespaces": ["knowledge", "pages"],
             "description": "A tree of rich-text pages: a project's Knowledge (knowledge.*) and your own Pages (pages.*)",
             "provides": [{"extension_point": "comments.item", "optional": true}, {"extension_point": "triggers.event", "optional": true, "data": {"events": [{"id": "pages.created", "kind": "pages.created", "title": "A page is made", "icon": "page", "fields": [{"name": "title", "title": "Title", "path": "title"}]}]}}],
@@ -1041,9 +1041,10 @@ impl Plugin for Pages {
             "listeners": [{"id": "pages.project_gone", "on": ["projects.deleted"], "handler": "pages.project_gone"}],
             "events": {"pages.created": {}, "pages.updated": {}, "pages.moved": {}, "pages.removed": {}, "pages.style.saved": {}, "pages.style.removed": {}},
             "operations": ops
-        }), "knowledge.")
+        }), "knowledge.", "Pages of a project", 40)
     }
     fn bind(&self, b: &mut Bindings) {
+        bind_switchable(b);
         b.provide("triggers.event", |_, _| Ok(json!({})));
         // comments go on the pages of a project; one person's own pages have nobody to talk to
         b.provide("comments.item", |tx, i| {

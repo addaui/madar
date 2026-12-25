@@ -31,8 +31,8 @@ impl Plugin for Quota {
 pub struct Export;
 impl Plugin for Export {
     fn manifest(&self) -> Manifest {
-        manifest_stoppable(json!({
-            "id": "@madar/export", "version": "0.2.0", "name": "Export", "namespaces": ["export"],
+        manifest_switchable(json!({
+            "id": "@madar/export", "version": "0.3.0", "name": "Export", "namespaces": ["export"],
             "description": "A whole project as one JSON document",
             "requires": {"plugins": ["@madar/projects", "@madar/tasks", "@madar/discussion"], "capabilities": ["call:@madar/projects:projects.get", "call:@madar/tasks:tasks.list", "call:@madar/tasks:tasks.labels.list", "call:@madar/discussion:discussion.list"]},
             "slots": [{"slot": "project.actions", "id": "export.project", "order": 10,
@@ -45,9 +45,10 @@ impl Plugin for Export {
                     "input": {"type":"object","required":["project"],"properties":{"project":{"type":"string"}},"additionalProperties":false},
                     "output": {"type":"object","required":["project","tasks","labels","comments"]}}
             }
-        }), "export.")
+        }), "export.", "Export", 20)
     }
     fn bind(&self, b: &mut Bindings) {
+        bind_switchable(b);
         b.op("export.project", |tx, i| {
             let project = text(&i, "project").to_string();
             let p = tx.call("projects.get", json!({"project": project}))?;

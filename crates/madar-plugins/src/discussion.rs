@@ -98,7 +98,7 @@ impl Plugin for Discussion {
     fn manifest(&self) -> Manifest {
         let pr = json!({"type":"string"});
         let mine = json!({"type":"projects.project","id":"project"});
-        manifest_stoppable(json!({
+        manifest_switchable(json!({
             "id": "@madar/discussion", "version": "0.6.0", "name": "Discussion", "namespaces": ["discussion"],
             "description": "Comments on tasks and pages with threads (one level of replies), and updates",
             "provides": [{"extension_point": "comments.item"}, {"extension_point": "editor.element", "optional": true, "data": {"kinds": []}}],
@@ -130,10 +130,11 @@ impl Plugin for Discussion {
                 "discussion.move": {"kind": "command", "description": "Hand some of the comments kept here over to @nuah/comments, as they are; asked again until none is left", "permission": "discussion.move",
                     "input": {"type":"object","additionalProperties":false}, "output": {"type":"object","required":["moved","left"],"properties":{"moved":{"type":"integer"},"left":{"type":"integer"}}}}
             }
-        }), "discussion.")
+        }), "discussion.", "Comments", 50)
     }
 
     fn bind(&self, b: &mut Bindings) {
+        bind_switchable(b);
         b.op("discussion.add", |tx, i| {
             let on = asked(tx, &i)?;
             let mut ask = json!({"on": on, "body": i["body"], "kind": i["kind"].as_str().unwrap_or("comment"), "parent": i["parent"]});

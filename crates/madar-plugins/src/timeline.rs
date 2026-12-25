@@ -33,7 +33,7 @@ fn view(project: &str, x: &Value) -> Option<Value> {
 pub struct Timeline;
 impl Plugin for Timeline {
     fn manifest(&self) -> Manifest {
-        manifest_stoppable(json!({
+        manifest_switchable(json!({
             "id": "@madar/timeline", "version": "0.2.0", "name": "Timeline", "namespaces": ["timeline"],
             "description": "One feed about a task or page: comments, updates and (for owners) history, newest first",
             "requires": {"plugins": ["@madar/projects", "@nuah/activity"], "capabilities": ["call:@nuah/activity:activity.feed"]},
@@ -45,9 +45,10 @@ impl Plugin for Timeline {
                         "before":{"type":["integer","string"],"maxLength":200},"limit":{"type":"integer","minimum":1,"maximum":100}},"additionalProperties":false},
                     "output": {"type":"object","required":["items"]}}
             }
-        }), "timeline.")
+        }), "timeline.", "Timeline", 10)
     }
     fn bind(&self, b: &mut Bindings) {
+        bind_switchable(b);
         b.op("timeline.feed", |tx, i| {
             let project = text(&i, "project");
             let mut ask = json!({"on": i["target"], "in": {"type": "projects.project", "id": project}});
