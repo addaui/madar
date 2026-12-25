@@ -16,6 +16,7 @@ import { Select } from "../../ui/Select";
 import { useHasOp } from "../../api/session";
 import { cn } from "../../lib/cn";
 import { ExposureGate } from "./ExposureGate";
+import { PinLine, useMadePins } from "./Pin";
 
 type Site = Ops["shares.space"]["output"];
 const refresh = (qc: ReturnType<typeof useQueryClient>) => qc.invalidateQueries({ predicate: (q) => /^shares\./.test(String(q.queryKey[0])) });
@@ -57,7 +58,8 @@ function SitePanel({ space, name, site, admin }: { space: string; name: string; 
   const [error, setError] = useState("");
   const [sub, setSub] = useState("");
   const [audience, setAudience] = useState<"anyone" | "pin" | "accounts" | "people">("anyone");
-  const run = async (fn: () => Promise<unknown>) => { try { setError(""); await fn(); await refresh(qc); } catch (e) { setError(e instanceof Error ? e.message : ""); } };
+  const { pins, note } = useMadePins();
+  const run = async (fn: () => Promise<unknown>) => { try { setError(""); note(await fn()); await refresh(qc); } catch (e) { setError(e instanceof Error ? e.message : ""); } };
   const aud = options.accounts ? (["anyone", "pin", "accounts", "people"] as const) : (["anyone", "pin"] as const);
   const gated = (node: React.ReactNode) => <ExposureGate options={options}>{node}</ExposureGate>;
   const address = (s: string) => `${location.protocol}//${s}.${options.base_domain ?? location.host}`;
@@ -82,7 +84,7 @@ function SitePanel({ space, name, site, admin }: { space: string; name: string; 
         <Button onPress={() => void copyText(address(share.subdomain ?? ""), t("shareCopied"))}>{t("shareCopy")}</Button>
       </div>
       <p className="m-0 text-[13px]">{site.status?.current ? t("siteUpToDate") : t("siteOutOfDate", { n: site.status?.changed ?? 0 })} · {t("siteShowing", { n: share.release })}</p>
-      {share.audience === "pin" && share.pin && <p className="m-0 text-[13px]"><b>{t("sharePin")}:</b> <code>{share.pin}</code></p>}
+      {share.audience === "pin" && <PinLine id={share.id} pin={pins[share.id]} canChange={admin} run={run} />}
       {admin && (
         <>
           <Button kind={site.status?.current ? undefined : "primary"} onPress={() => void run(() => link.call("shares.publish", { id: share.id }))}>{t("sitePublishNow")}</Button>

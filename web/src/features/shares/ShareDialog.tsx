@@ -12,6 +12,7 @@ import { askConfirm } from "../../ui/overlays";
 import { Select } from "../../ui/Select";
 import { Window } from "../dialogs/Dialog";
 import { ExposureGate } from "./ExposureGate";
+import { PinLine, useMadePins } from "./Pin";
 
 type Share = Ops["shares.list"]["output"]["shares"][number];
 type Audience = "anyone" | "pin" | "accounts" | "people";
@@ -27,7 +28,8 @@ export function ShareDialog({ page, project, onClose }: { page: { id: string; ti
   const options = useRead("shares.options").data;
   const list = useRead("shares.list", { page: page.id }).data.shares;
   const [error, setError] = useState("");
-  const run = async (f: () => Promise<unknown>) => { try { setError(""); await f(); await refresh(qc); } catch (e) { setError(errorOf(e)); } };
+  const { pins, note } = useMadePins();
+  const run = async (f: () => Promise<unknown>) => { try { setError(""); note(await f()); await refresh(qc); } catch (e) { setError(errorOf(e)); } };
   return (
     <Window title={`${t("shareTitle")} · ${page.title}`} onClose={onClose} wide>
       <p className="m-0 mb-3 text-muted-foreground">{t("shareViewOnly")}</p>
@@ -35,7 +37,7 @@ export function ShareDialog({ page, project, onClose }: { page: { id: string; ti
       <h3 className="mb-2 mt-0 text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">{t("shareLinks")}</h3>
       {list.length === 0 && <p className="m-0 mb-3 text-muted-foreground">{t("shareNone")}</p>}
       <ul className="m-0 mb-4 grid list-none gap-3 p-0">
-        {list.map((s) => <ShareRow key={s.id} s={s} accounts={options.accounts} run={run} />)}
+        {list.map((s) => <ShareRow key={s.id} s={s} pin={pins[s.id]} accounts={options.accounts} run={run} />)}
       </ul>
       <CreateShare accounts={options.accounts} onCreate={(v) => run(() => link.call("shares.create_page", { page: page.id, ...(project ? { project } : {}), ...v }))} />
       </ExposureGate>
@@ -46,7 +48,7 @@ export function ShareDialog({ page, project, onClose }: { page: { id: string; ti
 
 const audiences = (accounts: boolean): Audience[] => (accounts ? ["anyone", "pin", "accounts", "people"] : ["anyone", "pin"]);
 
-function ShareRow({ s, accounts, run }: { s: Share; accounts: boolean; run: (f: () => Promise<unknown>) => Promise<void> }) {
+function ShareRow({ s, pin, accounts, run }: { s: Share; pin?: string; accounts: boolean; run: (f: () => Promise<unknown>) => Promise<void> }) {
   const { t } = useI18n();
   const [people, setPeople] = useState(s.people.map((p) => p.display ?? p.subject).join(", "));
   return (
@@ -62,7 +64,7 @@ function ShareRow({ s, accounts, run }: { s: Share; accounts: boolean; run: (f: 
         <Checkbox isSelected={s.include_children} onChange={(c) => void run(() => link.call("shares.update", { id: s.id, include_children: c }))}>{t("shareSubpages")}</Checkbox>
       </div>
       <p className="m-0 text-[12px] text-muted-foreground">{s.mode === "pinned" ? t("shareVersionPinnedHint") : t("shareVersionLiveHint")} {s.include_children && t("shareSubpagesHint")}</p>
-      {s.audience === "pin" && s.pin && <p className="m-0 text-[13px]"><b>{t("sharePin")}:</b> <code>{s.pin}</code></p>}
+      {s.audience === "pin" && <PinLine id={s.id} pin={pin} canChange run={run} />}
       {s.audience === "people" && (
         <div className="flex items-end gap-2"><TextField label={t("sharePeople")} value={people} onChange={setPeople} className="min-w-0 grow" />
           <Button onPress={() => void run(() => link.call("shares.update", { id: s.id, people: people.split(",").map((n) => n.trim()).filter(Boolean) }))}>{t("save")}</Button></div>

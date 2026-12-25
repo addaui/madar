@@ -17,9 +17,10 @@ pub struct Handover {
     pub operation: &'static str,
 }
 
-/// Until 0.6.0 Madar kept its comments and its history itself.
+/// Until 0.6.0 Madar kept its comments, its history and its shared links itself.
 pub const COMMENTS: Handover = Handover { id: crate::grants::COMMENTS_MOVE, what: "comments", log: "comments", owner: "@madar/discussion", since: ">=0.6, <1", operation: "discussion.move" };
 pub const HISTORY: Handover = Handover { id: crate::grants::HISTORY_MOVE, what: "history", log: "history", owner: "@madar/audit", since: ">=0.4, <1", operation: "audit.move" };
+pub const SHARES: Handover = Handover { id: crate::grants::SHARES_MOVE, what: "shared links", log: "shares", owner: "@madar/shares", since: ">=0.3, <1", operation: "shares.move" };
 
 struct Unfinished(String);
 impl Service for Unfinished {

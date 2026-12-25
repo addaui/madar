@@ -8,8 +8,8 @@ use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use support::{inventory::Store, story::*};
 
-/// The index of entities, the comments and the history name items by kind and id, as events do, for plugins they know nothing about. They hold none of them.
-const NAMES_ITEMS: [&str; 4] = ["entities.entries", "entities.links", "comments.comments", "history.entries"];
+/// The index of entities, the comments, the history and the shared links name items by kind and id, as events do, for plugins they know nothing about. They hold none of them.
+const NAMES_ITEMS: [&str; 7] = ["sharing.links", "sharing.releases", "sharing.snapshots", "entities.entries", "entities.links", "comments.comments", "history.entries"];
 /// Kept under the id of something else, which is what an id found in a text means.
 const SAME_ID: [&str; 6] = ["pages.counters", "tasks.counters", "files-db.blobs", "pages.bodies", "prefs.prefs", "appearance.overrides"];
 
@@ -51,8 +51,8 @@ fn wrong(path: &str) -> Vec<String> {
             let words = text.split(|x: char| !x.is_ascii_alphanumeric() && x != '-' && x != '_');
             for w in words.chain([text]).filter(|w| *w != i) {
                 let Some(places) = named.get(w) else { continue };
-                // a release is named `share:number`
-                let whole = edges.contains(&(format!("{c}/{i}"), format!("shares.releases/{}", text.trim_start_matches("shares.release:"))));
+                // a release is named `link:number`
+                let whole = edges.contains(&(format!("{c}/{i}"), format!("sharing.releases/{}", text.trim_start_matches("sharing.release:"))));
                 if !whole && !places.iter().any(|p| edges.contains(&(format!("{c}/{i}"), format!("{p}/{w}")))) {
                     out.insert(format!("{c}: a document names one of {places:?} and the link is not recorded"));
                 }
@@ -123,11 +123,10 @@ fn mentions_and_pictures_are_links_wherever_they_are_written() {
     b.points(("tasks.tasks", &task), ("files.files", &two), "link");
     b.points(("pages.styles", &look), ("files.files", &back), "link");
     let release = format!("{share}:1");
-    b.points(("shares.releases", &release), ("shares.shares", &share), "part_of");
-    b.points(("shares.snapshots", &format!("{release}:{page}")), ("shares.releases", &release), "part_of");
-    b.points(("shares.snapshots", &format!("{release}:{page}")), ("files.files", &one), "link");
-    b.points(("files.uses", &format!("shares.release:{release}>{one}")), ("shares.releases", &release), "link");
-    b.points(("files.uses", &format!("shares.release:{release}>{one}")), ("files.files", &one), "retains");
+    b.points(("sharing.releases", &release), ("sharing.links", &share), "part_of");
+    b.points(("sharing.snapshots", &format!("{release}:{page}")), ("sharing.releases", &release), "part_of");
+    b.points(("files.uses", &format!("sharing.release:{release}>{one}")), ("sharing.releases", &release), "link");
+    b.points(("files.uses", &format!("sharing.release:{release}>{one}")), ("files.files", &one), "retains");
     // a picture taken off the page is held by what remembers its older versions
     b.w.ok(&b.al, "knowledge.update", json!({"project": p, "id": page, "body": doc(vec![para("a", "none")])}));
     assert!(!b.edges().contains(&(format!("pages.pages/{page}"), format!("files.files/{one}"), "link".into())));

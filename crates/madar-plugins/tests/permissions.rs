@@ -63,8 +63,10 @@ fn the_written_permissions_are_the_ones_the_plugins_ask_for() {
             "@nuah/history" => !remembered.contains(name),
             // these Events carry no references, so they cannot say where a file is used
             "@madar/files" => ["tasks.assigned", "tasks.completed", "tasks.label_created", "tasks.label_removed", "tasks.moved", "pages.moved"].contains(&name),
+            // of all that can be shared, only a Space that is gone ends its links by itself
+            "@nuah/sharing" => grant.starts_with("event:"),
             // these Events announce no entity and no references
-            "@nuah/entities" => ["projects.", "spaces.", "prefs.", "appearance.", "inbox."].iter().any(|n| name.starts_with(n)) || ["tasks.assigned", "tasks.completed", "tasks.label_created", "tasks.label_removed"].contains(&name),
+            "@nuah/entities" => ["shares.", "sharing.", "projects.", "spaces.", "prefs.", "appearance.", "inbox."].iter().any(|n| name.starts_with(n)) || ["tasks.assigned", "tasks.completed", "tasks.label_created", "tasks.label_removed"].contains(&name),
             // a rule can only wait for what a plugin offers for it, and that is all that is given
             "@nuah/triggers" => a_rule_cannot_wait_for(grant),
             _ => false,

@@ -18,6 +18,7 @@ pub mod search;
 pub mod timeline;
 pub mod audit;
 pub mod handover;
+pub mod shared;
 pub mod shares;
 pub mod spaces;
 pub mod util;
@@ -38,7 +39,7 @@ pub fn catalog() -> Catalog {
         Arc::new(audit::Audit), Arc::new(small::Quota), Arc::new(nuah_prefs::Prefs), Arc::new(nuah_appearance::Appearance), Arc::new(nuah_metric_prometheus::MetricPrometheus), Arc::new(LogConsole), Arc::new(LogFile), Arc::new(small::Export),
         Arc::new(small::Notify), Arc::new(small::NotifyInbox),
         Arc::new(nuah_actions::Actions), Arc::new(nuah_schedule::Schedule), Arc::new(nuah_triggers::Triggers),
-        Arc::new(nuah_editor::Editor), Arc::new(nuah_editor_basic::EditorBasic), Arc::new(nuah_mermaid::Mermaid), Arc::new(nuah_excalidraw::Excalidraw), Arc::new(nuah_python::Python), Arc::new(nuah_notebook::Notebook), Arc::new(taskblock::TaskBlock), Arc::new(content::Refs), Arc::new(nuah_entities::Entities), Arc::new(pages::Pages), Arc::new(timeline::Timeline), Arc::new(search::Search), Arc::new(nuah_emoji::Emoji), Arc::new(files::Files), Arc::new(files::FilesDb), Arc::new(nuah_previews::Previews::default()), Arc::new(nuah_link_analyzer::LinkAnalyzer::default()), Arc::new(nuah_gifs::Gifs), Arc::new(nuah_gifs_giphy::GifsGiphy), Arc::new(NetPublic::default()), Arc::new(spaces::Spaces), Arc::new(shares::Shares), Arc::new(nuah_features::Features), Arc::new(nuah_mcp::Mcp), 
+        Arc::new(nuah_editor::Editor), Arc::new(nuah_editor_basic::EditorBasic), Arc::new(nuah_mermaid::Mermaid), Arc::new(nuah_excalidraw::Excalidraw), Arc::new(nuah_python::Python), Arc::new(nuah_notebook::Notebook), Arc::new(taskblock::TaskBlock), Arc::new(content::Refs), Arc::new(nuah_entities::Entities), Arc::new(pages::Pages), Arc::new(timeline::Timeline), Arc::new(search::Search), Arc::new(nuah_emoji::Emoji), Arc::new(files::Files), Arc::new(files::FilesDb), Arc::new(nuah_previews::Previews::default()), Arc::new(nuah_link_analyzer::LinkAnalyzer::default()), Arc::new(nuah_gifs::Gifs), Arc::new(nuah_gifs_giphy::GifsGiphy), Arc::new(NetPublic::default()), Arc::new(spaces::Spaces), Arc::new(shares::Shares), Arc::new(handover::SHARES), Arc::new(nuah_sharing::Sharing::default()), Arc::new(nuah_features::Features), Arc::new(nuah_mcp::Mcp), 
     ];
     for t in nuah_appearance::themes() {
         list.push(Arc::new(t));
@@ -50,7 +51,7 @@ pub fn catalog() -> Catalog {
     Catalog(list)
 }
 
-const FEATURES: [&str; 36] = ["@nuah/mcp", "@nuah/entities", "@madar/projects", "@madar/tasks", "@madar/discussion", "@nuah/comments", "@madar/comments-move", "@madar/audit", "@nuah/history", "@madar/history-move", "@madar/quota", "@nuah/prefs", "@madar/export", "@madar/notify", "@madar/notify-inbox", "@nuah/appearance", "@nuah/editor", "@nuah/editor-basic", "@nuah/mermaid", "@nuah/excalidraw", "@nuah/notebook", "@nuah/python", "@madar/refs", "@madar/pages", "@madar/timeline", "@nuah/activity", "@madar/spaces", "@madar/shares", "@madar/search", "@madar/files", "@madar/files-db", "@nuah/emoji", "@madar/task-block", "@nuah/actions", "@nuah/schedule", "@nuah/triggers"];
+const FEATURES: [&str; 38] = ["@nuah/mcp", "@nuah/entities", "@madar/projects", "@madar/tasks", "@madar/discussion", "@nuah/comments", "@madar/comments-move", "@madar/audit", "@nuah/history", "@madar/history-move", "@madar/quota", "@nuah/prefs", "@madar/export", "@madar/notify", "@madar/notify-inbox", "@nuah/appearance", "@nuah/editor", "@nuah/editor-basic", "@nuah/mermaid", "@nuah/excalidraw", "@nuah/notebook", "@nuah/python", "@madar/refs", "@madar/pages", "@madar/timeline", "@nuah/activity", "@madar/spaces", "@madar/shares", "@nuah/sharing", "@madar/shares-move", "@madar/search", "@madar/files", "@madar/files-db", "@nuah/emoji", "@madar/task-block", "@nuah/actions", "@nuah/schedule", "@nuah/triggers"];
 
 fn base_profile(name: &str, adapters: &[&str]) -> Profile {
     let mut enabled: Vec<String> = adapters.iter().map(|s| s.to_string()).collect();

@@ -120,6 +120,7 @@ impl Plugin for Spaces {
             "id": "@madar/spaces", "version": "0.4.0", "name": "Spaces", "namespaces": ["spaces"],
             "description": "Spaces: groups of people with roles, and what they share there; every person also has their own",
             "requires": {"capabilities": ["emit"], "extension_points": [HOLDING]},
+            "provides": [{"extension_point": "sharing.item", "optional": true, "data": {"types": ["spaces.space"], "ends": [{"kind": "spaces.deleted", "type": "spaces.space", "path": "space"}]}}],
             "defines": {"extension_points": {
                 HOLDING: {"policy": "many", "on_failure": "stop",
                     "description": "Whoever keeps things in a Space. `count` says how many are there; `clear` removes them, as the person who asks, and says how many are left. Nobody's silence counts as nothing: a Space is deleted only when all have answered.",
@@ -181,6 +182,22 @@ impl Plugin for Spaces {
             Ok(role_in(db, id, &who.subject)?.map(|r| grants(&r)))
         });
         b.scope("spaces.members", |db, id, subject| Ok(role_in(db, id, subject)?.is_some()));
+
+        // A Space as a website. It belongs to the Space and its admins, not to who made it, so it stays when that person leaves. What it
+        // shows are pages, and who keeps those answers for them.
+        b.provide("sharing.item", |tx, i| {
+            let space = text(&i["on"], "id");
+            if text(&i["on"], "type") != "spaces.space" {
+                return Ok(Value::Null);
+            }
+            let Some(d) = tx.get(SPACES, space)? else { return Ok(Value::Null) };
+            Ok(match (text(&i, "ask"), role_in_tx(tx, space, text(&i, "by"))?.as_deref()) {
+                ("stands", _) => json!({}),
+                ("may", Some("admin")) => json!({"title": d.body["name"], "can": ["share", "manage", "see"], "one": true}),
+                ("may", Some(_)) => json!({"title": d.body["name"], "can": ["see"]}),
+                _ => Value::Null,
+            })
+        });
 
         b.op("spaces.list", |tx, _| {
             let me = tx.who().subject.clone();

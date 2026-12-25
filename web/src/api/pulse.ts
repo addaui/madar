@@ -10,6 +10,8 @@ const AFFECTS: [prefix: string, ops: string[]][] = [
   ["prefs.", ["prefs."]],
   ["appearance.", ["appearance."]],
   ["spaces.", ["spaces.", "pages.list", "projects."]],
+  // Madar reads its links through shares.*; @nuah/sharing, which keeps them, says when one changes
+  ["sharing.", ["sharing.", "shares."]],
   ["shares.", ["shares."]],
   ["files.", ["files.", "search."]],
 ];

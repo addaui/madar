@@ -150,7 +150,7 @@ struct TakenOver {
     note: &'static str,
 }
 
-const TAKEN_OVER: [TakenOver; 3] = [
+const TAKEN_OVER: [TakenOver; 4] = [
     TakenOver {
         was: "@madar/discussion",
         now: &[crate::grants::COMMENTS, crate::grants::COMMENTS_MOVE],
@@ -168,6 +168,12 @@ const TAKEN_OVER: [TakenOver; 3] = [
         now: &[crate::grants::ACTIVITY],
         done_with: |g| g.contains("projects.get"),
         note: "the timeline is put together by @nuah/activity now",
+    },
+    TakenOver {
+        was: "@madar/shares",
+        now: &[crate::grants::SHARING, crate::grants::SHARES_MOVE],
+        done_with: |g| g.starts_with("event:"),
+        note: "shared links are kept by @nuah/sharing now; the ones made before are moved there at this start and open as they did",
     },
 ];
 
@@ -312,6 +318,14 @@ impl nuah_shell::Product for Madar {
             let on = |t: &TakenOver| name.split('.').next() == t.now[0].strip_prefix("@nuah/") && p.enabled.iter().any(|e| e == t.now[0]);
             if TAKEN_OVER.iter().any(on) {
                 p.permissions.entry(name).or_insert(roles);
+            }
+        }
+        // who may share was said of Madar's part; asked for directly, the plugin that keeps the links must be no wider
+        if p.enabled.iter().any(|e| e == crate::grants::SHARING) {
+            for what in ["create", "read", "allow"] {
+                if let Some(roles) = p.permissions.get(&format!("shares.{what}")).cloned() {
+                    p.permissions.entry(format!("sharing.{what}")).or_insert(roles);
+                }
             }
         }
         notes

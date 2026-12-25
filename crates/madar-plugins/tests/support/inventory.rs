@@ -210,21 +210,22 @@ impl Store {
             (s(&r.body, "name").into(), json!({"type": r.body["type"], "size": r.body["size"], "stored_size": bytes.as_ref().map(|b| b.len()), "sha256": bytes.as_ref().map(|b| sha(b)), "owner": self.person(&r.body["owner"]), "project": self.project(&r.body["project"])}))
         }).collect()));
         f.insert("bytes_without_a_file".into(), json!(self.live("files-db.blobs").filter(|(id, _)| self.get("files.files", id).is_none()).count()));
-        f.insert("shares".into(), list(self.live("shares.shares").map(|(id, r)| {
+        f.insert("shares".into(), list(self.live("sharing.links").map(|(id, r)| {
             let b = &r.body;
-            let mut rel: Vec<(i64, Value)> = self.live("shares.releases").filter(|(_, x)| x.body["share"] == id).map(|(_, x)| {
+            let (on, item) = s(b, "on").split_once(':').unwrap();
+            let mut rel: Vec<(i64, Value)> = self.live("sharing.releases").filter(|(_, x)| x.body["link"] == id).map(|(_, x)| {
                 let n = x.body["number"].as_i64().unwrap();
-                let mut items: Vec<Value> = self.live("shares.snapshots").filter(|(_, p)| p.body["share"] == id && p.body["release"] == n).map(|(_, p)| {
-                    let (text, pictures) = self.read_json(&p.body["item"]["body"]);
-                    json!({"title": p.body["item"]["title"], "text": text, "pictures": pictures})
+                let mut items: Vec<Value> = self.live("sharing.snapshots").filter(|(_, p)| p.body["release"] == format!("{id}:{n}")).map(|(_, p)| {
+                    let (text, pictures) = self.read_json(&p.body["part"]["data"]["body"]);
+                    json!({"title": p.body["part"]["about"]["title"], "text": text, "pictures": pictures})
                 }).collect();
                 items.sort_by_key(|x| x["title"].to_string());
                 assert_eq!(x.body["count"], json!(items.len()), "a release keeps as many pages as it says");
                 (n, Value::Array(items))
             }).collect();
             rel.sort_by_key(|x| x.0);
-            json!({"kind": b["kind"], "of": if b["kind"] == "space" { space_name(&b["space"]) } else { self.named("pages.pages", &b["page"], "title") }, "audience": b["audience"], "pin": b["pin"], "mode": b["mode"], "shows": b["release"],
-                "subdomain": b["subdomain"], "children": b["include_children"], "by": self.person(&b["created_by"]), "people": b["people"].as_array().unwrap().iter().map(|p| self.person(&p["subject"])).collect::<Vec<_>>(),
+            json!({"kind": if on == "spaces.space" { "space" } else { "page" }, "of": if on == "spaces.space" { space_name(&json!(item)) } else { self.named("pages.pages", &json!(item), "title") }, "audience": b["audience"], "pin": b["pin"].as_str().map(|p| if p.starts_with("$argon2id$") { "kept as a hash" } else { "readable" }), "mode": b["mode"], "shows": b["release"],
+                "subdomain": b["name"], "children": on == "spaces.space" || b["options"]["children"] == true, "by": self.person(&b["created_by"]), "people": b["people"].as_array().unwrap().iter().map(|p| self.person(&p["subject"])).collect::<Vec<_>>(),
                 "releases": rel.into_iter().map(|(n, i)| (n.to_string(), i)).collect::<Map<_, _>>()})
         }).collect()));
         f.insert("notifications".into(), list(self.live("inbox.messages").map(|(_, r)| json!({"to": self.person(&r.body["to"]), "about": self.named("tasks.tasks", &r.body["link"]["task"], "title"), "read": r.body["read"]})).collect()));
@@ -238,10 +239,11 @@ impl Store {
         // what was deleted stays known as deleted: how many of each kind
         let mut gone: BTreeMap<&str, u64> = BTreeMap::new();
         for ((c, id), r) in &self.docs {
-            // a comment that was handed over is not a comment that was removed
-            let moved = c == "discussion.comments" && self.docs.keys().any(|(c, i)| c == "comments.comments" && i == id);
-            let c = if c == "discussion.comments" { "comments.comments" } else { c.as_str() };
-            if r.deleted && !moved && ["projects.", "spaces.", "tasks.tasks", "pages.pages", "comments.", "files.files", "files-db.", "shares.shares"].iter().any(|p| c.starts_with(p)) {
+            // what was handed over was not removed
+            let now = match c.as_str() { "discussion.comments" => "comments.comments", "shares.shares" => "sharing.links", c => c };
+            let moved = c != now && self.docs.keys().any(|(c, i)| c == now && i == id);
+            let c = now;
+            if r.deleted && !moved && ["projects.", "spaces.", "tasks.tasks", "pages.pages", "comments.", "files.files", "files-db.", "sharing.links"].iter().any(|p| c.starts_with(p)) {
                 *gone.entry(c).or_default() += 1;
             }
         }

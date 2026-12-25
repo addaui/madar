@@ -91,7 +91,8 @@ fn what_a_person_chose_in_0_3_0_is_kept() {
     assert!(!notes.is_empty());
     // comments, history and the timeline have plugins of their own since; nothing else is switched on, and nothing chosen is changed
     p.enabled.extend([grants::COMMENTS, grants::COMMENTS_MOVE, grants::HISTORY, grants::HISTORY_MOVE, grants::ACTIVITY].map(String::from));
-    p.permissions.extend(grants::permissions());
+    // sharing was off, so nothing is said of the plugin that keeps the links
+    p.permissions.extend(grants::permissions().into_iter().filter(|(k, _)| !k.starts_with("sharing.")));
     assert_eq!((&q.enabled, &q.settings, &q.permissions), (&p.enabled, &p.settings, &p.permissions));
     assert_eq!(q.grants["@acme/own"], vec!["call", "net"], "what a plugin of somebody else may do is for the operator to say");
     assert_eq!((&q.grants["@nuah/console"], &q.grants["@nuah/http"]), (&vec!["shell".to_string()], &vec!["serve".to_string()]));
