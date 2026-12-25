@@ -103,13 +103,19 @@ fn an_export_that_would_lack_the_comments_is_refused() {
     let al = who("alice");
     let team = id(&w.ok(&al, "spaces.create", json!({"name": "Team"})));
     let p = id(&w.ok(&al, "projects.create", json!({"name": "Launch", "space": team})));
-    w.ok(&al, "tasks.create", json!({"project": p, "title": "x"}));
+    let t = id(&w.ok(&al, "tasks.create", json!({"project": p, "title": "x"})));
+    let page = id(&w.ok(&al, "knowledge.create", json!({"project": p, "title": "Plan"})));
     w.ok(&al, "spaces.set_features", json!({"space": team, "features": ["@madar/tasks", "@madar/export"]}));
     assert_eq!(w.call(&al, "export.project", json!({"project": p})).unwrap_err().category, Category::Denied);
     w.ok(&al, "spaces.set_features", json!({"space": team, "features": ["@madar/tasks", "@madar/discussion", "@madar/export"]}));
     w.ok(&al, "export.project", json!({"project": p}));
     w.ok(&al, "spaces.set_features", json!({"space": team, "features": ["@madar/tasks", "@madar/discussion"]}));
     assert_eq!(w.call(&al, "export.project", json!({"project": p})).unwrap_err().reason.as_deref(), Some("spaces.feature_off"));
+    // and not by way of the plugin that puts it together
+    for on in [json!({"type": "projects.project", "id": p}), json!({"type": "tasks.task", "id": t}), json!({"type": "pages.page", "id": page})] {
+        assert_eq!(w.call(&al, "exports.make", json!({"on": on})).unwrap_err().reason.as_deref(), Some("kernel.rejected"), "{on}");
+        assert_eq!(w.call(&who("eve"), "exports.make", json!({"on": on})).unwrap_err().category, Category::NotFound, "{on}");
+    }
 }
 
 /// More tasks than a page holds; `TASKS=n` tries another number.

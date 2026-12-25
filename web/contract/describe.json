@@ -1,5 +1,5 @@
 {
-  "contract": "5657684e6e25773b",
+  "contract": "9a5e9d4be7af090f",
   "operations": {
     "actions.check": {
       "allowed": true,
@@ -2485,6 +2485,38 @@
       "public": false,
       "reasons": {
         "export.part_shut": "The tasks or the comments of this project are switched off or not for you, and an export has both",
+        "spaces.feature_off": "This feature is switched off in the Space"
+      },
+      "resource": {
+        "id": "project",
+        "type": "projects.project"
+      },
+      "rules": []
+    },
+    "export.rights": {
+      "allowed": true,
+      "description": "Whether you may export from a project (asked before anything of it is exported)",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "project": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "project"
+        ],
+        "type": "object"
+      },
+      "kind": "query",
+      "output": {
+        "type": "object"
+      },
+      "permission": "projects.read",
+      "plugin": "@madar/export",
+      "public": false,
+      "reasons": {
         "spaces.feature_off": "This feature is switched off in the Space"
       },
       "resource": {

@@ -97,7 +97,7 @@ pub const SPACE_GUARDED: &[(&str, &[&str])] = &[
     (PAGES, &["knowledge.blocks", "knowledge.blocks.delete", "knowledge.blocks.insert", "knowledge.blocks.move", "knowledge.blocks.update", "knowledge.body.pull", "knowledge.body.push", "knowledge.create", "knowledge.delete", "knowledge.get", "knowledge.list", "knowledge.move", "knowledge.presence", "knowledge.restore", "knowledge.search",
         "knowledge.set_task", "knowledge.tags", "knowledge.update", "knowledge.version", "knowledge.version_name", "knowledge.versions"]),
     ("@madar/audit", &["audit.list", "audit.rights"]),
-    ("@madar/export", &["export.project"]),
+    ("@madar/export", &["export.project", "export.rights"]),
     ("@madar/timeline", &["timeline.feed"]),
 ];
 
