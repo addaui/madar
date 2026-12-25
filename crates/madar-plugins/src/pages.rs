@@ -1031,9 +1031,9 @@ impl Plugin for Pages {
         let mut ops = ops_for("knowledge", false).as_object().cloned().unwrap();
         ops.extend(ops_for("pages", true).as_object().cloned().unwrap());
         manifest_stoppable(json!({
-            "id": "@madar/pages", "version": "0.4.0", "name": "Pages", "namespaces": ["knowledge", "pages"],
+            "id": "@madar/pages", "version": "0.4.1", "name": "Pages", "namespaces": ["knowledge", "pages"],
             "description": "A tree of rich-text pages: a project's Knowledge (knowledge.*) and your own Pages (pages.*)",
-            "provides": [{"extension_point": "comments.item", "optional": true}, {"extension_point": "triggers.event", "optional": true, "data": {"events": [{"id": "pages.created", "kind": "pages.created", "title": "A page is made", "icon": "page", "fields": [{"name": "title", "title": "Title", "path": "title"}]}]}}],
+            "provides": [{"extension_point": "comments.item", "optional": true}, {"extension_point": "entities.shown", "optional": true, "data": {"kinds": [KIND]}}, {"extension_point": "triggers.event", "optional": true, "data": {"events": [{"id": "pages.created", "kind": "pages.created", "title": "A page is made", "icon": "page", "fields": [{"name": "title", "title": "Title", "path": "title"}]}]}}],
             "requires": {"plugins": ["@madar/projects", "@madar/spaces"], "capabilities": ["emit", "call:@madar/projects:projects.list", "call:@madar/spaces:spaces.list"]},
             "imports": {"editor": {"plugin": "@nuah/editor", "version": ">=0.1, <1", "operations": ["editor.elements"], "optional": true},
                 "discussion": {"plugin": "@madar/discussion", "version": ">=0.6, <1", "operations": ["discussion.rights"], "optional": true}},
@@ -1045,6 +1045,21 @@ impl Plugin for Pages {
     }
     fn bind(&self, b: &mut Bindings) {
         b.provide("triggers.event", |_, _| Ok(json!({})));
+        b.provide("entities.shown", |tx, i| {
+            let (ids, mut out, me) = (crate::search::asked(&i, KIND), vec![], tx.who().subject.clone());
+            let places = if ids.is_empty() { Default::default() } else { crate::search::places(tx, "@madar/pages")? };
+            for id in ids {
+                let Some(d) = tx.get(PAGES, id)?.filter(|d| d.body["folder"] != true) else { continue };
+                let place = match d.body["project"].as_str() {
+                    Some(p) => places.get(p).cloned(),
+                    None => (text(&d.body, "owner") == me).then(|| crate::search::space_place(space_of(&d.body))),
+                };
+                if let Some(place) = place {
+                    out.push(json!({"type": KIND, "id": id, "label": d.body["title"], "place": place}));
+                }
+            }
+            Ok(json!({"items": out}))
+        });
         // comments go on the pages of a project; one person's own pages have nobody to talk to
         b.provide("comments.item", |tx, i| {
             let on = &i["on"];

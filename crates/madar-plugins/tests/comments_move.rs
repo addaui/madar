@@ -81,7 +81,10 @@ fn a_configuration_of_0_6_0_gets_the_plugins_that_keep_comments_and_history_and_
     let mut p = old.clone();
     let notes = Madar.upgrade_profile(&mut p);
     assert_eq!(wrong(&p), Vec::<String>::new());
-    assert!(["@nuah/comments", "@nuah/history", "@nuah/activity"].iter().all(|x| notes.iter().any(|n| n.contains(x))) && notes.len() == 3, "{notes:?}");
+    assert!(["@nuah/comments", "@nuah/history", "@nuah/activity"].iter().all(|x| notes.iter().any(|n| n.contains(x))) && notes.len() == 4, "{notes:?}");
+    for who in [grants::SEARCH, grants::FILES, grants::ENTITIES] {
+        assert!(grants::grants()[who].iter().all(|g| p.grants[who].contains(g)), "{who}: {:?}", p.grants[who]);
+    }
     for who in p.enabled.iter().filter(|e| grants::grants().contains_key(*e)) {
         let missing: Vec<String> = grants::grants()[who].iter().filter(|g| ["comments", "discussion", "history", "audit", "activity", "timeline"].iter().any(|x| g.contains(x)) && !p.grants[who].contains(g)).cloned().collect();
         assert!(missing.is_empty(), "{who}: {missing:?}");

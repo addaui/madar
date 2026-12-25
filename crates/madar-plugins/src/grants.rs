@@ -10,6 +10,9 @@ const TASKS: &str = "@madar/tasks";
 const PAGES: &str = "@madar/pages";
 const DISCUSSION: &str = "@madar/discussion";
 const SPACES: &str = "@madar/spaces";
+pub const FILES: &str = "@madar/files";
+pub const SEARCH: &str = "@madar/search";
+pub const ENTITIES: &str = "@nuah/entities";
 pub const COMMENTS: &str = "@nuah/comments";
 pub const COMMENTS_MOVE: &str = "@madar/comments-move";
 pub const HISTORY: &str = "@nuah/history";
@@ -18,7 +21,7 @@ pub const HISTORY_MOVE: &str = "@madar/history-move";
 
 /// Capabilities of the Core itself.
 const OWN: &[(&str, &[&str])] = &[
-    (PROJECTS, &["emit"]), (TASKS, &["emit"]), (DISCUSSION, &["emit"]), (COMMENTS, &["emit"]), (COMMENTS_MOVE, &["serve"]), (HISTORY_MOVE, &["serve"]), (PAGES, &["emit"]), (SPACES, &["emit"]), ("@madar/shares", &["emit"]), ("@madar/notify-inbox", &["emit"]),
+    (PROJECTS, &["emit"]), (TASKS, &["emit"]), (DISCUSSION, &["emit"]), (COMMENTS, &["emit"]), (COMMENTS_MOVE, &["serve"]), (HISTORY_MOVE, &["serve"]), (PAGES, &["emit"]), (SPACES, &["emit"]), ("@madar/shares", &["emit"]), (FILES, &["emit"]), ("@madar/notify-inbox", &["emit"]),
     ("@nuah/prefs", &["emit"]), ("@nuah/appearance", &["emit"]), ("@nuah/fonts", &["net"]),
     ("@nuah/schedule", &["serve", "delegate"]), ("@nuah/triggers", &["serve", "delegate"]),
 ];
@@ -43,9 +46,7 @@ const CALLS: &[(&str, &str, &[&str])] = &[
     ("@madar/shares", "@nuah/editor", &["editor.elements"]),
     ("@madar/shares", "@nuah/fonts", &["fonts.families"]),
     ("@madar/refs", "@nuah/entities", &["entities.backlinks"]),
-    ("@madar/search", "@nuah/entities", &["entities.search"]),
-    ("@madar/search", PROJECTS, &["projects.list"]),
-    ("@madar/search", SPACES, &["spaces.list"]),
+    (SEARCH, ENTITIES, &["entities.find"]),
     ("@madar/timeline", ACTIVITY, &["activity.feed"]),
     ("@madar/export", PROJECTS, &["projects.get"]),
     ("@madar/export", TASKS, &["tasks.list", "tasks.labels.list"]),
@@ -83,6 +84,7 @@ const HEARS: &[(&str, &str, &[&str])] = &[
     ("@nuah/entities", COMMENTS, &["comments.added", "comments.imported", "comments.removed"]),
     ("@nuah/entities", DISCUSSION, &["discussion.removed"]),
     ("@nuah/entities", "@madar/shares", &["shares.released", "shares.dropped"]),
+    (ENTITIES, FILES, &["files.announced", "files.removed"]),
     // the history of a project: everything that happens in one
     (HISTORY, PROJECTS, &["projects.created", "projects.updated", "projects.deleted", "projects.shared", "projects.unshared"]),
     (HISTORY, TASKS, &["tasks.created", "tasks.recurred", "tasks.updated", "tasks.moved", "tasks.removed", "tasks.assigned", "tasks.completed", "tasks.label_created", "tasks.label_removed"]),

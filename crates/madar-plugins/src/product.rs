@@ -200,6 +200,28 @@ fn taken_over(p: &mut Profile, t: &TakenOver) -> Vec<String> {
     if on { vec![t.note.to_string()] } else { vec![] }
 }
 
+/// Until 0.6.0 search asked Projects and Spaces itself, and files told nobody of themselves. Known by what search was granted then, so what is
+/// taken away later stays away.
+fn one_search(p: &mut Profile) -> Vec<String> {
+    use crate::grants::{grants, ENTITIES, FILES, SEARCH};
+    const THEN: [&str; 3] = ["call:@nuah/entities:entities.search", "call:@madar/projects:projects.list", "call:@madar/spaces:spaces.list"];
+    let now = grants();
+    match p.grants.get_mut(SEARCH) {
+        Some(had) if had.iter().any(|g| g == THEN[0]) => {
+            had.retain(|g| !THEN.contains(&g.as_str()));
+            had.extend(now[SEARCH].iter().cloned());
+        }
+        _ => return vec![],
+    }
+    for (who, new) in [(FILES, "emit"), (ENTITIES, "event:@madar/files:")] {
+        if let Some(has) = p.grants.get_mut(who) {
+            let more: Vec<String> = now[who].iter().filter(|g| g.starts_with(new) && !has.contains(g)).cloned().collect();
+            has.extend(more);
+        }
+    }
+    vec!["a search asks each plugin about its own items now, and finds files by their name".to_string()]
+}
+
 /// Madar as the shell sees it.
 pub struct Madar;
 
@@ -253,6 +275,7 @@ impl nuah_shell::Product for Madar {
         for t in new {
             notes.extend(taken_over(p, t));
         }
+        notes.extend(one_search(p));
         // who holds a permission may be said only of a plugin that is on, so one that is switched on later gets this then
         for (name, roles) in crate::grants::permissions() {
             let on = |t: &TakenOver| name.split('.').next() == t.now[0].strip_prefix("@nuah/") && p.enabled.iter().any(|e| e == t.now[0]);

@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "upgrades_from": 1,
   "steps": [
     2
@@ -48,6 +48,14 @@
         "unsure": {
           "type": "boolean",
           "description": "Uploaded before older versions and releases were recorded, so it is never deleted by itself"
+        },
+        "announced": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "index": true,
+          "description": "The index of entities was told of it"
         },
         "adrift": {
           "type": "boolean",

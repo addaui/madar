@@ -3,7 +3,7 @@
 //! Design: https://docs.addaui.com/nuah/specs/madar-v2/
 
 use crate::content::{links, richtext};
-use crate::util::*;
+use crate::{search, util::*};
 use nuah_kernel::*;
 use serde_json::{json, Value};
 
@@ -190,8 +190,8 @@ impl Plugin for Tasks {
         let date = json!({"type":["string","null"]});
         let proj = json!({"type":"string"});
         manifest_stoppable(json!({
-            "id": "@madar/tasks", "version": "0.5.1", "name": "Tasks", "namespaces": ["tasks"],
-            "provides": [{"extension_point": "prefs.item", "optional": true}, {"extension_point": "appearance.items", "optional": true},
+            "id": "@madar/tasks", "version": "0.5.2", "name": "Tasks", "namespaces": ["tasks"],
+            "provides": [{"extension_point": "prefs.item", "optional": true}, {"extension_point": "appearance.items", "optional": true}, {"extension_point": "entities.shown", "optional": true, "data": {"kinds": ["tasks.task"]}},
                 {"extension_point": "actions.action", "optional": true, "operations": ["tasks.create"], "data": {"actions": [{"id": "tasks.create", "operation": "tasks.create", "title": "Add a task", "icon": "task", "fields": [
                     {"name": "title", "title": "Title", "type": "text", "required": true},
                     {"name": "project", "title": "Project", "type": "choice", "required": true, "choices": {"operation": "projects.list", "at": "projects", "value": "id", "title": "name"}}]}]}},
@@ -279,6 +279,17 @@ impl Plugin for Tasks {
         b.provide("appearance.items", |_tx, _i| Ok(crate::look::options()));
         // declared without code
         b.provide("actions.action", |_, _| Ok(json!({})));
+        b.provide("entities.shown", |tx, i| {
+            let (ids, mut out) = (search::asked(&i, "tasks.task"), vec![]);
+            let places = if ids.is_empty() { Default::default() } else { search::places(tx, "@madar/tasks")? };
+            for id in ids {
+                let Some(d) = tx.get(TASKS, id)?.filter(|d| d.body["archived"] != true) else { continue };
+                if let Some(place) = places.get(text(&d.body, "project")) {
+                    out.push(json!({"type": "tasks.task", "id": id, "label": d.body["title"], "place": place}));
+                }
+            }
+            Ok(json!({"items": out}))
+        });
         b.provide("triggers.event", |_, _| Ok(json!({})));
         b.op("tasks.create", |tx, i| {
             let project = text(&i, "project").to_string();

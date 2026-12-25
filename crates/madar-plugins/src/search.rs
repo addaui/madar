@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! `search`: one box that finds tasks, knowledge and pages across everything the caller can see. It asks the index of
-//! entities (`@nuah/entities`, [ADR 0092]) and says each result in Madar's words: a task, a page of a project's
-//! Knowledge, or one of your own pages, with its project and Space.
+//! `search`: one box that finds tasks, knowledge, pages and files across everything the caller can see. The index of entities
+//! (`@nuah/entities`, [ADR 0092]) finds them and asks each plugin about its own; this says every result in Madar's words, with its project
+//! and Space, and knows none of those plugins.
 //!
 //! [ADR 0092]: https://docs.addaui.com/nuah/adr/0092-one-index-of-entities-plugins-announce-them-in-their-events-the-data-port-searches-text-and-permissions-follow-the-events-audience/
 
@@ -12,20 +12,45 @@ use std::collections::BTreeMap;
 
 /// The Entity kind behind each of Madar's result kinds.
 fn entity_kind(kind: &str) -> &'static str {
-    if kind == "task" { "tasks.task" } else { "pages.page" }
+    match kind {
+        "task" => "tasks.task",
+        "file" => "files.file",
+        _ => "pages.page",
+    }
+}
+
+/// The items of one kind that the index asks its keeper about (the point `entities.shown`).
+pub fn asked<'a>(i: &'a Value, kind: &str) -> Vec<&'a str> {
+    i["items"].as_array().into_iter().flatten().filter(|x| text(x, "type") == kind).map(|x| text(x, "id")).collect()
+}
+
+/// A project as the place of what is in it, and the Space that is in.
+pub fn place_of(project: &Value) -> Value {
+    json!({"type": "projects.project", "id": project["id"], "label": project["name"], "in": space_place(project["space"].as_str().unwrap_or(crate::spaces::PERSONAL))})
+}
+
+pub fn space_place(space: &str) -> Value {
+    json!({"type": "spaces.space", "id": space})
+}
+
+/// The caller's projects as places, without those whose Space switched `feature` off.
+pub fn places(tx: &mut Tx, feature: &str) -> Result<BTreeMap<String, Value>> {
+    let projects = tx.call("projects.list", json!({}))?;
+    let off = crate::spaces::without(tx, feature)?;
+    Ok(projects["projects"].as_array().into_iter().flatten().filter(|p| !off.contains(text(p, "space"))).map(|p| (text(p, "id").to_string(), place_of(p))).collect())
 }
 
 pub struct Search;
 impl Plugin for Search {
     fn manifest(&self) -> Manifest {
         manifest(json!({
-            "id": "@madar/search", "version": "0.2.0", "name": "Search", "namespaces": ["search"],
-            "description": "One search over tasks, knowledge and pages: everything you can see, best match first",
-            "requires": {"plugins": ["@nuah/entities", "@madar/projects", "@madar/spaces"], "capabilities": ["call:@nuah/entities:entities.search", "call:@madar/projects:projects.list", "call:@madar/spaces:spaces.list"]},
+            "id": "@madar/search", "version": "0.3.0", "name": "Search", "namespaces": ["search"],
+            "description": "One search over tasks, knowledge, pages and files: everything you can see, best match first",
+            "requires": {"plugins": ["@nuah/entities"], "capabilities": ["call:@nuah/entities:entities.find"]},
             "operations": {
-                "search.query": {"kind": "query", "description": "Find tasks, knowledge and pages by words in their title or text, or pages by #tag",
+                "search.query": {"kind": "query", "description": "Find tasks, knowledge and pages by words in their title or text, or pages by #tag. Files, by their name, only when `kinds` names them",
                     "input": {"type":"object","required":["q"],"properties":{"q":{"type":"string","minLength":2,"maxLength":100},
-                        "kinds":{"type":"array","items":{"enum":["task","knowledge","page"]},"maxItems":3},"space":{"type":"string","maxLength":60},"limit":{"type":"integer","minimum":1,"maximum":50}},"additionalProperties":false},
+                        "kinds":{"type":"array","items":{"enum":["task","knowledge","page","file"]},"maxItems":4},"space":{"type":"string","maxLength":60},"limit":{"type":"integer","minimum":1,"maximum":50}},"additionalProperties":false},
                     "output": crate::schemas::search_items()}
             }
         }))
@@ -38,50 +63,35 @@ impl Plugin for Search {
             // `#name` asks for the pages that carry that tag, whole and in any case (ADR 0070)
             let mut ask = match q.strip_prefix('#').map(str::trim).filter(|t| !t.is_empty()) {
                 Some(tag) => json!({"tag": tag, "kinds": ["pages.page"]}),
-                None => json!({"q": q}),
+                None if kinds.is_empty() => json!({"q": q, "kinds": ["tasks.task", "pages.page"]}),
+                None => json!({"q": q, "kinds": kinds.iter().map(|k| entity_kind(k)).collect::<Vec<_>>()}),
             };
             ask["limit"] = json!(50);
-            if !kinds.is_empty() && ask.get("tag").is_none() {
-                let mut ek: Vec<&str> = kinds.iter().map(|k| entity_kind(k)).collect();
-                ek.dedup();
-                ask["kinds"] = json!(ek);
+            if let Some(space) = i["space"].as_str() {
+                ask["in"] = space_place(space);
             }
-            let found = tx.call("entities.search", ask)?;
-            // a project's name, and the Space it was started in or moved to
-            let projects: BTreeMap<String, (Value, String)> = tx.call("projects.list", json!({})).ok()
-                .and_then(|w| w["projects"].as_array().cloned()).unwrap_or_default().iter()
-                .map(|p| (text(p, "id").to_string(), (p["name"].clone(), p.get("space").and_then(|s| s.as_str()).unwrap_or("default").to_string()))).collect();
-            let no_tasks = crate::spaces::without(tx, "@madar/tasks")?;
-            let no_pages = crate::spaces::without(tx, "@madar/pages")?;
+            let found = tx.call("entities.find", ask)?;
             let mut items = vec![];
-            for x in found["items"].as_array().cloned().unwrap_or_default() {
-                let c = &x["context"];
-                let project = c["project"].as_str().map(String::from);
-                let kind = match (text(&x, "kind"), &project) {
+            for x in found["items"].as_array().into_iter().flatten() {
+                let place = &x["place"];
+                // nobody speaks for it: the plugin that keeps it is off
+                if place.is_null() {
+                    continue;
+                }
+                let project = (text(place, "type") == "projects.project").then(|| &place["id"]);
+                let kind = match (text(x, "type"), project) {
                     ("tasks.task", _) => "task",
+                    ("files.file", _) => "file",
                     (_, Some(_)) => "knowledge",
                     (_, None) => "page",
                 };
                 if !kinds.is_empty() && !kinds.iter().any(|k| k == kind) {
                     continue;
                 }
-                let place = project.as_ref().and_then(|p| projects.get(p));
-                let space = match &project {
-                    Some(_) => place.map(|(_, s)| s.clone()).unwrap_or_else(|| "default".into()),
-                    None => c["space"].as_str().unwrap_or("default").to_string(),
-                };
-                // what a Space switched off is not shown from it
-                if project.is_some() && (if kind == "task" { &no_tasks } else { &no_pages }).contains(&space) {
-                    continue;
-                }
-                if i.get("space").and_then(|s| s.as_str()).is_some_and(|want| want != space) {
-                    continue;
-                }
-                let mut item = json!({"kind": kind, "id": x["id"], "title": x["title"], "snippet": x["snippet"], "score": x["score"], "tags": x["tags"],
-                    "project": project, "project_name": place.map(|(n, _)| n.clone()).unwrap_or(Value::Null),
-                    "space": if project.is_none() { json!(space) } else { Value::Null }});
+                let mut item = json!({"kind": kind, "id": x["id"], "title": x["label"], "snippet": x["snippet"], "score": x["score"], "tags": x["tags"],
+                    "project": project, "project_name": project.map(|_| &place["label"]), "space": if project.is_none() { place["id"].clone() } else { Value::Null }});
                 if kind == "task" {
-                    item["done"] = c["done"].clone();
+                    item["done"] = x["context"]["done"].clone();
                 }
                 items.push(item);
             }

@@ -16,6 +16,10 @@ const DAY_MS: i64 = 86_400_000;
 const KEEP_REMOVED_DAYS: i64 = 30;
 /// Files purged in one go, so the work that sets it off stays short.
 const PURGE_AT_ONCE: usize = 50;
+/// A file as a search or a reference names it.
+const KIND: &str = "files.file";
+/// How many files from before the index is told of along with other work.
+const TOLD_AT_ONCE: usize = 50;
 pub const MAX_BYTES: usize = 4 * 1024 * 1024;
 
 /// What the bytes really are, by their first bytes. The declared type is never trusted.
@@ -84,8 +88,40 @@ fn set(tx: &mut Tx, d: &Doc, key: &str, v: Value) -> Result<()> {
 
 /// Take a file out of sight. Its bytes stay until [`purge`], and it comes back when something shows it again.
 fn retire(tx: &mut Tx, d: &Doc) -> Result<()> {
-    let now = tx.now();
-    set(tx, d, "removed_at", json!(now))
+    let mut b = d.body.clone();
+    b["removed_at"] = json!(tx.now());
+    if d.body["announced"] == true && tell(tx, "files.removed", d, json!({"kind": KIND, "id": d.id, "removed": true})) {
+        b["announced"] = Value::Null;
+    }
+    tx.put(FILES, &d.id, b, Expect::Rev(d.rev))?;
+    Ok(())
+}
+
+/// Tells who may see a file about it, in the words of the index of entities: its name and type, never what is in it. False without the
+/// permission `emit`: files are kept all the same, and nothing finds them by name.
+fn tell(tx: &mut Tx, event: &str, d: &Doc, entity: Value) -> bool {
+    let to = match d.body["project"].as_str() {
+        Some(p) => Audience::scope("projects.members", p),
+        None => Audience::subject(text(&d.body, "owner")),
+    };
+    match tx.emit(event, to, json!({"file": d.id, "project": d.body["project"], "entity": entity})) {
+        Ok(()) => true,
+        Err(e) => {
+            tx.log(Level::Debug, "files.not_told", json!({"error": e.message}));
+            false
+        }
+    }
+}
+
+/// Tells of the files the index does not know: a new one, one that came back, and those from before anybody was told.
+fn announce(tx: &mut Tx) -> Result<()> {
+    for d in tx.query(FILES, &Query::new().eq("announced", Value::Null).eq("removed_at", Value::Null).desc("created_at").limit(TOLD_AT_ONCE))?.items {
+        if !tell(tx, "files.announced", &d, json!({"kind": KIND, "id": d.id, "title": d.body["name"], "context": {"type": d.body["type"], "project": d.body["project"]}})) {
+            break;
+        }
+        set(tx, &d, "announced", json!(true))?;
+    }
+    Ok(())
 }
 
 /// Delete for good what was removed long enough ago, and nothing that is still shown somewhere or may be.
@@ -168,12 +204,14 @@ impl Plugin for Files {
     }
     fn manifest(&self) -> Manifest {
         manifest(json!({
-            "id": "@madar/files", "version": "0.2.1", "name": "Files", "namespaces": ["files"],
+            "id": "@madar/files", "version": "0.3.0", "name": "Files", "namespaces": ["files"],
             "description": "Uploaded images, PDFs and text files, kept by whichever plugin provides files.store",
-            "requires": {"plugins": ["@madar/projects"], "capabilities": ["call:@madar/projects:projects.get"], "extension_points": ["files.store"]},
+            // `emit` only so that a search finds them
+            "requires": {"plugins": ["@madar/projects"], "capabilities": ["emit", "call:@madar/projects:projects.get"], "optional": ["emit"], "extension_points": ["files.store"]},
+            "events": {"files.announced": {}, "files.removed": {}},
             // its elements, when an editor is on (ADR 0094)
             "browser": {"editor.element": "index.js"},
-            "provides": [{"extension_point": "editor.element", "optional": true, "data": serde_json::from_str::<Value>(FILES_KINDS).expect("kinds.json is JSON")}],
+            "provides": [{"extension_point": "editor.element", "optional": true, "data": serde_json::from_str::<Value>(FILES_KINDS).expect("kinds.json is JSON")}, {"extension_point": "entities.shown", "optional": true, "data": {"kinds": [KIND]}}],
             "defines": {"extension_points": {"files.store": {"policy": "single",
                 "description": "Keep and return bytes. {action: put|get|delete, id, data (base64, for put)}; get answers {data}.",
                 "input": {"type":"object","required":["action","id"]}}}},
@@ -225,7 +263,34 @@ impl Plugin for Files {
             let now = tx.now();
             let d = tx.create(FILES, json!({"name": clean_name(text(&i, "name")), "type": kind, "size": bytes.len(), "project": project, "owner": me, "created_at": now}))?;
             tx.extension_call("files.store", json!({"action": "put", "id": d.id, "data": i["data"]}))?;
+            announce(tx)?;
             Ok(info(&d))
+        });
+        b.provide("entities.shown", |tx, i| {
+            let (mut out, me) = (vec![], tx.who().subject.clone());
+            let mut places: std::collections::BTreeMap<String, Option<Value>> = Default::default();
+            for id in crate::search::asked(&i, KIND) {
+                let Some(d) = tx.get(FILES, id)?.filter(|d| !is_removed(d)) else { continue };
+                let place = match d.body["project"].as_str() {
+                    None => (text(&d.body, "owner") == me).then(|| crate::search::space_place(crate::spaces::PERSONAL)),
+                    Some(p) => match places.get(p) {
+                        Some(known) => known.clone(),
+                        None => {
+                            let place = match tx.call("projects.get", json!({"project": p})) {
+                                Ok(project) => Some(crate::search::place_of(&project)),
+                                Err(e) if matches!(e.category, Category::NotFound | Category::Denied) => None,
+                                Err(e) => return Err(e),
+                            };
+                            places.insert(p.into(), place.clone());
+                            place
+                        }
+                    },
+                };
+                if let Some(place) = place {
+                    out.push(json!({"type": KIND, "id": id, "label": d.body["name"], "place": place}));
+                }
+            }
+            Ok(json!({"items": out}))
         });
         b.op("files.info", |tx, i| {
             let d = shown(tx, text(&i, "id"))?;
@@ -264,6 +329,7 @@ impl Plugin for Files {
         // Safe to repeat: row ids come from both ends. A page keeps every file it ever showed, because an older version can be read and
         // brought back for as long as the page is there.
         b.listener("files.track", |tx, d| {
+            announce(tx)?;
             // an event may say that several items are gone (a task with its subtasks, the tasks of a project)
             for gone in d.event.data["entities"].as_array().into_iter().flatten().filter(|e| e["removed"] == true && d.event.kind.ends_with(".removed")) {
                 let files = let_go(tx, &format!("{}:{}", text(gone, "kind"), text(gone, "id")))?;
@@ -288,14 +354,16 @@ impl Plugin for Files {
                 let_go(tx, &from_key)?;
             }
             let now_used: Vec<String> = l["to"].as_array().into_iter().flatten().filter(|t| text(t, "type") == "files.file").map(|t| text(t, "id").to_string()).collect();
-            hold(tx, &from_key, &now_used)
+            hold(tx, &from_key, &now_used)?;
+            announce(tx)
         });
         // A release shows the files its pages showed, whatever happens to the pages, until the release itself is dropped.
         b.listener("files.releases", |tx, d| {
             let e = &d.event.data;
             let from_key = format!("shares.release:{}:{}", text(e, "share"), e["release"]);
             if d.event.kind == "shares.released" {
-                return hold(tx, &from_key, &strings(&e["files"]));
+                hold(tx, &from_key, &strings(&e["files"]))?;
+                return announce(tx);
             }
             let files = let_go(tx, &from_key)?;
             retire_unused(tx, &files, e["places"].as_array().map(Vec::as_slice).unwrap_or_default(), &d.actor)?;

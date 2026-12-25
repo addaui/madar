@@ -116,22 +116,22 @@ fn switching_a_feature_on_and_off_changes_only_its_entry_and_keeps_the_old_file(
 /// Off and on again keeps what was agreed; what was never agreed is named and asked for, and only that is given.
 #[test]
 fn a_feature_is_given_exactly_what_the_owner_agrees_to() {
-    let needs = json!(["call:@nuah/entities:entities.search", "call:@madar/projects:projects.list", "call:@madar/spaces:spaces.list"]);
+    let needs = json!(["call:@madar/projects:projects.get", "call:@madar/tasks:tasks.list", "call:@madar/tasks:tasks.labels.list", "call:@madar/discussion:discussion.list"]);
     let r = rig("grants");
-    r.ok("features.disable", json!({"id": "@madar/search"}));
-    r.ok("features.enable", json!({"id": "@madar/search"}));
-    assert_eq!(r.file()["plugins"]["@madar/search"]["grants"], needs);
+    r.ok("features.disable", json!({"id": "@madar/export"}));
+    r.ok("features.enable", json!({"id": "@madar/export"}));
+    assert_eq!(r.file()["plugins"]["@madar/export"]["grants"], needs);
 
     let r = rig_with("asks", |p| {
-        p.enabled.retain(|e| e != "@madar/search");
-        p.grants.remove("@madar/search");
+        p.enabled.retain(|e| e != "@madar/export");
+        p.grants.remove("@madar/export");
     });
-    let e = r.err("features.enable", json!({"id": "@madar/search"}));
-    assert_eq!((e.reason.as_deref(), &e.params["plugins"]), (Some("features.asks"), &json!([{"id": "@madar/search", "needs": needs, "may": []}])));
-    assert_eq!(r.err("features.enable", json!({"id": "@madar/search", "accept": {"@madar/search": [needs[0]]}})).reason.as_deref(), Some("features.asks"), "half is not enough");
-    assert!(!r.on("@madar/search"));
-    r.ok("features.enable", json!({"id": "@madar/search", "accept": {"@madar/search": needs}}));
-    assert_eq!(r.file()["plugins"]["@madar/search"]["grants"], needs);
+    let e = r.err("features.enable", json!({"id": "@madar/export"}));
+    assert_eq!((e.reason.as_deref(), &e.params["plugins"]), (Some("features.asks"), &json!([{"id": "@madar/export", "needs": needs, "may": []}])));
+    assert_eq!(r.err("features.enable", json!({"id": "@madar/export", "accept": {"@madar/export": [needs[0]]}})).reason.as_deref(), Some("features.asks"), "half is not enough");
+    assert!(!r.on("@madar/export"));
+    r.ok("features.enable", json!({"id": "@madar/export", "accept": {"@madar/export": needs}}));
+    assert_eq!(r.file()["plugins"]["@madar/export"]["grants"], needs);
 }
 
 #[test]
