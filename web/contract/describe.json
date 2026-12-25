@@ -1,5 +1,5 @@
 {
-  "contract": "f22473186d298772",
+  "contract": "60f1587f34914b64",
   "operations": {
     "access.may": {
       "allowed": true,
@@ -112,7 +112,7 @@
     },
     "actions.check": {
       "allowed": true,
-      "description": "Whether an action can be done with these words, without doing it",
+      "description": "Whether an action can be done with these words, without doing it, and what its work goes on to do `later`",
       "effects": null,
       "input": {
         "additionalProperties": false,
@@ -132,12 +132,35 @@
       "kind": "query",
       "output": {
         "properties": {
+          "later": {
+            "items": {
+              "properties": {
+                "description": {
+                  "type": "string"
+                },
+                "operation": {
+                  "type": "string"
+                },
+                "plugin": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "operation",
+                "plugin",
+                "description"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
           "title": {
             "type": "string"
           }
         },
         "required": [
-          "title"
+          "title",
+          "later"
         ],
         "type": "object"
       },
@@ -253,7 +276,7 @@
     },
     "actions.list": {
       "allowed": true,
-      "description": "What can be done for you, with the words each needs",
+      "description": "What can be done for you, with the words each needs, and what its work goes on to do `later`",
       "effects": null,
       "input": {
         "additionalProperties": false,
@@ -327,6 +350,28 @@
                 "id": {
                   "type": "string"
                 },
+                "later": {
+                  "items": {
+                    "properties": {
+                      "description": {
+                        "type": "string"
+                      },
+                      "operation": {
+                        "type": "string"
+                      },
+                      "plugin": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "operation",
+                      "plugin",
+                      "description"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
                 "operation": {
                   "type": "string"
                 },
@@ -340,7 +385,8 @@
               "required": [
                 "id",
                 "title",
-                "plugin"
+                "plugin",
+                "later"
               ],
               "type": "object"
             },
@@ -9305,7 +9351,7 @@
     },
     "schedule.list": {
       "allowed": true,
-      "description": "Your schedules. `state` is on, off, or ended: it needs your yes again",
+      "description": "Your schedules. `state` is on, off, or ended: it needs your yes again. `later` is what you approved its work to go on with",
       "effects": null,
       "input": {
         "additionalProperties": false,
@@ -9331,6 +9377,12 @@
                     "integer",
                     "null"
                   ]
+                },
+                "later": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
                 },
                 "name": {
                   "type": "string"
@@ -9398,7 +9450,8 @@
                 "state",
                 "next",
                 "last",
-                "until"
+                "until",
+                "later"
               ],
               "type": "object"
             },
@@ -9457,7 +9510,7 @@
     },
     "schedule.save": {
       "allowed": true,
-      "description": "Add a schedule, or change the one with this id. Saving is your yes to it, for as long as `until` says",
+      "description": "Add a schedule, or change the one with this id. Saving is your yes to it and to what its work goes on with `later`, for as long as `until` says",
       "effects": null,
       "input": {
         "additionalProperties": false,
@@ -9481,7 +9534,7 @@
           },
           "when": {
             "additionalProperties": false,
-            "description": "minutes: every `minutes`; day: `at`; week: `at` on `days` (1 is Monday); month: `at` on `day`, or the last day of a shorter month",
+            "description": "minutes: every `minutes`, from 5 to 10080 (7 days); day: `at`; week: `at` on `days` (1 is Monday); month: `at` on `day`, or the last day of a shorter month",
             "properties": {
               "at": {
                 "type": "string"
@@ -9544,6 +9597,12 @@
               "integer",
               "null"
             ]
+          },
+          "later": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "name": {
             "type": "string"
@@ -9611,7 +9670,8 @@
           "state",
           "next",
           "last",
-          "until"
+          "until",
+          "later"
         ],
         "type": "object"
       },
@@ -15629,7 +15689,7 @@
     },
     "triggers.list": {
       "allowed": true,
-      "description": "Your rules. `state` is on, off, or ended: it needs your yes again",
+      "description": "Your rules. `state` is on, off, or ended: it needs your yes again. `later` is what you approved its work to go on with",
       "effects": null,
       "input": {
         "additionalProperties": false,
@@ -15659,6 +15719,12 @@
                     "null"
                   ]
                 },
+                "later": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
                 "name": {
                   "type": "string"
                 },
@@ -15672,7 +15738,9 @@
                         "enum": [
                           "contains",
                           "is",
-                          "is_not"
+                          "is_not",
+                          "at_least",
+                          "at_most"
                         ],
                         "type": "string"
                       },
@@ -15710,7 +15778,8 @@
                 "input",
                 "state",
                 "last",
-                "until"
+                "until",
+                "later"
               ],
               "type": "object"
             },
@@ -15750,7 +15819,7 @@
     },
     "triggers.save": {
       "allowed": true,
-      "description": "Add a rule, or change the one with this id. Saving is your yes to it, for as long as `until` says. Words of the action may hold `{field}` of what happened",
+      "description": "Add a rule, or change the one with this id. Saving is your yes to it and to what its work goes on with `later`, for as long as `until` says. Words of the action may hold `{field}` of what happened. `at_least` and `at_most` compare numbers",
       "effects": null,
       "input": {
         "additionalProperties": false,
@@ -15786,7 +15855,9 @@
                   "enum": [
                     "contains",
                     "is",
-                    "is_not"
+                    "is_not",
+                    "at_least",
+                    "at_most"
                   ],
                   "type": "string"
                 },
@@ -15835,6 +15906,12 @@
               "null"
             ]
           },
+          "later": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "name": {
             "type": "string"
           },
@@ -15848,7 +15925,9 @@
                   "enum": [
                     "contains",
                     "is",
-                    "is_not"
+                    "is_not",
+                    "at_least",
+                    "at_most"
                   ],
                   "type": "string"
                 },
@@ -15886,7 +15965,8 @@
           "input",
           "state",
           "last",
-          "until"
+          "until",
+          "later"
         ],
         "type": "object"
       },
@@ -15896,6 +15976,7 @@
       "reasons": {
         "triggers.no_event": "Nothing here announces that",
         "triggers.no_field": "What happens there has no such word",
+        "triggers.no_number": "That compares numbers, and this is none",
         "triggers.too_many": "You have as many rules as one person may have"
       },
       "resource": null,
