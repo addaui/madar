@@ -32,6 +32,16 @@ impl Plugin for Quota {
 const PARTS: [&str; 4] = ["projects", "tasks", "tasks.labels", "comments"];
 const SHUT: &str = "The tasks or the comments of this project are switched off or not for you, and an export has both";
 
+/// What a keeper of a project's items answers at `exports.allow`. It asks `export.rights`, an Operation of a project, so a Space that does
+/// not use exports refuses here too. Who may not see the item is told so by the parts.
+pub fn may_export(rights: Result<Value>) -> Result<Value> {
+    match rights {
+        Err(e) if e.reason.as_deref() == Some("spaces.feature_off") => Ok(json!({"reject": "spaces.feature_off", "message": e.message})),
+        Err(e) if !shut(&e) => Err(e),
+        _ => Ok(json!({"pass": true})),
+    }
+}
+
 pub struct Export;
 impl Plugin for Export {
     fn manifest(&self) -> Manifest {
@@ -40,7 +50,7 @@ impl Plugin for Export {
             "description": "A whole project as one JSON document",
             "requires": {"plugins": ["@madar/projects", "@madar/tasks", "@madar/discussion", "@nuah/export"], "capabilities": ["call:@madar/projects:projects.get", "call:@nuah/export:exports.make"]},
             "provides": [{"extension_point": "exports.allow"}],
-            "data": {"reads": {"tasks.tasks": ["project"], "pages.pages": ["project"]}},
+            "data": {"reads": {"tasks.tasks": ["project"]}},
             "slots": [{"slot": "project.actions", "id": "export.project", "order": 10,
                 "label": {"en": "Export", "ar": "تصدير"},
                 "operation": "export.project", "args": {"project": "$project.id"},
@@ -59,23 +69,18 @@ impl Plugin for Export {
     }
     fn bind(&self, b: &mut Bindings) {
         b.op("export.rights", |_, _| Ok(json!({})));
-        // Asked through an Operation of a project, so a Space that does not use exports refuses here too. Who may not see it is told so by the parts.
+        // For a project and a task; pages answer for themselves.
         b.provide("exports.allow", |tx, i| {
             let (kind, id) = (text(&i["on"], "type"), text(&i["on"], "id"));
             let project = match kind {
                 "projects.project" => json!(id),
                 "tasks.task" => tx.get("tasks.tasks", id)?.map_or(Value::Null, |d| d.body["project"].clone()),
-                "pages.page" => tx.get("pages.pages", id)?.map_or(Value::Null, |d| d.body["project"].clone()),
                 _ => Value::Null,
             };
             if project.is_null() {
                 return Ok(json!({"pass": true}));
             }
-            match tx.call("export.rights", json!({"project": project})) {
-                Err(e) if e.reason.as_deref() == Some("spaces.feature_off") => Ok(json!({"reject": "spaces.feature_off", "message": e.message})),
-                Err(e) if !shut(&e) => Err(e),
-                _ => Ok(json!({"pass": true})),
-            }
+            may_export(tx.call("export.rights", json!({"project": project})))
         });
         // It has no word for a part that is missing, so an export that would lack one is refused.
         b.op("export.project", |tx, i| {
