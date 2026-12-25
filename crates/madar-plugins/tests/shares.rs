@@ -331,3 +331,22 @@ fn a_shared_page_carries_the_faces_of_the_font_it_chose() {
     let old = r.ok(&al, "shares.create_page", json!({"page": p}));
     assert_eq!(r.public("shares.open", json!({"id": old["id"]})).unwrap()["fonts"][0]["id"], "fraunces");
 }
+
+/// Ten wrong PINs make a link wait, in Madar's words and with the seconds; whoever was in goes on with the pass they were given.
+#[test]
+fn a_link_waits_after_ten_wrong_pins_and_lets_the_pass_through() {
+    let r = rig();
+    let al = who("al");
+    let p = r.page(&al, "Diary", "secret", None);
+    let id = r.ok(&al, "shares.create_page", json!({"page": p, "audience": "pin", "pin": "made-up-pin"}))["id"].clone();
+    let open = |pin: &str| r.public("shares.open", json!({"id": id, "pin": pin}));
+    let pass = open("made-up-pin").unwrap()["share"]["pass"].as_str().expect("a pass").to_string();
+    for n in 0..10 {
+        assert_eq!(open(&format!("guess-{n:04}")).unwrap_err().reason.as_deref(), Some("shares.bad_pin"));
+    }
+    let e = open("made-up-pin").unwrap_err();
+    assert_eq!((e.reason.as_deref(), e.category, &e.params["retry_after"]), (Some("shares.too_many_tries"), Category::Denied, &json!(600)));
+    let f = r.public("shares.file", json!({"id": id, "file": "none", "pin": "guess-0000"})).unwrap_err();
+    assert_eq!((f.reason.as_deref(), &f.params["retry_after"]), (Some("shares.too_many_tries"), &json!(600)));
+    assert_eq!(text_of(&open(&pass).unwrap()), "secret");
+}
