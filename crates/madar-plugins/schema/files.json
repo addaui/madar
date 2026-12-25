@@ -107,11 +107,11 @@
             "as": "link"
           },
           {
-            "to": "shares.releases",
+            "to": "sharing.releases",
             "as": "link"
           },
           {
-            "to": "shares.shares",
+            "to": "sharing.links",
             "as": "link"
           },
           {

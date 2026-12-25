@@ -69,6 +69,12 @@ fn effective_level(tx: &Tx, project: &Doc, subject: &str) -> Result<Option<Strin
     Ok(best(level_of(tx, &project.id, subject)?, space_level_tx(tx, &project.body, subject)?))
 }
 
+/// May this person read the project, now? For a plugin that keeps what is in it and acts for someone who is not there.
+pub fn reads(tx: &Tx, project: &str, subject: &str) -> Result<bool> {
+    let Some(p) = tx.get(PROJECTS, project)? else { return Ok(false) };
+    Ok(effective_level(tx, &p, subject)?.is_some())
+}
+
 fn level_of(tx: &Tx, project: &str, subject: &str) -> Result<Option<String>> {
     Ok(tx.get(MEMBERS, &member_id(project, subject))?.map(|d| text(&d.body, "access_level").to_string()))
 }

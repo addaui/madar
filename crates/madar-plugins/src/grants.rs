@@ -15,10 +15,13 @@ pub const COMMENTS_MOVE: &str = "@madar/comments-move";
 pub const HISTORY: &str = "@nuah/history";
 pub const ACTIVITY: &str = "@nuah/activity";
 pub const HISTORY_MOVE: &str = "@madar/history-move";
+pub const SHARING: &str = "@nuah/sharing";
+pub const SHARES_MOVE: &str = "@madar/shares-move";
+const SHARES: &str = "@madar/shares";
 
 /// Capabilities of the Core itself.
 const OWN: &[(&str, &[&str])] = &[
-    (PROJECTS, &["emit"]), (TASKS, &["emit"]), (DISCUSSION, &["emit"]), (COMMENTS, &["emit"]), (COMMENTS_MOVE, &["serve"]), (HISTORY_MOVE, &["serve"]), (PAGES, &["emit"]), (SPACES, &["emit"]), ("@madar/shares", &["emit"]), ("@madar/notify-inbox", &["emit"]),
+    (PROJECTS, &["emit"]), (TASKS, &["emit"]), (DISCUSSION, &["emit"]), (COMMENTS, &["emit"]), (COMMENTS_MOVE, &["serve"]), (HISTORY_MOVE, &["serve"]), (PAGES, &["emit"]), (SPACES, &["emit"]), (SHARES, &["emit"]), (SHARING, &["emit"]), (SHARES_MOVE, &["serve"]), ("@madar/notify-inbox", &["emit"]),
     ("@nuah/prefs", &["emit"]), ("@nuah/appearance", &["emit"]), ("@nuah/fonts", &["net"]),
     ("@nuah/schedule", &["serve", "delegate"]), ("@nuah/triggers", &["serve", "delegate"]),
 ];
@@ -39,9 +42,12 @@ const CALLS: &[(&str, &str, &[&str])] = &[
     // a Space deleted with everything in it
     (SPACES, PROJECTS, &["projects.delete"]),
     ("@madar/files", PROJECTS, &["projects.get"]),
-    ("@madar/shares", PAGES, &["knowledge.get", "pages.get"]),
-    ("@madar/shares", "@nuah/editor", &["editor.elements"]),
-    ("@madar/shares", "@nuah/fonts", &["fonts.families"]),
+    (SHARES, PAGES, &["knowledge.get", "pages.get"]),
+    (SHARES, SHARING, &["sharing.options", "sharing.acknowledge", "sharing.unacknowledge", "sharing.create", "sharing.list", "sharing.update", "sharing.publish", "sharing.releases", "sharing.status", "sharing.revoke",
+        "sharing.open", "sharing.open_signed", "sharing.file", "sharing.file_signed", "sharing.import"]),
+    (SHARES_MOVE, SHARES, &["shares.move"]),
+    (SHARES, "@nuah/editor", &["editor.elements"]),
+    (SHARES, "@nuah/fonts", &["fonts.families"]),
     ("@madar/refs", "@nuah/entities", &["entities.backlinks"]),
     ("@madar/search", "@nuah/entities", &["entities.search"]),
     ("@madar/search", PROJECTS, &["projects.list"]),
@@ -64,7 +70,8 @@ const HEARS: &[(&str, &str, &[&str])] = &[
     // comments go with what they are on
     (COMMENTS, TASKS, &["tasks.removed"]),
     (COMMENTS, PAGES, &["pages.removed"]),
-    ("@madar/shares", SPACES, &["spaces.deleted"]),
+    // a Space that is gone takes its site along
+    (SHARING, SPACES, &["spaces.deleted"]),
     ("@madar/notify", TASKS, &["tasks.assigned", "tasks.completed"]),
     // what a person may have a rule for
     ("@nuah/triggers", TASKS, &["tasks.assigned", "tasks.completed"]),
@@ -76,13 +83,13 @@ const HEARS: &[(&str, &str, &[&str])] = &[
     ("@madar/files", PAGES, &["pages.created", "pages.updated", "pages.removed", "pages.style.saved", "pages.style.removed"]),
     ("@madar/files", COMMENTS, &["comments.added", "comments.imported", "comments.removed"]),
     ("@madar/files", DISCUSSION, &["discussion.removed"]),
-    ("@madar/files", "@madar/shares", &["shares.released", "shares.dropped"]),
+    ("@madar/files", SHARING, &["sharing.released", "sharing.dropped"]),
+    ("@madar/files", SHARES, &["shares.dropped"]),
     // the index: every Event that announces an entity or references
     ("@nuah/entities", TASKS, &["tasks.created", "tasks.recurred", "tasks.updated", "tasks.moved", "tasks.removed"]),
     ("@nuah/entities", PAGES, &["pages.created", "pages.updated", "pages.moved", "pages.removed", "pages.style.saved", "pages.style.removed"]),
     ("@nuah/entities", COMMENTS, &["comments.added", "comments.imported", "comments.removed"]),
     ("@nuah/entities", DISCUSSION, &["discussion.removed"]),
-    ("@nuah/entities", "@madar/shares", &["shares.released", "shares.dropped"]),
     // the history of a project: everything that happens in one
     (HISTORY, PROJECTS, &["projects.created", "projects.updated", "projects.deleted", "projects.shared", "projects.unshared"]),
     (HISTORY, TASKS, &["tasks.created", "tasks.recurred", "tasks.updated", "tasks.moved", "tasks.removed", "tasks.assigned", "tasks.completed", "tasks.label_created", "tasks.label_removed"]),
@@ -132,6 +139,7 @@ pub fn permissions() -> BTreeMap<String, Vec<String>> {
         // whose history it is decides who reads it
         ("history.read".to_string(), ["admin", "member", "viewer"].map(String::from).to_vec()),
         ("activity.read".to_string(), ["admin", "member", "viewer"].map(String::from).to_vec()),
+        ("sharing.import".to_string(), vec![format!("plugin:{SHARES_MOVE}")]),
         ("history.import".to_string(), vec![format!("plugin:{HISTORY_MOVE}")]),
     ])
 }

@@ -173,7 +173,8 @@ impl Plugin for Files {
             "requires": {"plugins": ["@madar/projects"], "capabilities": ["call:@madar/projects:projects.get"], "extension_points": ["files.store"]},
             // its elements, when an editor is on (ADR 0094)
             "browser": {"editor.element": "index.js"},
-            "provides": [{"extension_point": "editor.element", "optional": true, "data": serde_json::from_str::<Value>(FILES_KINDS).expect("kinds.json is JSON")}],
+            // a file a shared page shows; what is shared is the page, never the file
+            "provides": [{"extension_point": "sharing.item", "optional": true, "data": {"types": []}}, {"extension_point": "editor.element", "optional": true, "data": serde_json::from_str::<Value>(FILES_KINDS).expect("kinds.json is JSON")}],
             "defines": {"extension_points": {"files.store": {"policy": "single",
                 "description": "Keep and return bytes. {action: put|get|delete, id, data (base64, for put)}; get answers {data}.",
                 "input": {"type":"object","required":["action","id"]}}}},
@@ -184,7 +185,7 @@ impl Plugin for Files {
                 "never_purge": {"type": "boolean", "default": false, "title": "Never delete files for good", "x-tier": "owner", "x-apply": "live",
                     "description": "Keep the contents of every file, whatever is removed. Turn this on while moving or restoring this instance."}}},
             "listeners": [{"id": "files.track", "on": ["pages.*", "tasks.*", "comments.*", "discussion.removed"], "handler": "files.track"},
-                           {"id": "files.releases", "on": ["shares.released", "shares.dropped"], "handler": "files.releases"},
+                           {"id": "files.releases", "on": ["sharing.released", "sharing.dropped", "shares.dropped"], "handler": "files.releases"},
                            {"id": "files.project_gone", "on": ["projects.deleted"], "handler": "files.project_gone"}],
             "operations": {
                 "files.upload": {"kind": "command", "description": "Upload a file (base64, at most 4 MiB): an image, a PDF or plain text. With `project` it is shared with the project's members.",
@@ -290,15 +291,28 @@ impl Plugin for Files {
             let now_used: Vec<String> = l["to"].as_array().into_iter().flatten().filter(|t| text(t, "type") == "files.file").map(|t| text(t, "id").to_string()).collect();
             hold(tx, &from_key, &now_used)
         });
+        // Asked only for a file that a link was found to show, by the plugin that found it.
+        b.provide("sharing.item", |tx, i| {
+            if text(&i["on"], "type") != "files.file" || i["ask"] != "file" {
+                return Ok(Value::Null);
+            }
+            let Some(d) = tx.get(FILES, text(&i["on"], "id"))? else { return Ok(Value::Null) };
+            let got = tx.extension_call("files.store", json!({"action": "get", "id": d.id}))?;
+            Ok(json!({"name": d.body["name"], "type": d.body["type"], "size": d.body["size"], "data": got["data"]}))
+        });
         // A release shows the files its pages showed, whatever happens to the pages, until the release itself is dropped.
         b.listener("files.releases", |tx, d| {
             let e = &d.event.data;
-            let from_key = format!("shares.release:{}:{}", text(e, "share"), e["release"]);
-            if d.event.kind == "shares.released" {
-                return hold(tx, &from_key, &strings(&e["files"]));
+            // until 0.6.0 releases were kept in Madar; the same one is held in its new place before it is let go of in the old
+            let old = d.event.kind == "shares.dropped";
+            let from_key = if old { format!("shares.release:{}:{}", text(e, "share"), e["release"]) } else { format!("sharing.release:{}:{}", text(e, "link"), e["release"]) };
+            if d.event.kind == "sharing.released" {
+                let files: Vec<String> = e["shows"].as_array().into_iter().flatten().filter(|x| text(x, "type") == "files.file").map(|x| text(x, "id").to_string()).collect();
+                return hold(tx, &from_key, &files);
             }
+            let places = if old { &e["places"] } else { &e["about"]["places"] };
             let files = let_go(tx, &from_key)?;
-            retire_unused(tx, &files, e["places"].as_array().map(Vec::as_slice).unwrap_or_default(), &d.actor)?;
+            retire_unused(tx, &files, places.as_array().map(Vec::as_slice).unwrap_or_default(), &d.actor)?;
             purge(tx)?;
             Ok(())
         });

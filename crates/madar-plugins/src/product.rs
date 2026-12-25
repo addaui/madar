@@ -150,7 +150,7 @@ struct TakenOver {
     note: &'static str,
 }
 
-const TAKEN_OVER: [TakenOver; 3] = [
+const TAKEN_OVER: [TakenOver; 4] = [
     TakenOver {
         was: "@madar/discussion",
         now: &[crate::grants::COMMENTS, crate::grants::COMMENTS_MOVE],
@@ -168,6 +168,12 @@ const TAKEN_OVER: [TakenOver; 3] = [
         now: &[crate::grants::ACTIVITY],
         done_with: |g| g.contains("projects.get"),
         note: "the timeline is put together by @nuah/activity now",
+    },
+    TakenOver {
+        was: "@madar/shares",
+        now: &[crate::grants::SHARING, crate::grants::SHARES_MOVE],
+        done_with: |g| g.starts_with("event:"),
+        note: "shared links are kept by @nuah/sharing now; the ones made before are moved there at this start and open as they did",
     },
 ];
 

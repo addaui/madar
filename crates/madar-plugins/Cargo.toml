@@ -19,6 +19,7 @@ nuah-actions = { workspace = true }
 nuah-comments = { workspace = true }
 nuah-activity = { workspace = true }
 nuah-history = { workspace = true }
+nuah-sharing = { workspace = true }
 nuah-schedule = { workspace = true }
 nuah-triggers = { workspace = true }
 nuah-features = { workspace = true }

@@ -53,7 +53,7 @@ fn about(kind: &str, project: &str, data: &Value) -> Value {
 }
 
 /// Not for this person, or switched off in this Space: they learn no more than that there is nothing.
-fn shut(e: &Error) -> bool {
+pub fn shut(e: &Error) -> bool {
     matches!(e.category, Category::NotFound | Category::Denied | Category::Unsupported) || e.reason.as_deref() == Some("spaces.feature_off")
 }
 

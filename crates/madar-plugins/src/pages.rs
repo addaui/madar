@@ -1033,11 +1033,12 @@ impl Plugin for Pages {
         manifest_stoppable(json!({
             "id": "@madar/pages", "version": "0.4.0", "name": "Pages", "namespaces": ["knowledge", "pages"],
             "description": "A tree of rich-text pages: a project's Knowledge (knowledge.*) and your own Pages (pages.*)",
-            "provides": [{"extension_point": "comments.item", "optional": true}, {"extension_point": "triggers.event", "optional": true, "data": {"events": [{"id": "pages.created", "kind": "pages.created", "title": "A page is made", "icon": "page", "fields": [{"name": "title", "title": "Title", "path": "title"}]}]}}],
+            "provides": [{"extension_point": "comments.item", "optional": true}, {"extension_point": "sharing.item", "optional": true, "data": {"types": ["pages.page"]}}, {"extension_point": "triggers.event", "optional": true, "data": {"events": [{"id": "pages.created", "kind": "pages.created", "title": "A page is made", "icon": "page", "fields": [{"name": "title", "title": "Title", "path": "title"}]}]}}],
             "requires": {"plugins": ["@madar/projects", "@madar/spaces"], "capabilities": ["emit", "call:@madar/projects:projects.list", "call:@madar/spaces:spaces.list"]},
             "imports": {"editor": {"plugin": "@nuah/editor", "version": ">=0.1, <1", "operations": ["editor.elements"], "optional": true},
                 "discussion": {"plugin": "@madar/discussion", "version": ">=0.6, <1", "operations": ["discussion.rights"], "optional": true}},
-            "data": {"schema": schema(include_str!("../schema/pages.json"))},
+            // whether someone who shared a page and is not there may still read it: no Operation answers that for another person
+            "data": {"schema": schema(include_str!("../schema/pages.json")), "reads": {"projects.projects": ["name", "space"], "projects.members": ["access_level"], "spaces.spaces": [], "spaces.members": ["access_level"]}},
             "listeners": [{"id": "pages.project_gone", "on": ["projects.deleted"], "handler": "pages.project_gone"}],
             "events": {"pages.created": {}, "pages.updated": {}, "pages.moved": {}, "pages.removed": {}, "pages.style.saved": {}, "pages.style.removed": {}},
             "operations": ops
@@ -1055,6 +1056,7 @@ impl Plugin for Pages {
             let rights = tx.import("discussion", "discussion.rights", json!({"project": project}));
             crate::discussion::item(&project, "page", &on["id"], rights)
         });
+        b.provide("sharing.item", |tx, i| crate::shared::answer(tx, &i));
         // a deleted project takes its pages with it
         b.listener("pages.project_gone", |tx, d| {
             let project = text(&d.event.data, "project").to_string();
