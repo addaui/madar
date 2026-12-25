@@ -54,7 +54,7 @@
   "pages.pages": 1,
   "projects.members": 2,
   "projects.projects": 1,
-  "shares.shares": 1,
+  "sharing.links": 1,
   "spaces.members": 1,
   "tasks.tasks": 2
  },
@@ -335,7 +335,7 @@
    "mode": "live",
    "of": "Diary",
    "people": [],
-   "pin": "12345678",
+   "pin": "kept as a hash",
    "releases": {},
    "shows": 0,
    "subdomain": null

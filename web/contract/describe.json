@@ -1,5 +1,5 @@
 {
-  "contract": "befe793f30b31322",
+  "contract": "964b48223e714c17",
   "operations": {
     "actions.check": {
       "allowed": true,
@@ -9874,6 +9874,37 @@
       "resource": null,
       "rules": []
     },
+    "shares.move": {
+      "allowed": false,
+      "description": "Hand one release, or one link whose releases have all gone, over to @nuah/sharing as it is; asked again until none is left",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "type": "object"
+      },
+      "kind": "command",
+      "output": {
+        "properties": {
+          "left": {
+            "type": "integer"
+          },
+          "moved": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "moved",
+          "left"
+        ],
+        "type": "object"
+      },
+      "permission": "shares.move",
+      "plugin": "@madar/shares",
+      "public": false,
+      "reasons": {},
+      "resource": null,
+      "rules": []
+    },
     "shares.open": {
       "allowed": true,
       "description": "What a reader sees of a share that needs no account",
@@ -10786,6 +10817,1614 @@
         "shares.no_such_person": "Nobody signs in under that name",
         "shares.subdomain_taken": "Another site already uses that name",
         "shares.too_big": "A share holds at most 2,000 pages"
+      },
+      "resource": null,
+      "rules": []
+    },
+    "sharing.acknowledge": {
+      "allowed": true,
+      "description": "An administrator allows sharing from an instance with no sign-in, knowing that anyone who can open its address can use the whole app",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "type": "object"
+      },
+      "kind": "command",
+      "output": {
+        "type": "object"
+      },
+      "permission": "sharing.allow",
+      "plugin": "@nuah/sharing",
+      "public": false,
+      "reasons": {},
+      "resource": null,
+      "rules": []
+    },
+    "sharing.create": {
+      "allowed": true,
+      "description": "Share an item by link",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "audience": {
+            "enum": [
+              "anyone",
+              "pin",
+              "accounts",
+              "people"
+            ],
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "pinned",
+              "live"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "description": "A readable address, one link's own",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "on": {
+            "additionalProperties": false,
+            "description": "An item: its kind and id",
+            "properties": {
+              "id": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "type": {
+                "maxLength": 80,
+                "minLength": 3,
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "id"
+            ],
+            "type": "object"
+          },
+          "options": {
+            "description": "What to show of the item, in the words of whoever keeps it",
+            "type": "object"
+          },
+          "people": {
+            "description": "The usernames people sign in with",
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "pin": {
+            "description": "Left out, one is made",
+            "maxLength": 64,
+            "minLength": 8,
+            "type": "string"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "type": "object"
+      },
+      "kind": "command",
+      "output": {
+        "properties": {
+          "audience": {
+            "enum": [
+              "anyone",
+              "pin",
+              "accounts",
+              "people"
+            ],
+            "type": "string"
+          },
+          "created_at": {
+            "type": "integer"
+          },
+          "created_by": {
+            "type": "string"
+          },
+          "id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "manage": {
+            "description": "In a list: whether you may change it",
+            "type": "boolean"
+          },
+          "mode": {
+            "enum": [
+              "pinned",
+              "live"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "on": {
+            "additionalProperties": false,
+            "description": "An item: its kind and id",
+            "properties": {
+              "id": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "type": {
+                "maxLength": 80,
+                "minLength": 3,
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "id"
+            ],
+            "type": "object"
+          },
+          "options": {
+            "description": "What to show of the item, in the words of whoever keeps it",
+            "type": "object"
+          },
+          "people": {
+            "items": {
+              "properties": {
+                "display": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "subject": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "subject"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "pin": {
+            "description": "Only in the answer to the call that set it; it cannot be read again",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "release": {
+            "type": "integer"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "on",
+          "title",
+          "audience",
+          "people",
+          "mode",
+          "release",
+          "options",
+          "created_by",
+          "created_at",
+          "pin"
+        ],
+        "type": "object"
+      },
+      "permission": "sharing.create",
+      "plugin": "@nuah/sharing",
+      "public": false,
+      "reasons": {
+        "sharing.bad_name": "Use 3 to 40 lowercase letters, digits and hyphens; some names are kept",
+        "sharing.exists": "This item has a link, and may have only one",
+        "sharing.name_taken": "Another site already uses that name",
+        "sharing.no_accounts": "This instance has no accounts to sign in to; use a PIN instead",
+        "sharing.no_sign_in": "This instance has no sign-in, so sharing must be allowed by an administrator first",
+        "sharing.no_such_person": "Nobody signs in under that name",
+        "sharing.too_big": "A link shows at most 2,000 parts"
+      },
+      "resource": null,
+      "rules": []
+    },
+    "sharing.file": {
+      "allowed": true,
+      "description": "The bytes of an item a link shows",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "item": {
+            "additionalProperties": false,
+            "description": "An item: its kind and id",
+            "properties": {
+              "id": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "type": {
+                "maxLength": 80,
+                "minLength": 3,
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "id"
+            ],
+            "type": "object"
+          },
+          "name": {
+            "description": "A readable address, one link's own",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "pin": {
+            "maxLength": 64,
+            "type": "string"
+          }
+        },
+        "required": [
+          "item"
+        ],
+        "type": "object"
+      },
+      "kind": "query",
+      "output": {
+        "properties": {
+          "data": {
+            "description": "base64",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "type",
+          "data"
+        ],
+        "type": "object"
+      },
+      "permission": null,
+      "plugin": "@nuah/sharing",
+      "public": true,
+      "reasons": {
+        "sharing.bad_pin": "That PIN is not right",
+        "sharing.not_for_you": "This was not shared with you",
+        "sharing.pin_required": "This needs a PIN",
+        "sharing.sign_in": "Sign in to read this",
+        "sharing.too_big": "A link shows at most 2,000 parts"
+      },
+      "resource": null,
+      "rules": []
+    },
+    "sharing.file_signed": {
+      "allowed": true,
+      "description": "The bytes of an item a link shows, for a signed-in reader",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "item": {
+            "additionalProperties": false,
+            "description": "An item: its kind and id",
+            "properties": {
+              "id": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "type": {
+                "maxLength": 80,
+                "minLength": 3,
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "id"
+            ],
+            "type": "object"
+          },
+          "name": {
+            "description": "A readable address, one link's own",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "pin": {
+            "maxLength": 64,
+            "type": "string"
+          }
+        },
+        "required": [
+          "item"
+        ],
+        "type": "object"
+      },
+      "kind": "query",
+      "output": {
+        "properties": {
+          "data": {
+            "description": "base64",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "type",
+          "data"
+        ],
+        "type": "object"
+      },
+      "permission": "sharing.read",
+      "plugin": "@nuah/sharing",
+      "public": false,
+      "reasons": {
+        "sharing.bad_pin": "That PIN is not right",
+        "sharing.not_for_you": "This was not shared with you",
+        "sharing.pin_required": "This needs a PIN",
+        "sharing.sign_in": "Sign in to read this",
+        "sharing.too_big": "A link shows at most 2,000 parts"
+      },
+      "resource": null,
+      "rules": []
+    },
+    "sharing.import": {
+      "allowed": false,
+      "description": "Bring in links made elsewhere with their ids, PINs and releases. A link shows nothing until it is said to be `done`; one that is here already is left alone, so it is safe to repeat",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "exposure": {
+            "additionalProperties": false,
+            "properties": {
+              "at": {
+                "type": "integer"
+              },
+              "by": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "by",
+              "at"
+            ],
+            "type": "object"
+          },
+          "links": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "audience": {
+                  "enum": [
+                    "anyone",
+                    "pin",
+                    "accounts",
+                    "people"
+                  ],
+                  "type": "string"
+                },
+                "created_at": {
+                  "type": "integer"
+                },
+                "created_by": {
+                  "type": "string"
+                },
+                "done": {
+                  "type": "boolean"
+                },
+                "id": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "mode": {
+                  "enum": [
+                    "pinned",
+                    "live"
+                  ],
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "on": {
+                  "additionalProperties": false,
+                  "description": "An item: its kind and id",
+                  "properties": {
+                    "id": {
+                      "maxLength": 200,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "type": {
+                      "maxLength": 80,
+                      "minLength": 3,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "id"
+                  ],
+                  "type": "object"
+                },
+                "options": {
+                  "description": "What to show of the item, in the words of whoever keeps it",
+                  "type": "object"
+                },
+                "people": {
+                  "items": {
+                    "properties": {
+                      "display": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "subject": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "subject"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "pin": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "release": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "on",
+                "audience",
+                "people",
+                "mode",
+                "release",
+                "options",
+                "created_by",
+                "created_at"
+              ],
+              "type": "object"
+            },
+            "maxItems": 1000,
+            "type": "array"
+          },
+          "releases": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "about": {
+                  "type": "object"
+                },
+                "at": {
+                  "type": "integer"
+                },
+                "by": {
+                  "type": "string"
+                },
+                "home": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "link": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "number": {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "parts": {
+                  "items": {
+                    "properties": {
+                      "about": {
+                        "type": "object"
+                      },
+                      "data": {
+                        "type": "object"
+                      },
+                      "id": {
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "rev": {
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "about"
+                    ],
+                    "type": "object"
+                  },
+                  "maxItems": 2000,
+                  "type": "array"
+                },
+                "shows": {
+                  "items": {
+                    "additionalProperties": false,
+                    "description": "An item: its kind and id",
+                    "properties": {
+                      "id": {
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "type": {
+                        "maxLength": 80,
+                        "minLength": 3,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "id"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "link",
+                "number",
+                "at",
+                "by",
+                "parts",
+                "shows",
+                "about"
+              ],
+              "type": "object"
+            },
+            "maxItems": 100,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "kind": "command",
+      "output": {
+        "properties": {
+          "imported": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "imported"
+        ],
+        "type": "object"
+      },
+      "permission": "sharing.import",
+      "plugin": "@nuah/sharing",
+      "public": false,
+      "reasons": {},
+      "resource": null,
+      "rules": []
+    },
+    "sharing.list": {
+      "allowed": true,
+      "description": "The links to an item (`on`), or one of them (`id`): yours, and all of them when you look after the item",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "on": {
+            "additionalProperties": false,
+            "description": "An item: its kind and id",
+            "properties": {
+              "id": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "type": {
+                "maxLength": 80,
+                "minLength": 3,
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "id"
+            ],
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "kind": "query",
+      "output": {
+        "properties": {
+          "links": {
+            "items": {
+              "properties": {
+                "audience": {
+                  "enum": [
+                    "anyone",
+                    "pin",
+                    "accounts",
+                    "people"
+                  ],
+                  "type": "string"
+                },
+                "created_at": {
+                  "type": "integer"
+                },
+                "created_by": {
+                  "type": "string"
+                },
+                "id": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "manage": {
+                  "description": "In a list: whether you may change it",
+                  "type": "boolean"
+                },
+                "mode": {
+                  "enum": [
+                    "pinned",
+                    "live"
+                  ],
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "on": {
+                  "additionalProperties": false,
+                  "description": "An item: its kind and id",
+                  "properties": {
+                    "id": {
+                      "maxLength": 200,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "type": {
+                      "maxLength": 80,
+                      "minLength": 3,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "id"
+                  ],
+                  "type": "object"
+                },
+                "options": {
+                  "description": "What to show of the item, in the words of whoever keeps it",
+                  "type": "object"
+                },
+                "people": {
+                  "items": {
+                    "properties": {
+                      "display": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "subject": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "subject"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "pin": {
+                  "description": "Only in the answer to the call that set it; it cannot be read again",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "release": {
+                  "type": "integer"
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "on",
+                "title",
+                "audience",
+                "people",
+                "mode",
+                "release",
+                "options",
+                "created_by",
+                "created_at",
+                "pin"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "links"
+        ],
+        "type": "object"
+      },
+      "permission": "sharing.read",
+      "plugin": "@nuah/sharing",
+      "public": false,
+      "reasons": {},
+      "resource": null,
+      "rules": []
+    },
+    "sharing.open": {
+      "allowed": true,
+      "description": "What a reader sees of a link that needs no account",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "name": {
+            "description": "A readable address, one link's own",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "part": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "pin": {
+            "maxLength": 64,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "kind": "query",
+      "output": {
+        "properties": {
+          "link": {
+            "required": [
+              "id",
+              "type",
+              "title",
+              "audience",
+              "mode"
+            ],
+            "type": "object"
+          },
+          "part": {
+            "properties": {
+              "about": {
+                "type": "object"
+              },
+              "data": {
+                "type": "object"
+              },
+              "id": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "rev": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "id",
+              "about"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "parts": {
+            "items": {
+              "properties": {
+                "about": {
+                  "type": "object"
+                },
+                "data": {
+                  "type": "object"
+                },
+                "id": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "rev": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "id",
+                "about"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "link",
+          "parts",
+          "part"
+        ],
+        "type": "object"
+      },
+      "permission": null,
+      "plugin": "@nuah/sharing",
+      "public": true,
+      "reasons": {
+        "sharing.bad_pin": "That PIN is not right",
+        "sharing.not_for_you": "This was not shared with you",
+        "sharing.pin_required": "This needs a PIN",
+        "sharing.sign_in": "Sign in to read this",
+        "sharing.too_big": "A link shows at most 2,000 parts"
+      },
+      "resource": null,
+      "rules": []
+    },
+    "sharing.open_signed": {
+      "allowed": true,
+      "description": "What a signed-in reader sees of a link",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "name": {
+            "description": "A readable address, one link's own",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "part": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "pin": {
+            "maxLength": 64,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "kind": "query",
+      "output": {
+        "properties": {
+          "link": {
+            "required": [
+              "id",
+              "type",
+              "title",
+              "audience",
+              "mode"
+            ],
+            "type": "object"
+          },
+          "part": {
+            "properties": {
+              "about": {
+                "type": "object"
+              },
+              "data": {
+                "type": "object"
+              },
+              "id": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "rev": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "id",
+              "about"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "parts": {
+            "items": {
+              "properties": {
+                "about": {
+                  "type": "object"
+                },
+                "data": {
+                  "type": "object"
+                },
+                "id": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "rev": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "id",
+                "about"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "link",
+          "parts",
+          "part"
+        ],
+        "type": "object"
+      },
+      "permission": "sharing.read",
+      "plugin": "@nuah/sharing",
+      "public": false,
+      "reasons": {
+        "sharing.bad_pin": "That PIN is not right",
+        "sharing.not_for_you": "This was not shared with you",
+        "sharing.pin_required": "This needs a PIN",
+        "sharing.sign_in": "Sign in to read this",
+        "sharing.too_big": "A link shows at most 2,000 parts"
+      },
+      "resource": null,
+      "rules": []
+    },
+    "sharing.options": {
+      "allowed": true,
+      "description": "What this instance can offer: the kinds of items that can be shared, whether people have accounts, whether sharing is allowed",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "type": "object"
+      },
+      "kind": "query",
+      "output": {
+        "properties": {
+          "accounts": {
+            "type": "boolean"
+          },
+          "acknowledged": {
+            "type": "boolean"
+          },
+          "public_ok": {
+            "type": "boolean"
+          },
+          "types": {
+            "items": {
+              "maxLength": 80,
+              "minLength": 3,
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "types",
+          "accounts",
+          "public_ok",
+          "acknowledged"
+        ],
+        "type": "object"
+      },
+      "permission": "sharing.create",
+      "plugin": "@nuah/sharing",
+      "public": false,
+      "reasons": {},
+      "resource": null,
+      "rules": []
+    },
+    "sharing.publish": {
+      "allowed": true,
+      "description": "Pin a link to a new release made now, or to an earlier release",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "release": {
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "kind": "command",
+      "output": {
+        "properties": {
+          "audience": {
+            "enum": [
+              "anyone",
+              "pin",
+              "accounts",
+              "people"
+            ],
+            "type": "string"
+          },
+          "created_at": {
+            "type": "integer"
+          },
+          "created_by": {
+            "type": "string"
+          },
+          "id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "manage": {
+            "description": "In a list: whether you may change it",
+            "type": "boolean"
+          },
+          "mode": {
+            "enum": [
+              "pinned",
+              "live"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "on": {
+            "additionalProperties": false,
+            "description": "An item: its kind and id",
+            "properties": {
+              "id": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "type": {
+                "maxLength": 80,
+                "minLength": 3,
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "id"
+            ],
+            "type": "object"
+          },
+          "options": {
+            "description": "What to show of the item, in the words of whoever keeps it",
+            "type": "object"
+          },
+          "people": {
+            "items": {
+              "properties": {
+                "display": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "subject": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "subject"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "pin": {
+            "description": "Only in the answer to the call that set it; it cannot be read again",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "release": {
+            "type": "integer"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "on",
+          "title",
+          "audience",
+          "people",
+          "mode",
+          "release",
+          "options",
+          "created_by",
+          "created_at",
+          "pin"
+        ],
+        "type": "object"
+      },
+      "permission": "sharing.create",
+      "plugin": "@nuah/sharing",
+      "public": false,
+      "reasons": {
+        "sharing.too_big": "A link shows at most 2,000 parts"
+      },
+      "resource": null,
+      "rules": []
+    },
+    "sharing.releases": {
+      "allowed": true,
+      "description": "The releases of a link, newest first",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "kind": "query",
+      "output": {
+        "properties": {
+          "releases": {
+            "items": {
+              "properties": {
+                "at": {
+                  "type": "integer"
+                },
+                "by": {
+                  "type": "string"
+                },
+                "count": {
+                  "type": "integer"
+                },
+                "current": {
+                  "type": "boolean"
+                },
+                "number": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "number",
+                "at",
+                "by",
+                "count",
+                "current"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "releases"
+        ],
+        "type": "object"
+      },
+      "permission": "sharing.create",
+      "plugin": "@nuah/sharing",
+      "public": false,
+      "reasons": {},
+      "resource": null,
+      "rules": []
+    },
+    "sharing.revoke": {
+      "allowed": true,
+      "description": "Stop sharing: the link and its releases are gone",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "kind": "command",
+      "output": {
+        "type": "object"
+      },
+      "permission": "sharing.create",
+      "plugin": "@nuah/sharing",
+      "public": false,
+      "reasons": {},
+      "resource": null,
+      "rules": []
+    },
+    "sharing.status": {
+      "allowed": true,
+      "description": "Whether a pinned link shows its item as it is now, and how many parts differ",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "kind": "query",
+      "output": {
+        "properties": {
+          "changed": {
+            "type": "integer"
+          },
+          "current": {
+            "type": "boolean"
+          },
+          "latest": {
+            "type": "integer"
+          },
+          "mode": {
+            "enum": [
+              "pinned",
+              "live"
+            ],
+            "type": "string"
+          },
+          "release": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "mode",
+          "release",
+          "latest",
+          "current",
+          "changed"
+        ],
+        "type": "object"
+      },
+      "permission": "sharing.read",
+      "plugin": "@nuah/sharing",
+      "public": false,
+      "reasons": {
+        "sharing.too_big": "A link shows at most 2,000 parts"
+      },
+      "resource": null,
+      "rules": []
+    },
+    "sharing.unacknowledge": {
+      "allowed": true,
+      "description": "Stop allowing it; what was shared answers 'not found' until it is allowed again or sign-in is on",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "type": "object"
+      },
+      "kind": "command",
+      "output": {
+        "type": "object"
+      },
+      "permission": "sharing.allow",
+      "plugin": "@nuah/sharing",
+      "public": false,
+      "reasons": {},
+      "resource": null,
+      "rules": []
+    },
+    "sharing.update": {
+      "allowed": true,
+      "description": "Change who may open a link, whether it is pinned or live, its name, or some of its options",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "audience": {
+            "enum": [
+              "anyone",
+              "pin",
+              "accounts",
+              "people"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "pinned",
+              "live"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "description": "A readable address, one link's own",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "options": {
+            "description": "What to show of the item, in the words of whoever keeps it",
+            "type": "object"
+          },
+          "people": {
+            "description": "The usernames people sign in with",
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "pin": {
+            "description": "Left out, one is made",
+            "maxLength": 64,
+            "minLength": 8,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "kind": "command",
+      "output": {
+        "properties": {
+          "audience": {
+            "enum": [
+              "anyone",
+              "pin",
+              "accounts",
+              "people"
+            ],
+            "type": "string"
+          },
+          "created_at": {
+            "type": "integer"
+          },
+          "created_by": {
+            "type": "string"
+          },
+          "id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "manage": {
+            "description": "In a list: whether you may change it",
+            "type": "boolean"
+          },
+          "mode": {
+            "enum": [
+              "pinned",
+              "live"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "on": {
+            "additionalProperties": false,
+            "description": "An item: its kind and id",
+            "properties": {
+              "id": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "type": {
+                "maxLength": 80,
+                "minLength": 3,
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "id"
+            ],
+            "type": "object"
+          },
+          "options": {
+            "description": "What to show of the item, in the words of whoever keeps it",
+            "type": "object"
+          },
+          "people": {
+            "items": {
+              "properties": {
+                "display": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "subject": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "subject"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "pin": {
+            "description": "Only in the answer to the call that set it; it cannot be read again",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "release": {
+            "type": "integer"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "on",
+          "title",
+          "audience",
+          "people",
+          "mode",
+          "release",
+          "options",
+          "created_by",
+          "created_at",
+          "pin"
+        ],
+        "type": "object"
+      },
+      "permission": "sharing.create",
+      "plugin": "@nuah/sharing",
+      "public": false,
+      "reasons": {
+        "sharing.bad_name": "Use 3 to 40 lowercase letters, digits and hyphens; some names are kept",
+        "sharing.exists": "This item has a link, and may have only one",
+        "sharing.name_taken": "Another site already uses that name",
+        "sharing.no_accounts": "This instance has no accounts to sign in to; use a PIN instead",
+        "sharing.no_sign_in": "This instance has no sign-in, so sharing must be allowed by an administrator first",
+        "sharing.no_such_person": "Nobody signs in under that name",
+        "sharing.too_big": "A link shows at most 2,000 parts"
       },
       "resource": null,
       "rules": []

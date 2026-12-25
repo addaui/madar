@@ -266,6 +266,14 @@ impl nuah_shell::Product for Madar {
                 p.permissions.entry(name).or_insert(roles);
             }
         }
+        // who may share was said of Madar's part; asked for directly, the plugin that keeps the links must be no wider
+        if p.enabled.iter().any(|e| e == crate::grants::SHARING) {
+            for what in ["create", "read", "allow"] {
+                if let Some(roles) = p.permissions.get(&format!("shares.{what}")).cloned() {
+                    p.permissions.entry(format!("sharing.{what}")).or_insert(roles);
+                }
+            }
+        }
         notes
     }
     fn bootstrap(&self) -> Option<Box<dyn nuah_shell::Bootstrap>> {

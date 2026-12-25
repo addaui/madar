@@ -65,7 +65,7 @@ fn a_deleted_project_leaves_nothing_behind() {
     assert_eq!((s.live("files.files").count(), s.live("files-db.blobs").count()), (0, 0));
     // the share itself and bob's message are their people's own
     let left = left_of(&s, &p);
-    assert!(left.iter().all(|l| l.starts_with("shares.shares ") || l.starts_with("inbox.messages ")), "{left:?}");
+    assert!(left.iter().all(|l| l.starts_with("sharing.links ") || l.starts_with("inbox.messages ")), "{left:?}");
 }
 
 /// Up to 0.3.0 the pages of a deleted project stayed in the file, and a live share kept showing them.

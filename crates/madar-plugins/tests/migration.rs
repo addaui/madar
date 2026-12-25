@@ -56,8 +56,8 @@ fn resolve(store: &Store, v: &Value) -> Value {
                 "page" => ("pages.pages", "title"),
                 "task" => ("tasks.tasks", "title"),
                 "file" => ("files.files", "name"),
-                "share" if name == "pin" || name == "people" => ("shares.shares", "audience"),
-                "share" => ("shares.shares", "title"),
+                "share" if name == "pin" || name == "people" => ("sharing.links", "audience"),
+                "share" => ("sharing.links", "title"),
                 _ => panic!("{s}"),
             };
             let hits: Vec<&str> = store.live(c).filter(|(_, r)| r.body[f] == name).map(|(i, _)| i).collect();
@@ -132,8 +132,8 @@ fn every_kind_of_damage_is_noticed() {
         ("a version lost", "DELETE FROM docs WHERE collection='pages.versions' AND id=(SELECT id FROM docs WHERE collection='pages.versions' LIMIT 1)".into()),
         ("a file's bytes changed", set("files-db.blobs", "1", "data", "'AAAA'")),
         ("a file's bytes gone", "DELETE FROM docs WHERE collection='files-db.blobs'".into()),
-        ("a release page gone", "DELETE FROM docs WHERE collection='shares.snapshots' AND id=(SELECT id FROM docs WHERE collection='shares.snapshots' LIMIT 1)".into()),
-        ("a share opened to all", set("shares.shares", "json_extract(body,'$.audience')='pin'", "audience", "'anyone'")),
+        ("a release page gone", "DELETE FROM docs WHERE collection='sharing.snapshots' AND id=(SELECT id FROM docs WHERE collection='sharing.snapshots' LIMIT 1)".into()),
+        ("a share opened to all", set("sharing.links", "json_extract(body,'$.audience')='pin'", "audience", "'anyone'")),
         ("a comment's author changed", set("comments.comments", "1", "author", "'x'")),
         ("a counter set back", set("tasks.counters", "json_extract(body,'$.next')=8", "next", "1")),
         ("a message read again", set("inbox.messages", "1", "read", "0")),
