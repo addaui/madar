@@ -16,7 +16,8 @@ vi.mock("../../api/link", () => ({
     call: async (op: string, input: unknown) => {
       calls.push({ op, input });
       if (op === "shares.options") return { accounts, public_ok: accounts || allowed, acknowledged: !accounts && allowed, can_allow: canAllow, base_domain: null };
-      if (op === "shares.list") return { shares: [{ id: "S1", kind: "page", title: "Plan", audience: "pin", pin: "abcd1234ef", mode: "pinned", release: 2, include_children: false, page: "p", project: null, space: null, subdomain: null, created_at: 1, created_by: "a", people: [] }] };
+      if (op === "shares.list") return { shares: [{ id: "S1", kind: "page", title: "Plan", audience: "pin", pin: null, mode: "pinned", release: 2, include_children: false, page: "p", project: null, space: null, subdomain: null, created_at: 1, created_by: "a", people: [] }] };
+      if (op === "shares.update") return { id: "S1", pin: (input as { pin?: string }).pin ?? null };
       return {};
     },
   },
@@ -32,12 +33,23 @@ function show() {
 beforeEach(() => { calls.length = 0; accounts = true; allowed = true; canAllow = false; });
 
 describe("the Share window", () => {
-  it("lists the page's shares with their link and PIN and lets the person publish a new version or stop sharing", async () => {
+  it("lists the page's shares with their link and lets the person publish a new version or stop sharing", async () => {
     show();
     expect(await screen.findByDisplayValue(`${location.origin}/share/S1`)).toBeTruthy();
-    expect(screen.getByText("abcd1234ef")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: /Publish now/ }));
     await waitFor(() => expect(calls.find((c) => c.op === "shares.publish")?.input).toEqual({ id: "S1" }));
+  });
+
+  it("cannot show a PIN again; a new one is shown once, when it is made", async () => {
+    show();
+    expect(await screen.findByText(/The PIN is not shown again/)).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "New PIN" }));
+    await waitFor(() => expect(calls.some((c) => c.op === "shares.update")).toBe(true));
+    const sent = calls.find((c) => c.op === "shares.update")!.input as { id: string; audience: string; pin: string };
+    expect(sent).toMatchObject({ id: "S1", audience: "pin" });
+    expect(sent.pin).toMatch(/^[0-9a-f]{10}$/);
+    expect(await screen.findByText(sent.pin)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "New PIN" })).toBeNull();
   });
 
   it("makes a new link with the choices: pinned by default, sub-pages only when ticked", async () => {
