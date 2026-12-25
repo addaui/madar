@@ -1,5 +1,5 @@
 {
-  "contract": "f68ee91ede882b02",
+  "contract": "fc253d45d992d293",
   "operations": {
     "actions.check": {
       "allowed": true,
@@ -988,6 +988,12 @@
       },
       "kind": "command",
       "output": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "x-secret": true
+          }
+        },
         "required": [
           "id",
           "key",
@@ -1080,7 +1086,8 @@
           "current": {
             "maxLength": 1000,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-secret": true
           },
           "new": {
             "maxLength": 1000,
@@ -1116,7 +1123,8 @@
         "properties": {
           "token": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-secret": true
           }
         },
         "required": [
@@ -1148,7 +1156,8 @@
           "password": {
             "maxLength": 1000,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-secret": true
           },
           "username": {
             "maxLength": 200,
@@ -1164,6 +1173,12 @@
       },
       "kind": "command",
       "output": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "x-secret": true
+          }
+        },
         "required": [
           "token",
           "expires_at",
@@ -1189,7 +1204,8 @@
         "properties": {
           "token": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-secret": true
           }
         },
         "required": [
@@ -11090,7 +11106,8 @@
             "description": "Left out, one is made",
             "maxLength": 64,
             "minLength": 8,
-            "type": "string"
+            "type": "string",
+            "x-secret": true
           }
         },
         "required": [
@@ -11188,7 +11205,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-secret": true
           },
           "release": {
             "type": "integer"
@@ -11270,7 +11288,8 @@
           },
           "pin": {
             "maxLength": 64,
-            "type": "string"
+            "type": "string",
+            "x-secret": true
           }
         },
         "required": [
@@ -11355,7 +11374,8 @@
           },
           "pin": {
             "maxLength": 64,
-            "type": "string"
+            "type": "string",
+            "x-secret": true
           }
         },
         "required": [
@@ -11786,7 +11806,8 @@
                   "type": [
                     "string",
                     "null"
-                  ]
+                  ],
+                  "x-secret": true
                 },
                 "release": {
                   "type": "integer"
@@ -11852,7 +11873,8 @@
           },
           "pin": {
             "maxLength": 64,
-            "type": "string"
+            "type": "string",
+            "x-secret": true
           }
         },
         "type": "object"
@@ -11967,7 +11989,8 @@
           },
           "pin": {
             "maxLength": 64,
-            "type": "string"
+            "type": "string",
+            "x-secret": true
           }
         },
         "type": "object"
@@ -12214,7 +12237,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-secret": true
           },
           "release": {
             "type": "integer"
@@ -12472,7 +12496,8 @@
             "description": "Left out, one is made",
             "maxLength": 64,
             "minLength": 8,
-            "type": "string"
+            "type": "string",
+            "x-secret": true
           }
         },
         "required": [
@@ -12570,7 +12595,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-secret": true
           },
           "release": {
             "type": "integer"
