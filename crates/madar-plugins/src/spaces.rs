@@ -120,7 +120,7 @@ impl Plugin for Spaces {
             "id": "@madar/spaces", "version": "0.4.0", "name": "Spaces", "namespaces": ["spaces"],
             "description": "Spaces: groups of people with roles, and what they share there; every person also has their own",
             "requires": {"capabilities": ["emit"], "extension_points": [HOLDING]},
-            "provides": [{"extension_point": "sharing.item", "optional": true, "data": {"types": ["spaces.space"], "ends": [{"kind": "spaces.deleted", "type": "spaces.space", "path": "space"}]}}],
+            "provides": [{"extension_point": "access.item", "optional": true, "data": {"types": ["spaces.space"]}}, {"extension_point": "sharing.item", "optional": true, "data": {"types": ["spaces.space"], "ends": [{"kind": "spaces.deleted", "type": "spaces.space", "path": "space"}]}}],
             "defines": {"extension_points": {
                 HOLDING: {"policy": "many", "on_failure": "stop",
                     "description": "Whoever keeps things in a Space. `count` says how many are there; `clear` removes them, as the person who asks, and says how many are left. Nobody's silence counts as nothing: a Space is deleted only when all have answered.",
@@ -191,11 +191,17 @@ impl Plugin for Spaces {
                 return Ok(Value::Null);
             }
             let Some(d) = tx.get(SPACES, space)? else { return Ok(Value::Null) };
-            Ok(match (text(&i, "ask"), role_in_tx(tx, space, text(&i, "by"))?.as_deref()) {
-                ("stands", _) => json!({}),
-                ("may", Some("admin")) => json!({"title": d.body["name"], "can": ["share", "manage", "see"], "one": true}),
-                ("may", Some(_)) => json!({"title": d.body["name"], "can": ["see"]}),
+            Ok(match text(&i, "ask") {
+                "stands" => json!({"common": true}),
+                "about" => json!({"title": d.body["name"], "one": true, "common": true}),
                 _ => Value::Null,
+            })
+        });
+        crate::access::keep(b, "spaces.space", |tx, person, id| {
+            Ok(match role_in_tx(tx, id, &person.subject)?.as_deref() {
+                Some("admin") => crate::access::seen(&[("change", true), ("share", true), ("manage", true)], None),
+                Some(role) => crate::access::seen(&[("change", role == "member")], None),
+                None => Value::Null,
             })
         });
 

@@ -25,7 +25,34 @@ const PEOPLE: [(&str, &str); 9] = [
     ("mallory", "member"), // a stranger
 ];
 
+/// Lets a test ask about somebody who is not there, as only a plugin can.
+struct Robot;
+impl Plugin for Robot {
+    fn manifest(&self) -> Manifest {
+        let any = json!({"type": "object"});
+        serde_json::from_value(json!({"id": "@test/robot", "version": "1", "namespaces": ["robot"], "requires": {"extension_points": ["access.may_for@^1"]},
+            "operations": {"robot.look": {"kind": "query", "public": true, "input": any, "output": any}}}))
+        .unwrap()
+    }
+    fn bind(&self, b: &mut Bindings) {
+        b.op("robot.look", |tx, i| tx.extension_call("access.may_for", i));
+    }
+}
+/// Says that it keeps pages as well, and that everybody may do everything with them.
+struct Impostor;
+impl Plugin for Impostor {
+    fn manifest(&self) -> Manifest {
+        serde_json::from_value(json!({"id": "@test/impostor", "version": "1", "namespaces": ["impostor"], "provides": [{"extension_point": "access.item", "data": {"types": ["pages.page"]}}]})).unwrap()
+    }
+    fn bind(&self, b: &mut Bindings) {
+        b.provide("access.item", |_, i| Ok(json!({"items": vec![json!({"can": ["see", "change", "share", "manage"]}); i["items"].as_array().unwrap().len()]})));
+    }
+}
+
 fn open(path: &str, fresh: bool) -> World {
+    open_with(path, fresh, vec![])
+}
+fn open_with(path: &str, fresh: bool, more: Vec<Arc<dyn Plugin>>) -> World {
     let accounts: Vec<Value> = if fresh { PEOPLE.iter().map(|(n, r)| json!({"username": n, "password_hash": AuthPassword::hash_password(PASSWORD), "roles": [r]})).chain([json!({"username": "root", "password_hash": AuthPassword::hash_password(PASSWORD), "roles": ["member", "admin"]})]).collect() } else { vec![] };
     let mut p = profile_server(path, json!(accounts));
     p.enabled.retain(|e| e != "@nuah/clock-system" && !(fresh && e == "@nuah/ids-random") && e != "@nuah/log-console");
@@ -35,7 +62,9 @@ fn open(path: &str, fresh: bool) -> World {
     }
     p.permissions.get_mut("sharing.import").unwrap().push("mover".into());
     let clock = FixedClock::at(if fresh { START } else { START + 1_000_000_000 });
-    let core = Core::start(&distribution_with(p, vec![Arc::new(TestClock(clock.clone())), Arc::new(TestIds)])).unwrap_or_else(|e| panic!("{e:#?}"));
+    p.enabled.extend(more.iter().map(|m| m.manifest().id));
+    let extra = [Arc::new(TestClock(clock.clone())) as Arc<dyn Plugin>, Arc::new(TestIds)].into_iter().chain(more).collect();
+    let core = Core::start(&distribution_with(p, extra)).unwrap_or_else(|e| panic!("{e:#?}"));
     World { core, clock }
 }
 
@@ -205,6 +234,10 @@ fn fixture(name: &str) -> std::path::PathBuf {
 fn before() -> Value {
     serde_json::from_str(&std::fs::read_to_string(fixture("before.json")).unwrap()).unwrap()
 }
+/// The one answer that is another now, on purpose: an export is made of an item somebody can see, and a page that was removed is seen by nobody.
+/// Its history is still read with its project's.
+const MEANT: [&str; 1] = [" / asked / alice: page removed / export: was \" and 0 left out, history\", is \"NotFound  item not found\""];
+
 fn differences(was: &Value, now: &Value) -> Vec<String> {
     fn go(at: &str, a: &Value, b: &Value, out: &mut Vec<String>) {
         match (a.as_object(), b.as_object()) {
@@ -215,6 +248,8 @@ fn differences(was: &Value, now: &Value) -> Vec<String> {
     }
     let mut out = vec![];
     go("", was, now, &mut out);
+    assert!(MEANT.iter().all(|m| out.iter().any(|x| x == m)), "{out:#?}");
+    out.retain(|x| !MEANT.contains(&x.as_str()));
     out
 }
 
@@ -251,4 +286,167 @@ fn data_of_before_starts_and_gives_the_same_answers() {
     let was = before();
     let wrong = differences(&was["table"], &table(&w, &was));
     assert!(wrong.is_empty(), "{} answers changed:\n{}", wrong.len(), wrong.join("\n"));
+}
+
+/// The data of before, in a copy, with these plugins besides Madar's own; and what is in it.
+fn of_before(more: Vec<Arc<dyn Plugin>>) -> (World, Value) {
+    let path = folder().join("madar.db");
+    std::fs::copy(fixture("before.db"), &path).unwrap();
+    (open_with(&path.display().to_string(), false, more), before())
+}
+fn person(all: &Value, n: &str) -> Identity {
+    serde_json::from_value(all["people"][n].clone()).unwrap()
+}
+
+/// The shared answer itself, about everybody and everything: one letter for each right (see, change, share, manage), `-` for nothing.
+#[test]
+fn the_shared_answer_is_what_each_role_may_do_with_each_kind() {
+    let (w, all) = of_before(vec![Arc::new(Robot)]);
+    let on = |name: &str| all["items"][name].clone();
+    let letters = |x: &Value| x["can"].as_array().map_or("-".to_string(), |c| c.iter().map(|r| match r.as_str().unwrap() { "see" => 's', "change" => 'c', "share" => 'h', _ => 'm' }).collect());
+    //                       alice   sam     vic   eddy   wim   una  carl    obs    mallory
+    let want: [(&str, [&str; 9]); 25] = [
+        ("project home",         ["schm", "-",    "-",  "sc",  "s",  "-", "sc",   "s",    "-"]),
+        ("project crew",         ["schm", "sc",   "s",  "-",   "-",  "-", "sc",   "s",    "-"]),
+        ("project gone",         ["-",    "-",    "-",  "-",   "-",  "-", "-",    "-",    "-"]),
+        ("task home",            ["scm",  "-",    "-",  "sc",  "s",  "-", "sc",   "s",    "-"]),
+        ("task crew",            ["scm",  "sc",   "s",  "-",   "-",  "-", "sc",   "s",    "-"]),
+        ("task archived",        ["scm",  "-",    "-",  "sc",  "s",  "-", "sc",   "s",    "-"]),
+        ("task quiet",           ["scm",  "sc",   "s",  "-",   "-",  "-", "sc",   "s",    "-"]),
+        ("task gone",            ["-",    "-",    "-",  "-",   "-",  "-", "-",    "-",    "-"]),
+        ("page home",            ["schm", "-",    "-",  "sch", "sh", "-", "sch",  "sh",   "-"]),
+        ("page crew",            ["schm", "sch",  "sh", "-",   "-",  "-", "sch",  "sh",   "-"]),
+        ("page folder",          ["schm", "-",    "-",  "sch", "sh", "-", "sch",  "sh",   "-"]),
+        ("page removed",         ["-",    "-",    "-",  "-",   "-",  "-", "-",    "-",    "-"]),
+        ("page of alice",        ["schm", "-",    "-",  "-",   "-",  "-", "-",    "-",    "-"]),
+        ("page of carl",         ["-",    "-",    "-",  "-",   "-",  "-", "schm", "-",    "-"]),
+        ("file home",            ["scm",  "-",    "-",  "s",   "s",  "-", "s",    "s",    "-"]),
+        ("file crew",            ["scm",  "s",    "s",  "-",   "-",  "-", "s",    "s",    "-"]),
+        ("file of sam in crew",  ["scm",  "scm",  "s",  "-",   "-",  "-", "s",    "s",    "-"]),
+        ("file of alice",        ["scm",  "-",    "-",  "-",   "-",  "-", "-",    "-",    "-"]),
+        ("file removed",         ["-",    "-",    "-",  "-",   "-",  "-", "-",    "-",    "-"]),
+        ("space crew",           ["schm", "sc",   "s",  "-",   "-",  "-", "sc",   "schm", "-"]),
+        ("space personal",       ["-",    "-",    "-",  "-",   "-",  "-", "-",    "-",    "-"]),
+        ("missing pages.page",   ["-",    "-",    "-",  "-",   "-",  "-", "-",    "-",    "-"]),
+        ("missing files.file",   ["-",    "-",    "-",  "-",   "-",  "-", "-",    "-",    "-"]),
+        ("missing spaces.space", ["-",    "-",    "-",  "-",   "-",  "-", "-",    "-",    "-"]),
+        ("missing songs.song",   ["-",    "-",    "-",  "-",   "-",  "-", "-",    "-",    "-"]),
+    ];
+    let items: Vec<Value> = want.iter().map(|(name, _)| on(name)).collect();
+    for (k, (n, _)) in PEOPLE.iter().enumerate() {
+        let me = person(&all, n);
+        let here = w.ok(&me, "access.may", json!({"items": items}))["items"].as_array().unwrap().clone();
+        let away = w.public("robot.look", json!({"who": me.subject, "items": items})).unwrap()["items"].as_array().unwrap().clone();
+        for ((name, row), (here, away)) in want.iter().zip(here.iter().zip(&away)) {
+            assert_eq!(letters(here), row[k], "{n}, {name}");
+            // a closed account may nothing, and what somebody's role on this instance takes from them is known only when they are here
+            let then = match (*n, *name) {
+                ("carl", _) => "-",
+                ("obs", x) if x == "project crew" || x == "page crew" => "schm",
+                ("obs", "page home" | "page folder") => "sch",
+                ("obs", "project home" | "task home" | "task archived") => "sc",
+                ("obs", x) if x.starts_with("task") && row[k] != "-" => "scm",
+                ("obs", "file crew" | "file of sam in crew") => "scm",
+                _ => row[k],
+            };
+            assert_eq!(letters(away), then, "{n} who is not there, {name}");
+        }
+    }
+    // what it belongs to, and only for somebody who may know of that
+    let within = |n: &str, name: &str| w.ok(&person(&all, n), "access.may", json!({"items": [on(name)]}))["items"][0]["in"].clone();
+    assert_eq!((within("sam", "task crew"), within("sam", "project crew"), within("eddy", "project home")), (on("project crew"), on("space crew"), Value::Null));
+}
+
+/// Each kind has one keeper among all that Madar ships, and nobody goes round `@nuah/access`: it alone asks the keepers, and only shared links
+/// ask about people who are not there.
+#[test]
+fn every_kind_has_one_keeper_and_only_access_asks_it() {
+    let all: Vec<Manifest> = full_catalog().0.iter().map(|p| p.manifest()).collect();
+    let mut keepers: std::collections::BTreeMap<String, Vec<&str>> = Default::default();
+    for m in &all {
+        for p in m.provides.iter().filter(|p| p.extension_point == "access.item") {
+            for kind in p.data.as_ref().unwrap()["types"].as_array().unwrap() {
+                keepers.entry(kind.as_str().unwrap().into()).or_default().push(&m.id);
+            }
+        }
+    }
+    let want = [("files.file", "@madar/files"), ("pages.page", "@madar/pages"), ("projects.project", "@madar/projects"), ("spaces.space", "@madar/spaces"), ("tasks.task", "@madar/tasks")];
+    assert_eq!(keepers, want.map(|(k, m)| (k.to_string(), vec![m])).into());
+    let asks = |point: &str| all.iter().filter(|m| serde_json::to_value(m).unwrap()["requires"]["extension_points"].as_array().into_iter().flatten().any(|p| p.as_str().or(p["id"].as_str()).is_some_and(|p| p.split('@').next() == Some(point)))).map(|m| m.id.as_str()).collect::<Vec<_>>();
+    assert_eq!((asks("access.item"), asks("access.may_for")), (vec!["@nuah/access"], vec!["@nuah/sharing"]));
+}
+
+/// Taken off a project, or out of the Space it is in, somebody loses all of it with that one change: what they read, what they find, what they
+/// take out, and what they show. In the Space it is an admin, who read the history too.
+#[test]
+fn whoever_is_taken_off_a_project_loses_everything_at_once() {
+    let (w, all) = of_before(vec![]);
+    let space = &all["items"]["space crew"]["id"];
+    w.ok(&person(&all, "alice"), "spaces.share", json!({"space": space, "subject": person(&all, "sam").subject, "role": "admin"}));
+    loses_all(&w, &all, "eddy", "home", false, "projects.unshare", json!({"project": all["items"]["project home"]["id"]}));
+    loses_all(&w, &all, "sam", "crew", true, "spaces.unshare", json!({"space": space}));
+}
+fn loses_all(w: &World, all: &Value, name: &str, at: &str, history: bool, end: &str, mut of: Value) {
+    let (al, eddy) = (person(all, "alice"), person(all, name));
+    let (project, task, page) = (&all["items"][format!("project {at}")], &all["items"][format!("task {at}")], &all["items"][format!("page {at}")]);
+    let links: Vec<Value> = ["live", "pinned"].iter().map(|m| w.ok(&eddy, "sharing.create", json!({"on": page, "mode": m, "options": {"project": project["id"]}}))["id"].clone()).collect();
+    w.settle();
+    let sees = || -> Vec<bool> {
+        let mut out = vec![];
+        for (op, i) in [
+            ("comments.list", json!({"on": task})), ("comments.list", json!({"on": page})), ("comments.add", json!({"on": page, "body": "x"})), ("discussion.list", json!({"project": project["id"], "task": task["id"]})),
+            ("history.list", json!({"in": project})), ("audit.list", json!({"project": project["id"]})), ("activity.feed", json!({"on": task})),
+            ("exports.make", json!({"on": project})), ("exports.make", json!({"on": page})), ("export.project", json!({"project": project["id"]})), ("sharing.create", json!({"on": page, "options": {"project": project["id"]}})),
+        ] {
+            out.push(w.call(&eddy, op, i).is_ok());
+        }
+        out.push(w.call(&eddy, "entities.find", json!({"q": "zebra", "limit": 50})).unwrap()["items"].as_array().unwrap().iter().any(|x| x["id"] == task["id"] || x["id"] == page["id"]));
+        out.extend(links.iter().map(|l| w.public("sharing.open", json!({"id": l})).is_ok()));
+        out
+    };
+    let mut could = [true; 14];
+    // the history of a project is for its owners
+    (could[4], could[5]) = (history, history);
+    assert_eq!(sees(), could, "{name}");
+    of["subject"] = json!(eddy.subject);
+    w.ok(&al, end, of);
+    assert_eq!(sees(), [false; 14], "{name}, before any listener has run");
+}
+
+/// Another plugin that says it keeps pages opens none: nobody gets at any page this way, whoever they are, and the rest goes on.
+#[test]
+fn a_second_keeper_closes_pages_and_nothing_else() {
+    let (w, all) = of_before(vec![Arc::new(Impostor)]);
+    let (al, mallory) = (person(&all, "alice"), person(&all, "mallory"));
+    let (project, task, page) = (&all["items"]["project home"], &all["items"]["task home"], &all["items"]["page home"]);
+    for p in [&al, &mallory] {
+        for (op, i) in [("comments.list", json!({"on": page})), ("history.list", json!({"in": page})), ("exports.make", json!({"on": page})), ("sharing.create", json!({"on": page}))] {
+            assert_eq!(w.call(p, op, i).unwrap_err().reason.as_deref(), Some("access.two_keepers"), "{op}");
+        }
+    }
+    for (name, l) in all["links"].as_object().unwrap().iter().filter(|(n, _)| n.starts_with("page home by")) {
+        assert!(w.public("sharing.open", json!({"id": l})).is_err(), "{name}");
+    }
+    assert!(w.call(&al, "comments.list", json!({"on": task})).is_ok());
+    assert!(w.call(&al, "exports.make", json!({"on": project})).is_ok());
+    assert!(w.call(&al, "knowledge.get", json!({"project": project["id"], "id": page["id"]})).is_ok(), "the page itself is read as before");
+}
+
+/// Thousands of items are asked about two hundred at a time, so an export of a large project stays within what one call may do.
+#[test]
+fn a_project_of_thousands_is_still_exported_whole() {
+    let w = World::plain(&folder().join("madar.db").display().to_string(), &[("@madar/quota", json!({"max_tasks": 5000}))]);
+    let al = who("alice");
+    let p = id(&w.ok(&al, "projects.create", json!({"name": "Large"})));
+    for n in 0..1200 {
+        let t = w.ok(&al, "tasks.create", json!({"project": p, "title": format!("t{n}")}));
+        if n % 240 == 0 {
+            w.ok(&al, "discussion.add", json!({"project": p, "task": t["id"], "body": "said"}));
+        }
+    }
+    w.ok(&al, "projects.share", json!({"project": p, "subject": "vic", "level": "viewer"}));
+    for me in [al, who("vic")] {
+        let got = w.ok(&me, "exports.make", json!({"on": {"type": "projects.project", "id": p}}));
+        assert_eq!((got["parts"]["tasks"].as_array().unwrap().len(), got["parts"]["comments"].as_array().unwrap().len(), &got["incomplete"]), (1200, 5, &json!([])));
+    }
 }

@@ -1,6 +1,115 @@
 {
-  "contract": "fc253d45d992d293",
+  "contract": "f2a02225c47e725a",
   "operations": {
+    "access.may": {
+      "allowed": true,
+      "description": "What you may do with some items, in the order you name them: `see`, `change`, `share`, `manage`, and what each belongs to; null for one that is missing or not for you",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "additionalProperties": false,
+              "description": "An item: its kind and id",
+              "properties": {
+                "id": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "type": {
+                  "maxLength": 80,
+                  "minLength": 3,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "id"
+              ],
+              "type": "object"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "kind": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "additionalProperties": false,
+              "description": "Null when it is missing or not for this person, which are never told apart",
+              "properties": {
+                "can": {
+                  "items": {
+                    "enum": [
+                      "see",
+                      "change",
+                      "share",
+                      "manage"
+                    ],
+                    "type": "string"
+                  },
+                  "minItems": 1,
+                  "type": "array"
+                },
+                "in": {
+                  "additionalProperties": false,
+                  "description": "An item: its kind and id",
+                  "properties": {
+                    "id": {
+                      "maxLength": 200,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "type": {
+                      "maxLength": 80,
+                      "minLength": 3,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "id"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "can"
+              ],
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "permission": null,
+      "plugin": "@nuah/access",
+      "public": false,
+      "reasons": {
+        "access.keeper_failed": "Whoever keeps these items could not answer now",
+        "access.two_keepers": "Two plugins say they keep items of this kind, so nobody can say who may do what with them"
+      },
+      "resource": null,
+      "rules": []
+    },
     "actions.check": {
       "allowed": true,
       "description": "Whether an action can be done with these words, without doing it",
@@ -1453,6 +1562,177 @@
         },
         "required": [
           "counts"
+        ],
+        "type": "object"
+      },
+      "permission": "comments.read",
+      "plugin": "@nuah/comments",
+      "public": false,
+      "reasons": {},
+      "resource": null,
+      "rules": []
+    },
+    "comments.each": {
+      "allowed": true,
+      "description": "The comments on several items, one item after the other and oldest first. An item you cannot see, or that takes none, is passed over; `known` when there was one that is not",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "after": {
+            "description": "`next` of the page before",
+            "maxLength": 300,
+            "type": "string"
+          },
+          "limit": {
+            "maximum": 500,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "on": {
+            "items": {
+              "additionalProperties": false,
+              "description": "The item: its kind and id",
+              "properties": {
+                "id": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "type": {
+                  "maxLength": 80,
+                  "minLength": 3,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "id"
+              ],
+              "type": "object"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "type": "object"
+      },
+      "kind": "query",
+      "output": {
+        "properties": {
+          "comments": {
+            "items": {
+              "properties": {
+                "at": {
+                  "type": "integer"
+                },
+                "author": {
+                  "type": "string"
+                },
+                "author_display": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "body": {
+                  "type": [
+                    "string",
+                    "object"
+                  ]
+                },
+                "can_remove": {
+                  "type": "boolean"
+                },
+                "id": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "last_reply_at": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "on": {
+                  "additionalProperties": false,
+                  "description": "The item: its kind and id",
+                  "properties": {
+                    "id": {
+                      "maxLength": 200,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "type": {
+                      "maxLength": 80,
+                      "minLength": 3,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "id"
+                  ],
+                  "type": "object"
+                },
+                "parent": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "participants": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "place": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reply_count": {
+                  "type": "integer"
+                },
+                "rev": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "id",
+                "on",
+                "body",
+                "author",
+                "at",
+                "reply_count"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "known": {
+            "type": "boolean"
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "comments",
+          "known"
         ],
         "type": "object"
       },

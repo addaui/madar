@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! `discussion`: comments on Madar's tasks and pages. The comments themselves are kept by `@nuah/comments`, which knows neither: this
-//! plugin tells it who may read and write on a task (the point `comments.item`; pages answer for themselves), and lets a project ask for
-//! its own by task, page and block.
+//! plugin tells it who hears of those on a task (the point `comments.item`; pages answer for themselves), and lets a project ask for its own
+//! by task, page and block. Who may read and write them is who may see and change the task or page (`access.item`).
 //!
 //! Until 0.6.0 the comments were kept here. `@madar/comments-move` hands them over when Madar starts.
 
@@ -44,11 +44,11 @@ fn asked(tx: &mut Tx, i: &Value) -> Result<Value> {
     Ok(on)
 }
 
-/// What a keeper of a project's items tells `@nuah/comments` about one of them: who may do what is what they may do in the project. It is
-/// asked through an Operation of a project, so a Space that does not use comments says no here too.
+/// What a keeper of a project's items tells `@nuah/comments` about one of them. The rights are asked for through an Operation of the project, so
+/// a Space that does not use comments says no here; what they are, `access.item` has said.
 pub fn item(project: &str, field: &str, id: &Value, rights: Result<Value>) -> Result<Value> {
     match rights {
-        Ok(r) => Ok(json!({"audience": Audience::scope("projects.members", project), "can": r["can"], "about": {"project": project, field: id}})),
+        Ok(_) => Ok(json!({"audience": Audience::scope("projects.members", project), "about": {"project": project, field: id}})),
         Err(e) if matches!(e.category, Category::NotFound | Category::Denied | Category::Unsupported) || e.reason.as_deref() == Some("spaces.feature_off") => Ok(Value::Null),
         Err(e) => Err(e),
     }

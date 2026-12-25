@@ -264,6 +264,22 @@ fn guard_moved(p: &mut Profile) -> Option<String> {
     on.then(|| "what is switched off in a Space is looked after by @madar/projects now, instead of @madar/spaces".to_string())
 }
 
+/// Comments, history, links and exports ask `@nuah/access` who may do what, and none of them runs without it: whoever has one of them has it too.
+/// Pages answer for theirs, and look up what somebody may do in a project for it.
+fn one_question(p: &mut Profile) -> Option<String> {
+    use crate::grants::{ACCESS, COMMENTS, EXPORTS, HISTORY, PAGES, PROJECTS, SHARING};
+    let look_up = format!("call:{PROJECTS}:projects.get");
+    if let Some(has) = p.grants.get_mut(PAGES).filter(|has| !has.contains(&look_up)) {
+        has.push(look_up);
+    }
+    let on = |who: &str| p.enabled.iter().any(|e| e == who);
+    if on(ACCESS) || ![COMMENTS, HISTORY, SHARING, EXPORTS].into_iter().any(on) {
+        return None;
+    }
+    p.enabled.push(ACCESS.into());
+    Some(format!("who may do what with an item is one question for all plugins now, asked through {ACCESS}"))
+}
+
 /// Madar as the shell sees it.
 pub struct Madar;
 
@@ -319,6 +335,7 @@ impl nuah_shell::Product for Madar {
         }
         notes.extend(one_search(p));
         notes.extend(guard_moved(p));
+        notes.extend(one_question(p));
         // who holds a permission may be said only of a plugin that is on, so one that is switched on later gets this then
         let catalog: Vec<Manifest> = crate::catalog().0.iter().map(|x| x.manifest()).collect();
         for (name, roles) in crate::grants::permissions() {

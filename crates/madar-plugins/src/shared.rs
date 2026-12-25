@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What `@madar/pages` answers when a page, or the pages of a Space, are shared by link (the point `sharing.item`): may this person
-//! share it, may the one who did still read it, and what does a reader see.
+//! What `@madar/pages` answers when a page, or the pages of a Space, are shared by link (the point `sharing.item`): what a link to it stands
+//! on, and what a reader sees. Who may share a page, now or still, is for `access.item`.
 
 use crate::content::richtext;
 use crate::pages::{self, PAGES};
-use crate::projects::{self, PROJECTS};
+use crate::projects::PROJECTS;
 use crate::spaces::SPACES;
 use crate::util::*;
 use nuah_kernel::*;
@@ -51,13 +51,6 @@ pub fn copy_of(items: &[Value], home: Value) -> Value {
     json!({"parts": parts, "home": home, "shows": shows, "about": {"places": places}})
 }
 
-fn may_read(tx: &Tx, d: &Doc, by: &str) -> Result<bool> {
-    match d.body["project"].as_str() {
-        Some(p) => projects::reads(tx, p, by),
-        None => Ok(text(&d.body, "owner") == by),
-    }
-}
-
 pub fn answer(tx: &mut Tx, i: &Value) -> Result<Value> {
     let id = text(&i["on"], "id");
     match text(&i["on"], "type") {
@@ -69,30 +62,34 @@ pub fn answer(tx: &mut Tx, i: &Value) -> Result<Value> {
 }
 
 fn page(tx: &mut Tx, id: &str, i: &Value) -> Result<Value> {
-    let (by, options) = (text(i, "by"), &i["options"]);
+    let options = &i["options"];
     let Some(d) = tx.get(PAGES, id)? else {
-        // it went, but the project it was shared from is there and closed to them: a right that was lost
-        return Ok(match options["project"].as_str() {
-            Some(p) if tx.get(PROJECTS, p)?.is_some() && !projects::reads(tx, p, by)? => Value::Null,
-            _ => json!({"gone": true}),
-        });
+        if text(i, "ask") != "stands" {
+            return Ok(Value::Null);
+        }
+        // it went, but the project it was shared from may be there and closed to whoever shared it: a right that was lost
+        let mut said = json!({"gone": true});
+        if let Some(p) = options["project"].as_str().map(|p| tx.get(PROJECTS, p)).transpose()?.flatten() {
+            said["in"] = json!({"type": "projects.project", "id": p.id});
+        }
+        return Ok(said);
     };
     let here = options.get("project").is_none_or(|p| *p == d.body["project"]);
     match text(i, "ask") {
-        "may" if here => {
+        "about" if here => {
             // as the person asks for it, so what a Space switched off is not shared either
             let got = match d.body["project"].as_str() {
                 Some(p) => tx.call("knowledge.get", json!({"project": p, "id": id})),
                 None => tx.call("pages.get", json!({"id": id})),
             };
             match got {
-                Ok(p) => Ok(json!({"title": p["title"], "can": ["share"]})),
+                Ok(p) => Ok(json!({"title": p["title"]})),
                 Err(e) if crate::util::shut(&e) => Ok(Value::Null),
                 Err(e) => Err(e),
             }
         }
-        "stands" if may_read(tx, &d, by)? => Ok(json!({})),
-        "copy" if here && may_read(tx, &d, by)? => {
+        "stands" => Ok(json!({})),
+        "copy" if here => {
             let mut items = vec![item_of(&d, Value::Null)];
             items[0]["parent"] = Value::Null;
             let mut queue = if options["children"] == true { vec![d.id.clone()] } else { vec![] };

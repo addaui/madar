@@ -1033,8 +1033,8 @@ impl Plugin for Pages {
         manifest_switchable(json!({
             "id": "@madar/pages", "version": "0.4.1", "name": "Pages", "namespaces": ["knowledge", "pages"],
             "description": "A tree of rich-text pages: a project's Knowledge (knowledge.*) and your own Pages (pages.*)",
-            "provides": [{"extension_point": "comments.item", "optional": true}, {"extension_point": "exports.allow", "optional": true}, {"extension_point": "sharing.item", "optional": true, "data": {"types": ["pages.page"]}}, {"extension_point": "entities.shown", "optional": true, "data": {"kinds": [KIND]}}, {"extension_point": "triggers.event", "optional": true, "data": {"events": [{"id": "pages.created", "kind": "pages.created", "title": "A page is made", "icon": "page", "fields": [{"name": "title", "title": "Title", "path": "title"}]}]}}],
-            "requires": {"plugins": ["@madar/projects", "@madar/spaces"], "capabilities": ["emit", "call:@madar/projects:projects.list", "call:@madar/spaces:spaces.list"]},
+            "provides": [{"extension_point": "access.item", "optional": true, "data": {"types": ["pages.page"]}}, {"extension_point": "comments.item", "optional": true}, {"extension_point": "exports.allow", "optional": true}, {"extension_point": "sharing.item", "optional": true, "data": {"types": ["pages.page"]}}, {"extension_point": "entities.shown", "optional": true, "data": {"kinds": [KIND]}}, {"extension_point": "triggers.event", "optional": true, "data": {"events": [{"id": "pages.created", "kind": "pages.created", "title": "A page is made", "icon": "page", "fields": [{"name": "title", "title": "Title", "path": "title"}]}]}}],
+            "requires": {"plugins": ["@madar/projects", "@madar/spaces"], "capabilities": ["emit", "call:@madar/projects:projects.get", "call:@madar/projects:projects.list", "call:@madar/spaces:spaces.list"]},
             "imports": {"editor": {"plugin": "@nuah/editor", "version": ">=0.1, <1", "operations": ["editor.elements"], "optional": true},
                 "discussion": {"plugin": "@madar/discussion", "version": ">=0.6, <1", "operations": ["discussion.rights"], "optional": true},
                 "export": {"plugin": "@madar/export", "version": ">=0.3, <1", "operations": ["export.rights"], "optional": true}},
@@ -1077,6 +1077,16 @@ impl Plugin for Pages {
             let Some(project) = tx.get(PAGES, text(on, "id"))?.and_then(|d| d.body["project"].as_str().map(String::from)) else { return Ok(Value::Null) };
             let rights = tx.import("discussion", "discussion.rights", json!({"project": project}));
             crate::discussion::item(&project, "page", &on["id"], rights)
+        });
+        crate::access::keep(b, KIND, |tx, person, id| {
+            let Some(d) = tx.get(PAGES, id)? else { return Ok(Value::Null) };
+            let Some(project) = d.body["project"].as_str() else {
+                let own = text(&d.body, "owner") == person.subject;
+                return Ok(if own { crate::access::seen(&[("change", true), ("share", true), ("manage", true)], None) } else { Value::Null });
+            };
+            // whoever may read a page may show it to others
+            let may = person.in_project(tx, project)?;
+            Ok(may.map_or(Value::Null, |m| crate::access::seen(&[("change", m.change), ("share", true), ("manage", m.manage)], Some(("projects.project", project)))))
         });
         b.provide("sharing.item", |tx, i| crate::shared::answer(tx, &i));
         // a deleted project takes its pages with it
