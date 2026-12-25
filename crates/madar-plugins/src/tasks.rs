@@ -36,36 +36,53 @@ pub fn view(d: &Doc) -> Value {
     })
 }
 
-/// For an export: a task by itself, or the tasks of a project, those in the archive after the others, and then its labels.
+/// For an export: tasks by themselves, or those of projects, the ones in the archive after the others, and then the labels.
 fn exported(tx: &mut Tx, i: Value) -> Result<Value> {
     if of_another(&i, "@madar/tasks") {
         return Ok(Value::Null);
     }
-    let id = &i["on"]["id"];
-    match text(&i["on"], "type") {
-        // one that comes with its project was told there
+    let on: Vec<&Value> = i["on"].as_array().into_iter().flatten().map(|x| &x["id"]).collect();
+    match text(&i["on"][0], "type") {
+        // those that come with their project were told there
         "tasks.task" if i["in"].is_null() => {
-            let Some(project) = tx.get(TASKS, text(&i["on"], "id"))?.map(|d| d.body["project"].clone()) else { return Ok(Value::Null) };
-            let t = or_nothing(tx.call("tasks.get", json!({"project": project, "id": id})))?;
-            Ok(if t.is_null() { t } else { json!({"name": "tasks", "items": [t]}) })
+            let mut found = vec![];
+            for id in on {
+                let Some(project) = tx.get(TASKS, id.as_str().unwrap_or(""))?.map(|d| d.body["project"].clone()) else { continue };
+                found.push(or_nothing(tx.call("tasks.get", json!({"project": project, "id": id})))?);
+            }
+            found.retain(|t| !t.is_null());
+            Ok(if found.is_empty() { Value::Null } else { json!({"name": "tasks", "items": found}) })
         }
         "projects.project" => {
-            let after = i["after"].as_str().unwrap_or("active:0");
-            if after == "labels" {
-                let got = or_nothing(tx.call("tasks.labels.list", json!({"project": id})))?;
-                return Ok(if got.is_null() { got } else { json!({"name": "tasks.labels", "items": got["labels"]}) });
+            // which project, whether in its archive, and how far
+            let (mut n, mut archived, mut from) = (0, false, 0);
+            if let Some(after) = i["after"].as_str().filter(|a| *a != "labels") {
+                let at: Vec<usize> = after.split(':').filter_map(|x| x.parse().ok()).collect();
+                let [a, b, c] = at[..] else { return Err(Error::invalid("after", "is not a place in this list")) };
+                (n, archived, from) = (a, b == 1, c);
             }
-            let (archived, from) = after.split_once(':').and_then(|(a, n)| Some((a == "archived", n.parse::<u64>().ok()?))).ok_or_else(|| Error::invalid("after", "is not a place in this list"))?;
-            let got = or_nothing(tx.call("tasks.list", json!({"project": id, "archived": archived, "limit": i["limit"], "after": from})))?;
-            if got.is_null() {
-                return Ok(got);
+            if i["after"] != "labels" {
+                while let Some(project) = on.get(n) {
+                    let got = or_nothing(tx.call("tasks.list", json!({"project": project, "archived": archived, "limit": i["limit"], "after": from})))?;
+                    let next = match got["next"].as_u64() {
+                        Some(more) => format!("{n}:{}:{more}", archived as u8),
+                        None if !archived => format!("{n}:1:0"),
+                        None if n + 1 < on.len() => format!("{}:0:0", n + 1),
+                        None => "labels".into(),
+                    };
+                    if !got.is_null() {
+                        return Ok(json!({"name": "tasks", "holds": "tasks.task", "items": got["tasks"], "next": next}));
+                    }
+                    (n, archived, from) = (n + 1, false, 0);
+                }
             }
-            let next = match got["next"].as_u64() {
-                Some(n) => format!("{}:{n}", if archived { "archived" } else { "active" }),
-                None if !archived => "archived:0".into(),
-                None => "labels".into(),
-            };
-            Ok(json!({"name": "tasks", "holds": "tasks.task", "items": got["tasks"], "next": next}))
+            let (mut labels, mut known) = (vec![], false);
+            for project in on {
+                let got = or_nothing(tx.call("tasks.labels.list", json!({"project": project})))?;
+                known |= !got.is_null();
+                labels.extend(got["labels"].as_array().into_iter().flatten().cloned());
+            }
+            Ok(if known { json!({"name": "tasks.labels", "items": labels}) } else { Value::Null })
         }
         _ => Ok(Value::Null),
     }

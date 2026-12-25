@@ -260,9 +260,11 @@ impl nuah_shell::Product for Madar {
             notes.extend(taken_over(p, t));
         }
         // who holds a permission may be said only of a plugin that is on, so one that is switched on later gets this then
+        let catalog: Vec<Manifest> = crate::catalog().0.iter().map(|x| x.manifest()).collect();
         for (name, roles) in crate::grants::permissions() {
-            let on = |t: &TakenOver| name.split('.').next() == t.now[0].strip_prefix("@nuah/") && p.enabled.iter().any(|e| e == t.now[0]);
-            if TAKEN_OVER.iter().any(on) {
+            // whose permission it is, by the plugin's own word: its id need not say
+            let of = catalog.iter().find(|m| m.permissions.contains_key(&name)).map(|m| m.id.as_str());
+            if TAKEN_OVER.iter().any(|t| of == Some(t.now[0]) && p.enabled.iter().any(|e| e == t.now[0])) {
                 p.permissions.entry(name).or_insert(roles);
             }
         }

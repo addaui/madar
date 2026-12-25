@@ -118,6 +118,9 @@ fn what_was_off_in_0_6_0_stays_off_and_works_when_it_is_switched_on() {
         assert_eq!(wrong(&q), Vec::<String>::new(), "with {was}");
         let import = format!("{}.import", now.trim_start_matches("@nuah/"));
         assert_eq!(q.permissions.get(&import).cloned(), by.map(|by| vec![format!("plugin:{by}")]), "what was written before can be moved");
+        if was == "@madar/export" {
+            assert_eq!(q.permissions["exports.read"], ["admin", "member", "viewer"], "a viewer exports what they see, as before");
+        }
         for who in all {
             assert!(grants::grants().get(who).into_iter().flatten().all(|g| q.grants[who].contains(g)), "{who}");
         }

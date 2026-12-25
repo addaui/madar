@@ -577,6 +577,8 @@ fn start_file(path: &str, without: &[&str]) -> std::result::Result<Core, Vec<Pro
     let hit = |id: &str| without.iter().any(|w| id == *w || id.ends_with(&format!("/{w}")));
     p.enabled.retain(|e| !hit(e));
     p.grants.retain(|k, _| !hit(k));
+    // a permission of a plugin that is off cannot be given; @nuah/export goes by the same short name as Madar's
+    p.permissions.retain(|k, _| !(hit("@nuah/export") && k.starts_with("exports.")));
     Core::start(&distribution(p))
 }
 

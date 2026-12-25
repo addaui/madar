@@ -211,11 +211,17 @@ impl Plugin for Projects {
         });
         // A project by itself; what is in it is for its keepers to give. Members and whose Space it is in are not for taking away.
         b.provide("exports.part", |tx, i| {
-            if text(&i["on"], "type") != "projects.project" || of_another(&i, "@madar/projects") {
+            if text(&i["on"][0], "type") != "projects.project" || of_another(&i, "@madar/projects") {
                 return Ok(Value::Null);
             }
-            let p = or_nothing(tx.call("projects.get", json!({"project": i["on"]["id"]})))?;
-            Ok(if p.is_null() { p } else { json!({"name": "projects", "items": [{"id": p["id"], "key": p["key"], "name": p["name"], "statuses": p["statuses"], "attributes": p["attributes"]}]}) })
+            let mut found = vec![];
+            for on in i["on"].as_array().into_iter().flatten() {
+                let p = or_nothing(tx.call("projects.get", json!({"project": on["id"]})))?;
+                if !p.is_null() {
+                    found.push(json!({"id": p["id"], "key": p["key"], "name": p["name"], "statuses": p["statuses"], "attributes": p["attributes"]}));
+                }
+            }
+            Ok(if found.is_empty() { Value::Null } else { json!({"name": "projects", "items": found}) })
         });
         b.resource("projects.project", |db, who, id| {
             let Some(p) = db.get(PROJECTS, id)?.filter(|d| !d.deleted) else { return Ok(None) };
