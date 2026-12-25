@@ -75,7 +75,7 @@ fn every_link_of_0_6_0_opens_the_same_thing_for_the_same_people_and_moves_once()
     let asks = [json!({"id": pinned}), json!({"id": pinned, "page": kid}), json!({"id": live}), json!({"id": secret}), json!({"id": secret, "pin": "wrong-pin"}), json!({"id": secret, "pin": "made-up-pin"}),
         json!({"subdomain": "office"}), json!({"subdomain": "office", "page": kid}), json!({"id": "none"})];
     let seen = |w: &World| -> Vec<Value> {
-        // a pass comes from the stored hash, which the move makes anew
+        // the move gives each PIN a new pass
         let said = |r: Result<Value>| r.map(|mut v| { if let Some(s) = v["share"].as_object_mut() { s.remove("pass"); } v }).unwrap_or_else(|e| json!([format!("{:?}", e.category), e.reason, e.message]));
         let mut all: Vec<Value> = asks.iter().map(|a| said(w.public("shares.open", a.clone()))).collect();
         for f in [&one, &two] {
