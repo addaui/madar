@@ -87,7 +87,7 @@ fn page(tx: &mut Tx, id: &str, i: &Value) -> Result<Value> {
             };
             match got {
                 Ok(p) => Ok(json!({"title": p["title"], "can": ["share"]})),
-                Err(e) if crate::audit::shut(&e) => Ok(Value::Null),
+                Err(e) if crate::util::shut(&e) => Ok(Value::Null),
                 Err(e) => Err(e),
             }
         }

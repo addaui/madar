@@ -49,6 +49,21 @@ pub fn all(tx: &Tx, collection: &str, q: Query) -> Result<Vec<Doc>> {
     }
 }
 
+/// Not for this person, or switched off in this Space: they learn no more than that there is nothing.
+pub fn shut(e: &Error) -> bool {
+    matches!(e.category, Category::NotFound | Category::Denied | Category::Unsupported) || e.reason.as_deref() == Some("spaces.feature_off")
+}
+
+/// What a plugin answers where others ask about its items: null for one this person may not see.
+pub fn or_nothing(got: Result<Value>) -> Result<Value> {
+    got.or_else(|e| if shut(&e) { Ok(Value::Null) } else { Err(e) })
+}
+
+/// Whether an export goes on with the part of another plugin.
+pub fn of_another(i: &Value, plugin: &str) -> bool {
+    i["of"].as_str().is_some_and(|p| p != plugin)
+}
+
 /// Where a list by time stopped: the time and id of its last entry. The id tells entries of the same moment apart.
 pub fn cursor(at: &Value, id: &str) -> Value {
     json!(format!("{}:{id}", at.as_i64().unwrap_or(0)))

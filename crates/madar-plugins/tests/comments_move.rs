@@ -81,12 +81,12 @@ fn a_configuration_of_0_6_0_gets_the_plugins_that_keep_comments_and_history_and_
     let mut p = old.clone();
     let notes = Madar.upgrade_profile(&mut p);
     assert_eq!(wrong(&p), Vec::<String>::new());
-    assert!(["@nuah/comments", "@nuah/history", "@nuah/activity", "@nuah/sharing"].iter().all(|x| notes.iter().any(|n| n.contains(x))) && notes.len() == 6, "{notes:?}");
+    assert!(["@nuah/comments", "@nuah/history", "@nuah/activity", "@nuah/sharing", "@nuah/export"].iter().all(|x| notes.iter().any(|n| n.contains(x))) && notes.len() == 7, "{notes:?}");
     for who in [grants::SEARCH, grants::FILES, grants::ENTITIES] {
         assert!(grants::grants()[who].iter().all(|g| p.grants[who].contains(g)), "{who}: {:?}", p.grants[who]);
     }
     for who in p.enabled.iter().filter(|e| grants::grants().contains_key(*e)) {
-        let missing: Vec<String> = grants::grants()[who].iter().filter(|g| ["comments", "discussion", "history", "audit", "activity", "timeline", "sharing", "shares"].iter().any(|x| g.contains(x)) && !p.grants[who].contains(g)).cloned().collect();
+        let missing: Vec<String> = grants::grants()[who].iter().filter(|g| ["comments", "discussion", "history", "audit", "activity", "timeline", "sharing", "shares", "export"].iter().any(|x| g.contains(x)) && !p.grants[who].contains(g)).cloned().collect();
         assert!(missing.is_empty(), "{who}: {missing:?}");
     }
     for (name, was) in &old.protections {
@@ -97,7 +97,7 @@ fn a_configuration_of_0_6_0_gets_the_plugins_that_keep_comments_and_history_and_
     assert!(Madar.upgrade_profile(&mut p).is_empty());
     assert_eq!(serde_json::to_value(&p).unwrap(), serde_json::to_value(&once).unwrap());
     // switched off later, it stays off
-    p.enabled.retain(|e| ![grants::COMMENTS, grants::COMMENTS_MOVE, "@madar/discussion", grants::HISTORY, grants::HISTORY_MOVE, "@madar/audit", grants::ACTIVITY, "@madar/timeline"].contains(&e.as_str()));
+    p.enabled.retain(|e| ![grants::COMMENTS, grants::COMMENTS_MOVE, "@madar/discussion", grants::HISTORY, grants::HISTORY_MOVE, "@madar/audit", grants::ACTIVITY, "@madar/timeline", grants::EXPORTS, "@madar/export"].contains(&e.as_str()));
     let off = p.enabled.clone();
     assert!(Madar.upgrade_profile(&mut p).is_empty());
     assert_eq!(p.enabled, off);
@@ -108,7 +108,7 @@ fn a_configuration_of_0_6_0_gets_the_plugins_that_keep_comments_and_history_and_
 fn what_was_off_in_0_6_0_stays_off_and_works_when_it_is_switched_on() {
     let v: Value = serde_json::from_str(include_str!("fixtures/upgrade/nuah-0.6.0.json")).unwrap();
     let mut p = setup::profile_from_json(&v).unwrap();
-    for (was, now, by) in [("@madar/timeline", grants::ACTIVITY, None), ("@madar/audit", grants::HISTORY, Some(grants::HISTORY_MOVE)), ("@madar/discussion", grants::COMMENTS, Some(grants::COMMENTS_MOVE)), ("@madar/shares", grants::SHARING, Some(grants::SHARES_MOVE))] {
+    for (was, now, by) in [("@madar/export", grants::EXPORTS, None), ("@madar/timeline", grants::ACTIVITY, None), ("@madar/audit", grants::HISTORY, Some(grants::HISTORY_MOVE)), ("@madar/discussion", grants::COMMENTS, Some(grants::COMMENTS_MOVE)), ("@madar/shares", grants::SHARING, Some(grants::SHARES_MOVE))] {
         let all: Vec<&str> = [was, now].into_iter().chain(by).collect();
         p.enabled.retain(|e| e != was && e != "@madar/export"); // which needs comments
         let mut q = p.clone();
@@ -121,6 +121,9 @@ fn what_was_off_in_0_6_0_stays_off_and_works_when_it_is_switched_on() {
         assert_eq!(wrong(&q), Vec::<String>::new(), "with {was}");
         let import = format!("{}.import", now.trim_start_matches("@nuah/"));
         assert_eq!(q.permissions.get(&import).cloned(), by.map(|by| vec![format!("plugin:{by}")]), "what was written before can be moved");
+        if was == "@madar/export" {
+            assert_eq!(q.permissions["exports.read"], ["admin", "member", "viewer"], "a viewer exports what they see, as before");
+        }
         for who in all {
             assert!(grants::grants().get(who).into_iter().flatten().all(|g| q.grants[who].contains(g)), "{who}");
         }

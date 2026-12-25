@@ -165,7 +165,7 @@ impl Plugin for Projects {
         let project_out = crate::schemas::project();
         manifest(json!({
             "id": "@madar/projects", "version": "0.5.0", "name": "Projects", "namespaces": ["projects"],
-            "provides": [{"extension_point": "prefs.item", "optional": true}, {"extension_point": "spaces.holding"}],
+            "provides": [{"extension_point": "exports.part", "optional": true, "data": {"parts": ["projects"]}}, {"extension_point": "prefs.item", "optional": true}, {"extension_point": "spaces.holding"}],
             "description": "Projects, their members and Access levels",
             "requires": {"plugins": ["@madar/spaces"], "capabilities": ["emit", "call:@madar/spaces:spaces.check"]},
             // every Operation that lets others see its project and stop it, also of a plugin that comes later
@@ -255,6 +255,20 @@ impl Plugin for Projects {
                 tx.call("spaces.check", json!({"space": space, "operation": op}))?;
             }
             Ok(())
+        });
+        // A project by itself; what is in it is for its keepers to give. Members and whose Space it is in are not for taking away.
+        b.provide("exports.part", |tx, i| {
+            if text(&i["on"][0], "type") != "projects.project" || of_another(&i, "@madar/projects") {
+                return Ok(Value::Null);
+            }
+            let mut found = vec![];
+            for on in i["on"].as_array().into_iter().flatten() {
+                let p = or_nothing(tx.call("projects.get", json!({"project": on["id"]})))?;
+                if !p.is_null() {
+                    found.push(json!({"id": p["id"], "key": p["key"], "name": p["name"], "statuses": p["statuses"], "attributes": p["attributes"]}));
+                }
+            }
+            Ok(if found.is_empty() { Value::Null } else { json!({"name": "projects", "items": found}) })
         });
         b.resource("projects.project", |db, who, id| {
             let Some(p) = db.get(PROJECTS, id)?.filter(|d| !d.deleted) else { return Ok(None) };

@@ -55,7 +55,7 @@ pub fn item(project: &str, field: &str, id: &Value, rights: Result<Value>) -> Re
 }
 
 /// A comment as a project sees it.
-fn view(project: &Value, c: &Value) -> Value {
+pub fn view(project: &Value, c: &Value) -> Value {
     let id = |field: &str| if text(&c["on"], "type") == kind_of(field) { c["on"]["id"].clone() } else { Value::Null };
     let mut v = c.clone();
     v["project"] = project.clone();

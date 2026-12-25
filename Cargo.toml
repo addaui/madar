@@ -21,6 +21,7 @@ nuah-prefs = { git = "https://github.com/addaui/nuah-plugins", tag = "v0.23.0" }
 nuah-actions = { git = "https://github.com/addaui/nuah-plugins", tag = "v0.23.0" }
 nuah-comments = { git = "https://github.com/addaui/nuah-plugins", tag = "v0.23.0" }
 nuah-activity = { git = "https://github.com/addaui/nuah-plugins", tag = "v0.23.0" }
+nuah-export = { git = "https://github.com/addaui/nuah-plugins", tag = "v0.23.0" }
 nuah-history = { git = "https://github.com/addaui/nuah-plugins", tag = "v0.23.0" }
 nuah-sharing = { git = "https://github.com/addaui/nuah-plugins", tag = "v0.23.0" }
 nuah-schedule = { git = "https://github.com/addaui/nuah-plugins", tag = "v0.23.0" }

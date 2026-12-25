@@ -17,6 +17,7 @@ pub const COMMENTS: &str = "@nuah/comments";
 pub const COMMENTS_MOVE: &str = "@madar/comments-move";
 pub const HISTORY: &str = "@nuah/history";
 pub const ACTIVITY: &str = "@nuah/activity";
+pub const EXPORTS: &str = "@nuah/export";
 pub const HISTORY_MOVE: &str = "@madar/history-move";
 pub const SHARING: &str = "@nuah/sharing";
 pub const SHARES_MOVE: &str = "@madar/shares-move";
@@ -55,8 +56,7 @@ const CALLS: &[(&str, &str, &[&str])] = &[
     (SEARCH, ENTITIES, &["entities.find"]),
     ("@madar/timeline", ACTIVITY, &["activity.feed"]),
     ("@madar/export", PROJECTS, &["projects.get"]),
-    ("@madar/export", TASKS, &["tasks.list", "tasks.labels.list"]),
-    ("@madar/export", DISCUSSION, &["discussion.list"]),
+    ("@madar/export", EXPORTS, &["exports.make"]),
     // what a schedule or a rule may do for its person, and no more
     ("@nuah/actions", "@madar/notify", &["notify.me"]),
     ("@nuah/actions", TASKS, &["tasks.create"]),
@@ -107,7 +107,7 @@ pub const SPACE_GUARDED: &[(&str, &[&str])] = &[
     (PAGES, &["knowledge.blocks", "knowledge.blocks.delete", "knowledge.blocks.insert", "knowledge.blocks.move", "knowledge.blocks.update", "knowledge.body.pull", "knowledge.body.push", "knowledge.create", "knowledge.delete", "knowledge.get", "knowledge.list", "knowledge.move", "knowledge.presence", "knowledge.restore", "knowledge.search",
         "knowledge.set_task", "knowledge.tags", "knowledge.update", "knowledge.version", "knowledge.version_name", "knowledge.versions"]),
     ("@madar/audit", &["audit.list", "audit.rights"]),
-    ("@madar/export", &["export.project"]),
+    ("@madar/export", &["export.project", "export.rights"]),
     ("@madar/timeline", &["timeline.feed"]),
 ];
 
@@ -143,6 +143,7 @@ pub fn permissions() -> BTreeMap<String, Vec<String>> {
         ("history.read".to_string(), ["admin", "member", "viewer"].map(String::from).to_vec()),
         ("activity.read".to_string(), ["admin", "member", "viewer"].map(String::from).to_vec()),
         ("sharing.import".to_string(), vec![format!("plugin:{SHARES_MOVE}")]),
+        ("exports.read".to_string(), ["admin", "member", "viewer"].map(String::from).to_vec()),
         ("history.import".to_string(), vec![format!("plugin:{HISTORY_MOVE}")]),
     ])
 }

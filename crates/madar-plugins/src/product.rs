@@ -150,7 +150,7 @@ struct TakenOver {
     note: &'static str,
 }
 
-const TAKEN_OVER: [TakenOver; 4] = [
+const TAKEN_OVER: [TakenOver; 5] = [
     TakenOver {
         was: "@madar/discussion",
         now: &[crate::grants::COMMENTS, crate::grants::COMMENTS_MOVE],
@@ -174,6 +174,12 @@ const TAKEN_OVER: [TakenOver; 4] = [
         now: &[crate::grants::SHARING, crate::grants::SHARES_MOVE],
         done_with: |g| g.starts_with("event:"),
         note: "shared links are kept by @nuah/sharing now; the ones made before are moved there at this start and open as they did",
+    },
+    TakenOver {
+        was: "@madar/export",
+        now: &[crate::grants::EXPORTS],
+        done_with: |g| g.contains("tasks.list") || g.contains("tasks.labels.list") || g.contains("discussion.list"),
+        note: "an export is put together by @nuah/export now",
     },
 ];
 
@@ -314,9 +320,11 @@ impl nuah_shell::Product for Madar {
         notes.extend(one_search(p));
         notes.extend(guard_moved(p));
         // who holds a permission may be said only of a plugin that is on, so one that is switched on later gets this then
+        let catalog: Vec<Manifest> = crate::catalog().0.iter().map(|x| x.manifest()).collect();
         for (name, roles) in crate::grants::permissions() {
-            let on = |t: &TakenOver| name.split('.').next() == t.now[0].strip_prefix("@nuah/") && p.enabled.iter().any(|e| e == t.now[0]);
-            if TAKEN_OVER.iter().any(on) {
+            // whose permission it is, by the plugin's own word: its id need not say
+            let of = catalog.iter().find(|m| m.permissions.contains_key(&name)).map(|m| m.id.as_str());
+            if TAKEN_OVER.iter().any(|t| of == Some(t.now[0]) && p.enabled.iter().any(|e| e == t.now[0])) {
                 p.permissions.entry(name).or_insert(roles);
             }
         }

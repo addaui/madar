@@ -90,7 +90,7 @@ fn what_a_person_chose_in_0_3_0_is_kept() {
     let (q, notes) = upgraded(p.clone());
     assert!(!notes.is_empty());
     // comments, history and the timeline have plugins of their own since; nothing else is switched on, and nothing chosen is changed
-    p.enabled.extend([grants::COMMENTS, grants::COMMENTS_MOVE, grants::HISTORY, grants::HISTORY_MOVE, grants::ACTIVITY].map(String::from));
+    p.enabled.extend([grants::COMMENTS, grants::COMMENTS_MOVE, grants::HISTORY, grants::HISTORY_MOVE, grants::ACTIVITY, grants::EXPORTS].map(String::from));
     // sharing was off, so nothing is said of the plugin that keeps the links
     p.permissions.extend(grants::permissions().into_iter().filter(|(k, _)| !k.starts_with("sharing.")));
     assert_eq!((&q.enabled, &q.settings, &q.permissions), (&p.enabled, &p.settings, &p.permissions));

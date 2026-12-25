@@ -28,20 +28,30 @@ impl Plugin for Quota {
 
 // ---- export --------------------------------------------------------------------------------------
 
+/// The parts `export.project` promises, by the names they have in an export of `@nuah/export`.
+const PARTS: [&str; 4] = ["projects", "tasks", "tasks.labels", "comments"];
+const SHUT: &str = "The tasks or the comments of this project are switched off or not for you, and an export has both";
+
 pub struct Export;
 impl Plugin for Export {
     fn manifest(&self) -> Manifest {
         manifest_switchable(json!({
             "id": "@madar/export", "version": "0.3.0", "name": "Export", "namespaces": ["export"],
             "description": "A whole project as one JSON document",
-            "requires": {"plugins": ["@madar/projects", "@madar/tasks", "@madar/discussion"], "capabilities": ["call:@madar/projects:projects.get", "call:@madar/tasks:tasks.list", "call:@madar/tasks:tasks.labels.list", "call:@madar/discussion:discussion.list"]},
+            "requires": {"plugins": ["@madar/projects", "@madar/tasks", "@madar/discussion", "@nuah/export"], "capabilities": ["call:@madar/projects:projects.get", "call:@nuah/export:exports.make"]},
+            "provides": [{"extension_point": "exports.allow"}],
+            "data": {"reads": {"tasks.tasks": ["project"], "pages.pages": ["project"]}},
             "slots": [{"slot": "project.actions", "id": "export.project", "order": 10,
                 "label": {"en": "Export", "ar": "تصدير"},
                 "operation": "export.project", "args": {"project": "$project.id"},
                 "result": "download", "file": "$project.name.json"}],
             "operations": {
+                "export.rights": {"kind": "query", "permission": "projects.read", "resource": {"type":"projects.project","id":"project"},
+                    "description": "Whether you may export from a project (asked before anything of it is exported)",
+                    "input": {"type":"object","required":["project"],"properties":{"project":{"type":"string"}},"additionalProperties":false}, "output": {"type":"object"}},
                 "export.project": {"kind": "query", "permission": "projects.read", "resource": {"type":"projects.project","id":"project"},
                     "description": "Download a project, its tasks, labels and the comments on its tasks. This is not a backup: it has no pages, files, history or members, and cannot be loaded again.",
+                    "reasons": {"export.part_shut": SHUT},
                     "input": {"type":"object","required":["project"],"properties":{"project":{"type":"string"}},"additionalProperties":false},
                     "output": {"type":"object","required":["project","tasks","labels","comments"]}}
             }
@@ -49,35 +59,47 @@ impl Plugin for Export {
     }
     fn bind(&self, b: &mut Bindings) {
         bind_switchable(b);
+        b.op("export.rights", |_, _| Ok(json!({})));
+        // Asked through an Operation of a project, so a Space that does not use exports refuses here too. Who may not see it is told so by the parts.
+        b.provide("exports.allow", |tx, i| {
+            let (kind, id) = (text(&i["on"], "type"), text(&i["on"], "id"));
+            let project = match kind {
+                "projects.project" => json!(id),
+                "tasks.task" => tx.get("tasks.tasks", id)?.map_or(Value::Null, |d| d.body["project"].clone()),
+                "pages.page" => tx.get("pages.pages", id)?.map_or(Value::Null, |d| d.body["project"].clone()),
+                _ => Value::Null,
+            };
+            if project.is_null() {
+                return Ok(json!({"pass": true}));
+            }
+            match tx.call("export.rights", json!({"project": project})) {
+                Err(e) if e.reason.as_deref() == Some("spaces.feature_off") => Ok(json!({"reject": "spaces.feature_off", "message": e.message})),
+                Err(e) if !shut(&e) => Err(e),
+                _ => Ok(json!({"pass": true})),
+            }
+        });
+        // It has no word for a part that is missing, so an export that would lack one is refused.
         b.op("export.project", |tx, i| {
-            let project = text(&i, "project").to_string();
-            let p = tx.call("projects.get", json!({"project": project}))?;
-            let mut tasks = vec![];
-            for archived in [false, true] {
-                let mut after = 0u64;
-                loop {
-                    let page = tx.call("tasks.list", json!({"project": project, "archived": archived, "limit": 500, "after": after}))?;
-                    tasks.extend(page["tasks"].as_array().cloned().unwrap_or_default());
-                    match page["next"].as_u64() {
-                        Some(n) => after = n,
-                        None => break,
-                    }
-                }
+            let can = tx.call("projects.get", json!({"project": i["project"]}))?["can"].clone();
+            let may = |p: &str| can.as_array().is_some_and(|c| c.iter().any(|x| x == p));
+            let me = tx.who().subject.clone();
+            let made = tx.call("exports.make", json!({"on": {"type": "projects.project", "id": i["project"]}}))?;
+            if let Some(lost) = PARTS.iter().find(|p| made["incomplete"].as_array().is_some_and(|l| l.iter().any(|x| x == *p))) {
+                return Err(Error::internal(format!("the export is not whole: {lost}")));
             }
-            let labels = tx.call("tasks.labels.list", json!({"project": project}))?["labels"].clone();
-            let mut comments = vec![];
-            for t in &tasks {
-                let mut ask = json!({"project": project, "task": t["id"], "limit": 500});
-                loop {
-                    let c = tx.call("discussion.list", ask.clone())?;
-                    comments.extend(c["comments"].as_array().cloned().unwrap_or_default());
-                    if c["next"].is_null() {
-                        break;
-                    }
-                    ask["after"] = c["next"].clone();
-                }
-            }
-            Ok(json!({"exported_at": tx.now(), "project": {"id": p["id"], "name": p["name"], "statuses": p["statuses"]}, "tasks": tasks, "labels": labels, "comments": comments}))
+            let part = |name: &str| made["parts"][name].as_array().cloned();
+            let shut = || Error::reason(Category::Denied, "export.part_shut", SHUT);
+            let (Some(p), Some(tasks)) = (part("projects").and_then(|p| p.first().cloned()), part("tasks")) else { return Err(shut()) };
+            let comments = match part("comments") {
+                None if !tasks.is_empty() => return Err(shut()),
+                some => some.unwrap_or_default(),
+            };
+            let comments: Vec<Value> = comments.iter().map(|c| {
+                let mut c = crate::discussion::view(&i["project"], c);
+                c["can_remove"] = json!(may("projects.write") && (may("projects.manage") || text(&c, "author") == me));
+                c
+            }).collect();
+            Ok(json!({"exported_at": made["exported_at"], "project": {"id": p["id"], "name": p["name"], "statuses": p["statuses"]}, "tasks": tasks, "labels": part("tasks.labels").unwrap_or_default(), "comments": comments}))
         });
     }
 }
