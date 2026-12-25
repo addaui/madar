@@ -63,6 +63,7 @@ fn base_profile(name: &str, adapters: &[&str]) -> Profile {
     p.grants = grants::grants();
     p.protections = grants::protections();
     p.permissions = grants::permissions();
+    p.points = grants::points();
     p
 }
 

@@ -69,7 +69,7 @@ impl Plugin for Audit {
     }
     fn manifest(&self) -> Manifest {
         let mine = json!({"type":"projects.project","id":"project"});
-        manifest_stoppable(json!({
+        manifest_switchable(json!({
             "id": "@madar/audit", "version": "0.4.0", "name": "Audit", "namespaces": ["audit"],
             "description": "A history of everything that happened in a project, for its owners",
             "requires": {"plugins": ["@madar/projects", "@nuah/history"], "capabilities": ["call:@nuah/history:history.list", "call:@nuah/history:history.import"]},
@@ -85,9 +85,10 @@ impl Plugin for Audit {
                 "audit.move": {"kind": "command", "description": "Hand some of the history kept here over to @nuah/history, as it is; asked again until none is left", "permission": "audit.move",
                     "input": {"type":"object","additionalProperties":false}, "output": {"type":"object","required":["moved","left"],"properties":{"moved":{"type":"integer"},"left":{"type":"integer"}}}}
             }
-        }), "audit.")
+        }), "audit.", "History", 30)
     }
     fn bind(&self, b: &mut Bindings) {
+        bind_switchable(b);
         b.provide("history.event", |_, _| Ok(json!({})));
         b.op("audit.rights", |_, _| Ok(json!({})));
         b.provide("history.item", |tx, i| {

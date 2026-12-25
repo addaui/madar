@@ -13,16 +13,27 @@ pub fn manifest(v: Value) -> Manifest {
     serde_json::from_value(v).expect("madar manifest")
 }
 
-/// The manifest of a plugin whose work in a project others may stop: every Operation under `prefix` that names a project lets them see
-/// which one it is before it runs, and refuse. They see nothing else and change nothing.
-pub fn manifest_stoppable(v: Value, prefix: &str) -> Manifest {
+/// The manifest of a plugin that can be switched off in a Space, where it is called `name`. Every Operation under `prefix` that names a
+/// project is one of those that stop then: it lets others see which project it is before it runs, and refuse. They see nothing else and
+/// change nothing. `place` is its place in the list, the highest first.
+pub fn manifest_switchable(v: Value, prefix: &str, name: &str, place: i32) -> Manifest {
     let mut m = manifest(v);
-    for (name, op) in &mut m.operations {
-        if name.starts_with(prefix) && op.input["properties"].get("project").is_some() {
-            op.hooks.insert(Stage::Before, HookAccess { reads: vec!["project".into()], veto: true, ..Default::default() });
+    let mut operations = vec![];
+    for (op, d) in &mut m.operations {
+        if op.starts_with(prefix) && d.input["properties"].get("project").is_some() {
+            d.hooks.insert(Stage::Before, HookAccess { reads: vec!["project".into()], veto: true, ..Default::default() });
+            operations.push(op.clone());
         }
     }
+    let data = json!({"id": m.id, "name": name, "operations": operations});
+    m.provides.push(Provide { extension_point: SWITCHABLE.into(), priority: place, operations: vec![], optional: true, data: Some(data) });
     m
+}
+
+/// The point where Spaces look for what they can switch off. It asks for nothing but what the manifest says.
+const SWITCHABLE: &str = "spaces.feature";
+pub fn bind_switchable(b: &mut Bindings) {
+    b.provide(SWITCHABLE, |_, _| Ok(json!({})));
 }
 
 /// Every document that matches, however many there are.

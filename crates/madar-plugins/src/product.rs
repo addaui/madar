@@ -222,6 +222,36 @@ fn one_search(p: &mut Profile) -> Vec<String> {
     vec!["a search asks each plugin about its own items now, and finds files by their name".to_string()]
 }
 
+/// Until 0.6.0 Spaces knew projects: they looked after what is switched off in one, and deleted those of a Space. Projects do both now. What
+/// Spaces were given for it goes over as it is, so what a person had taken away stays away.
+fn guard_moved(p: &mut Profile) -> Option<String> {
+    use crate::grants::{points, protections, PROJECTS, SPACES};
+    let old = |g: &String| g.starts_with("hook:before:") || g.starts_with(&format!("call:{PROJECTS}:"));
+    let (moved, kept): (Vec<String>, Vec<String>) = p.grants.get(SPACES)?.iter().cloned().partition(old);
+    if moved.is_empty() {
+        return None;
+    }
+    p.grants.insert(SPACES.into(), kept);
+    let to = p.grants.entry(PROJECTS.into()).or_default();
+    for g in moved.into_iter().filter(|g| g.starts_with("hook:")).chain([format!("call:{SPACES}:spaces.check")]) {
+        if !to.contains(&g) {
+            to.push(g);
+        }
+    }
+    for (name, protection) in protections() {
+        if let Some(have) = p.protections.get_mut(&name) {
+            *have = protection;
+        }
+    }
+    let on = p.enabled.iter().any(|e| e == SPACES);
+    if on {
+        for (point, choice) in points() {
+            p.points.entry(point).or_insert(choice);
+        }
+    }
+    on.then(|| "what is switched off in a Space is looked after by @madar/projects now, instead of @madar/spaces".to_string())
+}
+
 /// Madar as the shell sees it.
 pub struct Madar;
 
@@ -276,6 +306,7 @@ impl nuah_shell::Product for Madar {
             notes.extend(taken_over(p, t));
         }
         notes.extend(one_search(p));
+        notes.extend(guard_moved(p));
         // who holds a permission may be said only of a plugin that is on, so one that is switched on later gets this then
         for (name, roles) in crate::grants::permissions() {
             let on = |t: &TakenOver| name.split('.').next() == t.now[0].strip_prefix("@nuah/") && p.enabled.iter().any(|e| e == t.now[0]);
@@ -311,6 +342,9 @@ fn asked_one_by_one(p: &mut Profile) -> Vec<String> {
     }
     for (name, protection) in crate::grants::protections() {
         p.protections.entry(name).or_insert(protection);
+    }
+    if p.enabled.iter().any(|e| e == crate::grants::SPACES) {
+        p.points.extend(crate::grants::points());
     }
     if let Some(dir) = save_copies(p) {
         notes.push(format!("a copy of the database is saved in {dir} before an upgrade changes it"));

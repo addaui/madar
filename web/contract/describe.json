@@ -1,5 +1,5 @@
 {
-  "contract": "56542665ade6aa81",
+  "contract": "6bd5c1b67f12bb46",
   "operations": {
     "actions.check": {
       "allowed": true,
@@ -708,9 +708,7 @@
       "permission": "projects.manage",
       "plugin": "@madar/audit",
       "public": false,
-      "reasons": {
-        "spaces.feature_off": "This feature is switched off in the Space"
-      },
+      "reasons": {},
       "resource": {
         "id": "project",
         "type": "projects.project"
@@ -771,9 +769,7 @@
       "permission": "projects.manage",
       "plugin": "@madar/audit",
       "public": false,
-      "reasons": {
-        "spaces.feature_off": "This feature is switched off in the Space"
-      },
+      "reasons": {},
       "resource": {
         "id": "project",
         "type": "projects.project"
@@ -1906,8 +1902,7 @@
       "plugin": "@madar/discussion",
       "public": false,
       "reasons": {
-        "discussion.bad_parent": "Replies go to a top-level comment of the same task",
-        "spaces.feature_off": "This feature is switched off in the Space"
+        "discussion.bad_parent": "Replies go to a top-level comment of the same task"
       },
       "resource": {
         "id": "project",
@@ -1945,9 +1940,7 @@
       "permission": "projects.read",
       "plugin": "@madar/discussion",
       "public": false,
-      "reasons": {
-        "spaces.feature_off": "This feature is switched off in the Space"
-      },
+      "reasons": {},
       "resource": {
         "id": "project",
         "type": "projects.project"
@@ -2021,9 +2014,7 @@
       "permission": "projects.read",
       "plugin": "@madar/discussion",
       "public": false,
-      "reasons": {
-        "spaces.feature_off": "This feature is switched off in the Space"
-      },
+      "reasons": {},
       "resource": {
         "id": "project",
         "type": "projects.project"
@@ -2089,8 +2080,7 @@
       "plugin": "@madar/discussion",
       "public": false,
       "reasons": {
-        "discussion.not_yours": "Only the author or the project owner can remove a comment",
-        "spaces.feature_off": "This feature is switched off in the Space"
+        "discussion.not_yours": "Only the author or the project owner can remove a comment"
       },
       "resource": {
         "id": "project",
@@ -2136,9 +2126,7 @@
       "permission": "projects.read",
       "plugin": "@madar/discussion",
       "public": false,
-      "reasons": {
-        "spaces.feature_off": "This feature is switched off in the Space"
-      },
+      "reasons": {},
       "resource": {
         "id": "project",
         "type": "projects.project"
@@ -2605,9 +2593,7 @@
       "permission": "projects.read",
       "plugin": "@madar/export",
       "public": false,
-      "reasons": {
-        "spaces.feature_off": "This feature is switched off in the Space"
-      },
+      "reasons": {},
       "resource": {
         "id": "project",
         "type": "projects.project"
@@ -3919,9 +3905,7 @@
       "permission": "projects.read",
       "plugin": "@madar/pages",
       "public": false,
-      "reasons": {
-        "spaces.feature_off": "This feature is switched off in the Space"
-      },
+      "reasons": {},
       "resource": {
         "id": "project",
         "type": "projects.project"
@@ -3970,9 +3954,7 @@
       "permission": "projects.write",
       "plugin": "@madar/pages",
       "public": false,
-      "reasons": {
-        "spaces.feature_off": "This feature is switched off in the Space"
-      },
+      "reasons": {},
       "resource": {
         "id": "project",
         "type": "projects.project"
@@ -4033,9 +4015,7 @@
       "permission": "projects.write",
       "plugin": "@madar/pages",
       "public": false,
-      "reasons": {
-        "spaces.feature_off": "This feature is switched off in the Space"
-      },
+      "reasons": {},
       "resource": {
         "id": "project",
         "type": "projects.project"
@@ -4092,9 +4072,7 @@
       "permission": "projects.write",
       "plugin": "@madar/pages",
       "public": false,
-      "reasons": {
-        "spaces.feature_off": "This feature is switched off in the Space"
-      },
+      "reasons": {},
       "resource": {
         "id": "project",
         "type": "projects.project"
@@ -4153,9 +4131,7 @@
       "permission": "projects.write",
       "plugin": "@madar/pages",
       "public": false,
-      "reasons": {
-        "spaces.feature_off": "This feature is switched off in the Space"
-      },
+      "reasons": {},
       "resource": {
         "id": "project",
         "type": "projects.project"
@@ -4205,9 +4181,7 @@
       "permission": "projects.read",
       "plugin": "@madar/pages",
       "public": false,
-      "reasons": {
-        "spaces.feature_off": "This feature is switched off in the Space"
-      },
+      "reasons": {},
       "resource": {
         "id": "project",
         "type": "projects.project"
@@ -4259,9 +4233,7 @@
       "permission": "projects.write",
       "plugin": "@madar/pages",
       "public": false,
-      "reasons": {
-        "spaces.feature_off": "This feature is switched off in the Space"
-      },
+      "reasons": {},
       "resource": {
         "id": "project",
         "type": "projects.project"
@@ -4393,9 +4365,7 @@
       "permission": "projects.write",
       "plugin": "@madar/pages",
       "public": false,
-      "reasons": {
-        "spaces.feature_off": "This feature is switched off in the Space"
-      },
+      "reasons": {},
       "resource": {
         "id": "project",
         "type": "projects.project"
@@ -4437,9 +4407,7 @@
       "permission": "projects.write",
       "plugin": "@madar/pages",
       "public": false,
-      "reasons": {
-        "spaces.feature_off": "This feature is switched off in the Space"
-      },
+      "reasons": {},
       "resource": {
         "id": "project",
         "type": "projects.project"
@@ -4548,9 +4516,7 @@
       "permission": "projects.read",
       "plugin": "@madar/pages",
       "public": false,
-      "reasons": {
-        "spaces.feature_off": "This feature is switched off in the Space"
-      },
+      "reasons": {},
       "resource": {
         "id": "project",
         "type": "projects.project"
@@ -4662,9 +4628,7 @@
       "permission": "projects.read",
       "plugin": "@madar/pages",
       "public": false,
-      "reasons": {
-        "spaces.feature_off": "This feature is switched off in the Space"
-      },
+      "reasons": {},
       "resource": {
         "id": "project",
         "type": "projects.project"
@@ -4781,9 +4745,7 @@
       "permission": "projects.write",
       "plugin": "@madar/pages",
       "public": false,
-      "reasons": {
-        "spaces.feature_off": "This feature is switched off in the Space"
-      },
+      "reasons": {},
       "resource": {
         "id": "project",
         "type": "projects.project"
@@ -4822,9 +4784,7 @@
       "permission": "projects.read",
       "plugin": "@madar/pages",
       "public": false,
-      "reasons": {
-        "spaces.feature_off": "This feature is switched off in the Space"
-      },
+      "reasons": {},
       "resource": {
         "id": "project",
         "type": "projects.project"
@@ -4937,9 +4897,7 @@
       "permission": "projects.write",
       "plugin": "@madar/pages",
       "public": false,
-      "reasons": {
-        "spaces.feature_off": "This feature is switched off in the Space"
-      },
+      "reasons": {},
       "resource": {
         "id": "project",
         "type": "projects.project"
@@ -5057,9 +5015,7 @@
       "permission": "projects.read",
       "plugin": "@madar/pages",
       "public": false,
-      "reasons": {
-        "spaces.feature_off": "This feature is switched off in the Space"
-      },
+      "reasons": {},
       "resource": {
         "id": "project",
         "type": "projects.project"
@@ -5178,9 +5134,7 @@
       "permission": "projects.write",
       "plugin": "@madar/pages",
       "public": false,
-      "reasons": {
-        "spaces.feature_off": "This feature is switched off in the Space"
-      },
+      "reasons": {},
       "resource": {
         "id": "project",
         "type": "projects.project"
@@ -5233,9 +5187,7 @@
       "permission": "projects.read",
       "plugin": "@madar/pages",
       "public": false,
-      "reasons": {
-        "spaces.feature_off": "This feature is switched off in the Space"
-      },
+      "reasons": {},
       "resource": {
         "id": "project",
         "type": "projects.project"
@@ -5373,9 +5325,7 @@
       "permission": "projects.write",
       "plugin": "@madar/pages",
       "public": false,
-      "reasons": {
-        "spaces.feature_off": "This feature is switched off in the Space"
-      },
+      "reasons": {},
       "resource": {
         "id": "project",
         "type": "projects.project"
@@ -5447,9 +5397,7 @@
       "permission": "projects.read",
       "plugin": "@madar/pages",
       "public": false,
-      "reasons": {
-        "spaces.feature_off": "This feature is switched off in the Space"
-      },
+      "reasons": {},
       "resource": {
         "id": "project",
         "type": "projects.project"
@@ -5527,9 +5475,7 @@
       "permission": "projects.write",
       "plugin": "@madar/pages",
       "public": false,
-      "reasons": {
-        "spaces.feature_off": "This feature is switched off in the Space"
-      },
+      "reasons": {},
       "resource": {
         "id": "project",
         "type": "projects.project"
@@ -5607,9 +5553,7 @@
       "permission": "projects.read",
       "plugin": "@madar/pages",
       "public": false,
-      "reasons": {
-        "spaces.feature_off": "This feature is switched off in the Space"
-      },
+      "reasons": {},
       "resource": {
         "id": "project",
         "type": "projects.project"
@@ -10913,6 +10857,41 @@
       "resource": null,
       "rules": []
     },
+    "spaces.check": {
+      "allowed": true,
+      "description": "Whether an Operation may be used in a Space you are in: refused when it belongs to something switched off there",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "operation": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "space": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "space",
+          "operation"
+        ],
+        "type": "object"
+      },
+      "kind": "query",
+      "output": {
+        "type": "object"
+      },
+      "permission": null,
+      "plugin": "@madar/spaces",
+      "public": false,
+      "reasons": {
+        "spaces.feature_off": "This feature is switched off in the Space"
+      },
+      "resource": null,
+      "rules": []
+    },
     "spaces.create": {
       "allowed": true,
       "description": "Start a Space; you become its admin",
@@ -10967,7 +10946,7 @@
       "reasons": {
         "spaces.last_admin": "A Space keeps at least one admin; make someone else an admin first",
         "spaces.no_such_person": "Nobody signs in under that username",
-        "spaces.not_empty": "It still holds projects. Move them elsewhere, or delete the Space together with them",
+        "spaces.not_empty": "It still holds something. Move that elsewhere, or delete the Space together with it",
         "spaces.too_many": "You have reached the number of Spaces one person may create"
       },
       "resource": null,
@@ -10975,7 +10954,7 @@
     },
     "spaces.delete": {
       "allowed": true,
-      "description": "Delete a Space. While it holds projects the call is refused and says how many; with `cascade` it deletes them and everything in them too.",
+      "description": "Delete a Space. While it holds anything the call is refused and says how much; with `cascade` that is deleted too.",
       "effects": null,
       "input": {
         "additionalProperties": false,
@@ -11002,7 +10981,7 @@
       "reasons": {
         "spaces.last_admin": "A Space keeps at least one admin; make someone else an admin first",
         "spaces.no_such_person": "Nobody signs in under that username",
-        "spaces.not_empty": "It still holds projects. Move them elsewhere, or delete the Space together with them",
+        "spaces.not_empty": "It still holds something. Move that elsewhere, or delete the Space together with it",
         "spaces.too_many": "You have reached the number of Spaces one person may create"
       },
       "resource": {
@@ -11098,7 +11077,7 @@
       "reasons": {
         "spaces.last_admin": "A Space keeps at least one admin; make someone else an admin first",
         "spaces.no_such_person": "Nobody signs in under that username",
-        "spaces.not_empty": "It still holds projects. Move them elsewhere, or delete the Space together with them",
+        "spaces.not_empty": "It still holds something. Move that elsewhere, or delete the Space together with it",
         "spaces.too_many": "You have reached the number of Spaces one person may create"
       },
       "resource": {
@@ -11348,7 +11327,7 @@
       "reasons": {
         "spaces.last_admin": "A Space keeps at least one admin; make someone else an admin first",
         "spaces.no_such_person": "Nobody signs in under that username",
-        "spaces.not_empty": "It still holds projects. Move them elsewhere, or delete the Space together with them",
+        "spaces.not_empty": "It still holds something. Move that elsewhere, or delete the Space together with it",
         "spaces.too_many": "You have reached the number of Spaces one person may create"
       },
       "resource": {
@@ -11403,7 +11382,7 @@
       "reasons": {
         "spaces.last_admin": "A Space keeps at least one admin; make someone else an admin first",
         "spaces.no_such_person": "Nobody signs in under that username",
-        "spaces.not_empty": "It still holds projects. Move them elsewhere, or delete the Space together with them",
+        "spaces.not_empty": "It still holds something. Move that elsewhere, or delete the Space together with it",
         "spaces.too_many": "You have reached the number of Spaces one person may create"
       },
       "resource": {
@@ -11442,7 +11421,7 @@
       "reasons": {
         "spaces.last_admin": "A Space keeps at least one admin; make someone else an admin first",
         "spaces.no_such_person": "Nobody signs in under that username",
-        "spaces.not_empty": "It still holds projects. Move them elsewhere, or delete the Space together with them",
+        "spaces.not_empty": "It still holds something. Move that elsewhere, or delete the Space together with it",
         "spaces.too_many": "You have reached the number of Spaces one person may create"
       },
       "resource": {
@@ -11658,7 +11637,6 @@
       "plugin": "@madar/tasks",
       "public": false,
       "reasons": {
-        "spaces.feature_off": "This feature is switched off in the Space",
         "tasks.assignee_not_member": "Only members can be assigned",
         "tasks.bad_parent": "A subtask needs a top-level task of the same project as its parent",
         "tasks.bad_status": "That column does not exist",
@@ -12088,9 +12066,7 @@
       "permission": "projects.read",
       "plugin": "@madar/tasks",
       "public": false,
-      "reasons": {
-        "spaces.feature_off": "This feature is switched off in the Space"
-      },
+      "reasons": {},
       "resource": {
         "id": "project",
         "type": "projects.project"
@@ -12145,9 +12121,7 @@
       "permission": "projects.write",
       "plugin": "@madar/tasks",
       "public": false,
-      "reasons": {
-        "spaces.feature_off": "This feature is switched off in the Space"
-      },
+      "reasons": {},
       "resource": {
         "id": "project",
         "type": "projects.project"
@@ -12203,9 +12177,7 @@
       "permission": "projects.read",
       "plugin": "@madar/tasks",
       "public": false,
-      "reasons": {
-        "spaces.feature_off": "This feature is switched off in the Space"
-      },
+      "reasons": {},
       "resource": {
         "id": "project",
         "type": "projects.project"
@@ -12239,9 +12211,7 @@
       "permission": "projects.write",
       "plugin": "@madar/tasks",
       "public": false,
-      "reasons": {
-        "spaces.feature_off": "This feature is switched off in the Space"
-      },
+      "reasons": {},
       "resource": {
         "id": "project",
         "type": "projects.project"
@@ -12425,9 +12395,7 @@
       "permission": "projects.read",
       "plugin": "@madar/tasks",
       "public": false,
-      "reasons": {
-        "spaces.feature_off": "This feature is switched off in the Space"
-      },
+      "reasons": {},
       "resource": {
         "id": "project",
         "type": "projects.project"
@@ -12581,7 +12549,6 @@
       "plugin": "@madar/tasks",
       "public": false,
       "reasons": {
-        "spaces.feature_off": "This feature is switched off in the Space",
         "tasks.archived": "An archived task can only be restored",
         "tasks.bad_status": "That column does not exist",
         "tasks.unknown_attribute": "That attribute is not defined in this project"
@@ -12955,9 +12922,7 @@
       "permission": "projects.read",
       "plugin": "@madar/tasks",
       "public": false,
-      "reasons": {
-        "spaces.feature_off": "This feature is switched off in the Space"
-      },
+      "reasons": {},
       "resource": {
         "id": "project",
         "type": "projects.project"
@@ -12991,9 +12956,7 @@
       "permission": "projects.write",
       "plugin": "@madar/tasks",
       "public": false,
-      "reasons": {
-        "spaces.feature_off": "This feature is switched off in the Space"
-      },
+      "reasons": {},
       "resource": {
         "id": "project",
         "type": "projects.project"
@@ -13084,9 +13047,7 @@
       "permission": "projects.read",
       "plugin": "@madar/tasks",
       "public": false,
-      "reasons": {
-        "spaces.feature_off": "This feature is switched off in the Space"
-      },
+      "reasons": {},
       "resource": {
         "id": "project",
         "type": "projects.project"
@@ -13304,7 +13265,6 @@
       "plugin": "@madar/tasks",
       "public": false,
       "reasons": {
-        "spaces.feature_off": "This feature is switched off in the Space",
         "tasks.archived": "An archived task can only be restored",
         "tasks.assignee_not_member": "Only members can be assigned",
         "tasks.bad_status": "That column does not exist",
@@ -13375,9 +13335,7 @@
       "permission": "projects.read",
       "plugin": "@madar/timeline",
       "public": false,
-      "reasons": {
-        "spaces.feature_off": "This feature is switched off in the Space"
-      },
+      "reasons": {},
       "resource": {
         "id": "project",
         "type": "projects.project"

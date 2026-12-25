@@ -215,16 +215,16 @@ fn only_a_plugin_that_declares_the_file_store_reaches_it() {
 
 // ---- a guard that is gone --------------------------------------------------------------------------
 
-/// Spaces as a later version might come: it guards the history and has lost its guard on everything else.
-struct LesserSpaces;
-impl Plugin for LesserSpaces {
+/// Projects as a later version might come: they guard the history and have lost their guard on everything else.
+struct LesserProjects;
+impl Plugin for LesserProjects {
     fn manifest(&self) -> Manifest {
-        let mut m = spaces::Spaces.manifest();
-        m.hooks.retain(|h| h.on == "audit.*");
+        let mut m = projects::Projects.manifest();
+        m.hooks[0].on = "audit.*".into();
         m
     }
     fn bind(&self, b: &mut Bindings) {
-        spaces::Spaces.bind(b)
+        projects::Projects.bind(b)
     }
 }
 
@@ -238,9 +238,9 @@ fn work_a_space_can_switch_off_stops_when_its_guard_is_gone_even_with_an_older_c
         let mut d = distribution_with(p, test_ports());
         if !guarded {
             d.profile.protections.clear();
-            d.profile.grants.get_mut("@madar/spaces").unwrap().retain(|g| !g.starts_with("hook:") || g.contains(":audit."));
-            d.catalog.0.retain(|x| x.manifest().id != "@madar/spaces");
-            d.catalog.0.push(Arc::new(LesserSpaces));
+            d.profile.grants.get_mut("@madar/projects").unwrap().retain(|g| !g.starts_with("hook:") || g.contains(":audit."));
+            d.catalog.0.retain(|x| x.manifest().id != "@madar/projects");
+            d.catalog.0.push(Arc::new(LesserProjects));
         }
         Core::start(&d).unwrap_or_else(|e| panic!("{e:#?}"))
     };
