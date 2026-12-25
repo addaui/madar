@@ -30,6 +30,20 @@ async function open(who: { id?: string; subdomain?: string }, page: string | nul
 const pinKey = (id: string) => "madar-share-pin:" + id;
 const readPin = (id: string) => { try { return sessionStorage.getItem(pinKey(id)); } catch { return null; } };
 const keepPin = (id: string, pin: string) => { try { sessionStorage.setItem(pinKey(id), pin); } catch { /* a browser without storage asks again */ } };
+const forgetPin = (id: string) => { try { sessionStorage.removeItem(pinKey(id)); } catch { /* nothing was kept */ } };
+
+/** The PIN is asked with once. What is kept after that is the pass it was answered with: the PIN stays out of addresses, and a reader who is in
+ * is not held up when someone else's guesses make the link wait. A wrong one is not kept, so it is not tried again on a reload. */
+async function openKept(who: { id?: string; subdomain?: string }, page: string | null, key: string, typed: string | null): Promise<Opened> {
+  try {
+    const got = await open(who, page, readPin(key) ?? typed);
+    if (got.share.pass) keepPin(key, got.share.pass);
+    return got;
+  } catch (e) {
+    if (reasonOf(e) === "shares.bad_pin") forgetPin(key);
+    throw e;
+  }
+}
 
 /** The page a reader link names, from `?page=` (kept in the address so a page can be sent on). */
 const pageParam = () => new URLSearchParams(location.search).get("page");
@@ -57,14 +71,18 @@ function ReaderInner({ share, subdomain }: { share?: string; subdomain?: string 
     setPage(id);
     scrollTo(0, 0);
   };
-  const q = useQuery({ queryKey: ["share", key, page, pin], queryFn: () => open(share ? { id: share } : { subdomain }, page, pin), retry: false, staleTime: 30_000 });
+  // coming back to the window asks again only after an answer: asking again after a refusal would spend tries
+  const again = (query: { state: { status: string } }) => query.state.status !== "error";
+  const q = useQuery({ queryKey: ["share", key, page, pin], queryFn: () => openKept(share ? { id: share } : { subdomain }, page, key, pin), retry: false, staleTime: 30_000, refetchOnWindowFocus: again, refetchOnReconnect: again });
   const err = q.error as (NuahError & { category?: string }) | null;
   const reason = err ? reasonOf(err) : null;
 
   if (q.isPending) return <p className="p-8 text-muted-foreground">…</p>;
-  if (reason === "shares.pin_required" || reason === "shares.bad_pin") {
-    return <Gate title={t("readerPinTitle")} note={reason === "shares.bad_pin" ? t("readerPinWrong") : t("readerPinHint")}>
-      <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); const v = String(new FormData(e.currentTarget).get("pin") ?? "").trim(); if (v) { keepPin(key, v); setPin(v); } }}>
+  if (reason === "shares.pin_required" || reason === "shares.bad_pin" || reason === "shares.too_many_tries") {
+    const wait = Math.max(1, Math.ceil(Number(err?.params?.retry_after ?? 0) / 60));
+    const note = reason === "shares.too_many_tries" ? t("readerPinWait", { n: wait }) : reason === "shares.bad_pin" ? t("readerPinWrong") : t("readerPinHint");
+    return <Gate title={t("readerPinTitle")} note={note}>
+      <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); const v = String(new FormData(e.currentTarget).get("pin") ?? "").trim(); if (v) { keepPin(key, v); if (v === pin) void q.refetch(); else setPin(v); } }}>
         <TextField name="pin" type="password" label={t("readerPin")} isRequired autoFocus />
         <Button kind="primary" type="submit">{t("readerOpenIt")}</Button>
       </form>
@@ -73,7 +91,7 @@ function ReaderInner({ share, subdomain }: { share?: string; subdomain?: string 
   if (err && (err.category === "unauthenticated" || reason === "shares.sign_in")) return <SignInGate onDone={() => void qc.invalidateQueries({ queryKey: ["share"] })} />;
   if (reason === "shares.not_for_you") return <Gate title={t("readerNotForYou")} note={t("readerNotForYouHint")} />;
   if (err || !q.data) return <Gate title={t("readerUnavailable")} note={t("readerUnavailableHint")} />;
-  return <Shown data={q.data} shareId={q.data.share.id} pin={pin} page={page} go={go} />;
+  return <Shown data={q.data} shareId={q.data.share.id} pin={q.data.share.pass ?? pin} page={page} go={go} />;
 }
 
 function Gate({ title, note, children }: { title: string; note?: string; children?: React.ReactNode }) {

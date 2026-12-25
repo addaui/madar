@@ -44,7 +44,8 @@ fn ours(item: &'static str) -> impl Fn(Error) -> Error {
             "too_big" => ("too_big", "A share holds at most 2,000 pages"),
             same => (same, e.message.as_str()),
         };
-        Error::reason(e.category, &format!("shares.{reason}"), message)
+        // the seconds to wait come along
+        Error::reason(e.category, &format!("shares.{reason}"), message).with_params(e.params.clone())
     }
 }
 
@@ -106,7 +107,11 @@ fn open(tx: &mut Tx, i: &Value, op: &str) -> Result<Value> {
     let family = page["settings"]["font"].as_str().map(|f| match f { "serif" => "fraunces", "mono" => "jetbrains-mono", other => other }.to_string());
     let fonts = family.and_then(|f| tx.import("fonts", "fonts.families", json!({"ids": [f]})).ok()).map(|o| o["families"].clone()).unwrap_or_else(|| json!([]));
     let l = &got["link"];
-    Ok(json!({"share": {"id": l["id"], "kind": kind, "title": l["title"], "audience": l["audience"], "mode": l["mode"]}, "tree": tree, "page": page, "elements": elements_of(tx), "fonts": fonts}))
+    let mut share = json!({"id": l["id"], "kind": kind, "title": l["title"], "audience": l["audience"], "mode": l["mode"]});
+    if let Some(pass) = l.get("pass") {
+        share["pass"] = pass.clone();
+    }
+    Ok(json!({"share": share, "tree": tree, "page": page, "elements": elements_of(tx), "fonts": fonts}))
 }
 
 /// What the editor needs to draw a shared page's elements (a reader has no sign-in to ask for them with): the kinds and Runners.
@@ -177,7 +182,7 @@ impl Plugin for Shares {
         let audience = json!({"enum": AUDIENCES});
         let mode = json!({"enum": ["pinned", "live"]});
         let people = json!({"type":"array","maxItems":50,"items":{"type":"string","minLength":1,"maxLength":200},"description":"The usernames people sign in with"});
-        let pin = json!({"type":"string","minLength":8,"maxLength":64});
+        let pin = json!({"type":"string","minLength":8,"maxLength":64,"x-secret":true});
         let id = json!({"type":"object","required":["id"],"properties":{"id":{"type":"string"}},"additionalProperties":false});
         let reasons = json!({
             "shares.no_accounts": "This instance has no accounts to sign in to; use a PIN instead",
@@ -189,11 +194,11 @@ impl Plugin for Shares {
             "shares.too_big": "A share holds at most 2,000 pages"
         });
         let read_reasons = json!({
-            "shares.pin_required": "This needs a PIN", "shares.bad_pin": "That PIN is not right",
+            "shares.pin_required": "This needs a PIN", "shares.bad_pin": "That PIN is not right", "shares.too_many_tries": "Too many wrong tries on this link; `retry_after` says how many seconds to wait",
             "shares.sign_in": "Sign in to read this", "shares.too_big": "A share holds at most 2,000 pages", "shares.not_for_you": "This was not shared with you"
         });
-        let open_in = json!({"type":"object","properties":{"id":{"type":"string"},"subdomain":{"type":"string","maxLength":40},"page":{"type":"string"},"pin":{"type":"string","maxLength":64}},"additionalProperties":false});
-        let file_in = json!({"type":"object","required":["file"],"properties":{"id":{"type":"string"},"subdomain":{"type":"string","maxLength":40},"file":{"type":"string"},"pin":{"type":"string","maxLength":64}},"additionalProperties":false});
+        let open_in = json!({"type":"object","properties":{"id":{"type":"string"},"subdomain":{"type":"string","maxLength":40},"page":{"type":"string"},"pin":{"type":"string","maxLength":64,"x-secret":true}},"additionalProperties":false});
+        let file_in = json!({"type":"object","required":["file"],"properties":{"id":{"type":"string"},"subdomain":{"type":"string","maxLength":40},"file":{"type":"string"},"pin":{"type":"string","maxLength":64,"x-secret":true}},"additionalProperties":false});
         let mut calls: Vec<String> = SHARING.iter().map(|op| format!("call:@nuah/sharing:sharing.{op}")).collect();
         calls.extend(["emit", "call:@madar/pages:knowledge.get", "call:@madar/pages:pages.get"].map(String::from));
         manifest(json!({

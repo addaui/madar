@@ -1,5 +1,5 @@
 {
-  "contract": "fc253d45d992d293",
+  "contract": "96c74a5303cf9990",
   "operations": {
     "actions.check": {
       "allowed": true,
@@ -9543,7 +9543,8 @@
           "pin": {
             "maxLength": 64,
             "minLength": 8,
-            "type": "string"
+            "type": "string",
+            "x-secret": true
           },
           "project": {
             "type": "string"
@@ -9608,7 +9609,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-secret": true
           },
           "project": {
             "type": [
@@ -9696,7 +9698,8 @@
           "pin": {
             "maxLength": 64,
             "minLength": 8,
-            "type": "string"
+            "type": "string",
+            "x-secret": true
           },
           "space": {
             "type": "string"
@@ -9766,7 +9769,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-secret": true
           },
           "project": {
             "type": [
@@ -9835,7 +9839,8 @@
           },
           "pin": {
             "maxLength": 64,
-            "type": "string"
+            "type": "string",
+            "x-secret": true
           },
           "subdomain": {
             "maxLength": 40,
@@ -9878,7 +9883,8 @@
         "shares.not_for_you": "This was not shared with you",
         "shares.pin_required": "This needs a PIN",
         "shares.sign_in": "Sign in to read this",
-        "shares.too_big": "A share holds at most 2,000 pages"
+        "shares.too_big": "A share holds at most 2,000 pages",
+        "shares.too_many_tries": "Too many wrong tries on this link; `retry_after` says how many seconds to wait"
       },
       "resource": null,
       "rules": []
@@ -9898,7 +9904,8 @@
           },
           "pin": {
             "maxLength": 64,
-            "type": "string"
+            "type": "string",
+            "x-secret": true
           },
           "subdomain": {
             "maxLength": 40,
@@ -9941,7 +9948,8 @@
         "shares.not_for_you": "This was not shared with you",
         "shares.pin_required": "This needs a PIN",
         "shares.sign_in": "Sign in to read this",
-        "shares.too_big": "A share holds at most 2,000 pages"
+        "shares.too_big": "A share holds at most 2,000 pages",
+        "shares.too_many_tries": "Too many wrong tries on this link; `retry_after` says how many seconds to wait"
       },
       "resource": null,
       "rules": []
@@ -10019,7 +10027,8 @@
                   "type": [
                     "string",
                     "null"
-                  ]
+                  ],
+                  "x-secret": true
                 },
                 "project": {
                   "type": [
@@ -10119,7 +10128,8 @@
           },
           "pin": {
             "maxLength": 64,
-            "type": "string"
+            "type": "string",
+            "x-secret": true
           },
           "subdomain": {
             "maxLength": 40,
@@ -10185,6 +10195,10 @@
               },
               "mode": {
                 "type": "string"
+              },
+              "pass": {
+                "type": "string",
+                "x-secret": true
               },
               "title": {
                 "type": "string"
@@ -10259,7 +10273,8 @@
         "shares.not_for_you": "This was not shared with you",
         "shares.pin_required": "This needs a PIN",
         "shares.sign_in": "Sign in to read this",
-        "shares.too_big": "A share holds at most 2,000 pages"
+        "shares.too_big": "A share holds at most 2,000 pages",
+        "shares.too_many_tries": "Too many wrong tries on this link; `retry_after` says how many seconds to wait"
       },
       "resource": null,
       "rules": []
@@ -10279,7 +10294,8 @@
           },
           "pin": {
             "maxLength": 64,
-            "type": "string"
+            "type": "string",
+            "x-secret": true
           },
           "subdomain": {
             "maxLength": 40,
@@ -10345,6 +10361,10 @@
               },
               "mode": {
                 "type": "string"
+              },
+              "pass": {
+                "type": "string",
+                "x-secret": true
               },
               "title": {
                 "type": "string"
@@ -10419,7 +10439,8 @@
         "shares.not_for_you": "This was not shared with you",
         "shares.pin_required": "This needs a PIN",
         "shares.sign_in": "Sign in to read this",
-        "shares.too_big": "A share holds at most 2,000 pages"
+        "shares.too_big": "A share holds at most 2,000 pages",
+        "shares.too_many_tries": "Too many wrong tries on this link; `retry_after` says how many seconds to wait"
       },
       "resource": null,
       "rules": []
@@ -10543,7 +10564,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-secret": true
           },
           "project": {
             "type": [
@@ -10752,7 +10774,8 @@
                 "type": [
                   "string",
                   "null"
-                ]
+                ],
+                "x-secret": true
               },
               "project": {
                 "type": [
@@ -10900,7 +10923,8 @@
           "pin": {
             "maxLength": 64,
             "minLength": 8,
-            "type": "string"
+            "type": "string",
+            "x-secret": true
           },
           "subdomain": {
             "maxLength": 40,
@@ -10966,7 +10990,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-secret": true
           },
           "project": {
             "type": [
@@ -11287,6 +11312,7 @@
             "type": "string"
           },
           "pin": {
+            "description": "The PIN, or the `pass` an earlier opening answered with",
             "maxLength": 64,
             "type": "string",
             "x-secret": true
@@ -11329,7 +11355,8 @@
         "sharing.not_for_you": "This was not shared with you",
         "sharing.pin_required": "This needs a PIN",
         "sharing.sign_in": "Sign in to read this",
-        "sharing.too_big": "A link shows at most 2,000 parts"
+        "sharing.too_big": "A link shows at most 2,000 parts",
+        "sharing.too_many_tries": "Too many wrong tries on this link; `retry_after` says how many seconds to wait"
       },
       "resource": null,
       "rules": []
@@ -11373,6 +11400,7 @@
             "type": "string"
           },
           "pin": {
+            "description": "The PIN, or the `pass` an earlier opening answered with",
             "maxLength": 64,
             "type": "string",
             "x-secret": true
@@ -11415,7 +11443,8 @@
         "sharing.not_for_you": "This was not shared with you",
         "sharing.pin_required": "This needs a PIN",
         "sharing.sign_in": "Sign in to read this",
-        "sharing.too_big": "A link shows at most 2,000 parts"
+        "sharing.too_big": "A link shows at most 2,000 parts",
+        "sharing.too_many_tries": "Too many wrong tries on this link; `retry_after` says how many seconds to wait"
       },
       "resource": null,
       "rules": []
@@ -11872,6 +11901,7 @@
             "type": "string"
           },
           "pin": {
+            "description": "The PIN, or the `pass` an earlier opening answered with",
             "maxLength": 64,
             "type": "string",
             "x-secret": true
@@ -11883,6 +11913,13 @@
       "output": {
         "properties": {
           "link": {
+            "properties": {
+              "pass": {
+                "description": "For a reader let in by a PIN: ask with it in place of the PIN",
+                "type": "string",
+                "x-secret": true
+              }
+            },
             "required": [
               "id",
               "type",
@@ -11960,7 +11997,8 @@
         "sharing.not_for_you": "This was not shared with you",
         "sharing.pin_required": "This needs a PIN",
         "sharing.sign_in": "Sign in to read this",
-        "sharing.too_big": "A link shows at most 2,000 parts"
+        "sharing.too_big": "A link shows at most 2,000 parts",
+        "sharing.too_many_tries": "Too many wrong tries on this link; `retry_after` says how many seconds to wait"
       },
       "resource": null,
       "rules": []
@@ -11988,6 +12026,7 @@
             "type": "string"
           },
           "pin": {
+            "description": "The PIN, or the `pass` an earlier opening answered with",
             "maxLength": 64,
             "type": "string",
             "x-secret": true
@@ -11999,6 +12038,13 @@
       "output": {
         "properties": {
           "link": {
+            "properties": {
+              "pass": {
+                "description": "For a reader let in by a PIN: ask with it in place of the PIN",
+                "type": "string",
+                "x-secret": true
+              }
+            },
             "required": [
               "id",
               "type",
@@ -12076,7 +12122,8 @@
         "sharing.not_for_you": "This was not shared with you",
         "sharing.pin_required": "This needs a PIN",
         "sharing.sign_in": "Sign in to read this",
-        "sharing.too_big": "A link shows at most 2,000 parts"
+        "sharing.too_big": "A link shows at most 2,000 parts",
+        "sharing.too_many_tries": "Too many wrong tries on this link; `retry_after` says how many seconds to wait"
       },
       "resource": null,
       "rules": []

@@ -235,7 +235,7 @@ pub fn share() -> Value {
         &["id", "kind", "title", "audience", "mode", "release", "include_children", "people"],
         json!({
             "id": s(), "kind": s(), "title": s(), "audience": s(), "mode": s(), "release": int(), "include_children": boolean(), "page": nullable(STR), "project": nullable(STR),
-            "space": nullable(STR), "subdomain": nullable(STR), "created_at": int(), "created_by": s(), "pin": nullable(STR),
+            "space": nullable(STR), "subdomain": nullable(STR), "created_at": int(), "created_by": s(), "pin": {"type": ["string", "null"], "x-secret": true},
             "people": list(obj(&["subject"], json!({"subject": s(), "display": nullable(STR)}))),
         }),
     )
@@ -265,7 +265,7 @@ pub fn share_opened() -> Value {
     obj(
         &["share", "tree"],
         json!({
-            "share": obj(&["id", "kind", "title", "audience", "mode"], json!({"id": s(), "kind": s(), "title": s(), "audience": s(), "mode": s()})),
+            "share": obj(&["id", "kind", "title", "audience", "mode"], json!({"id": s(), "kind": s(), "title": s(), "audience": s(), "mode": s(), "pass": {"type": "string", "x-secret": true}})),
             "tree": list(obj(&["id", "title"], json!({"id": s(), "parent": nullable(STR), "title": s(), "icon": nullable(STR), "position": num(), "folder": boolean(), "group": int(), "group_name": nullable(STR)}))),
             "elements": {"type": "object", "description": "The element kinds and Runners the editor needs to draw the page (editor.elements; a reader is not signed in to ask)"},
             "fonts": {"type": "array"},

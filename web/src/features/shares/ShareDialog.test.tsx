@@ -42,7 +42,7 @@ describe("the Share window", () => {
 
   it("cannot show a PIN again; a new one is shown once, when it is made", async () => {
     show();
-    expect(await screen.findByText(/The PIN is not shown again/)).toBeTruthy();
+    expect(await screen.findByText("The PIN can't be shown. Make a new one if you forgot it.")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "New PIN" }));
     await waitFor(() => expect(calls.some((c) => c.op === "shares.update")).toBe(true));
     const sent = calls.find((c) => c.op === "shares.update")!.input as { id: string; audience: string; pin: string };

@@ -75,7 +75,8 @@ fn every_link_of_0_6_0_opens_the_same_thing_for_the_same_people_and_moves_once()
     let asks = [json!({"id": pinned}), json!({"id": pinned, "page": kid}), json!({"id": live}), json!({"id": secret}), json!({"id": secret, "pin": "wrong-pin"}), json!({"id": secret, "pin": "made-up-pin"}),
         json!({"subdomain": "office"}), json!({"subdomain": "office", "page": kid}), json!({"id": "none"})];
     let seen = |w: &World| -> Vec<Value> {
-        let said = |r: Result<Value>| r.unwrap_or_else(|e| json!([format!("{:?}", e.category), e.reason, e.message]));
+        // a pass comes from the stored hash, which the move makes anew
+        let said = |r: Result<Value>| r.map(|mut v| { if let Some(s) = v["share"].as_object_mut() { s.remove("pass"); } v }).unwrap_or_else(|e| json!([format!("{:?}", e.category), e.reason, e.message]));
         let mut all: Vec<Value> = asks.iter().map(|a| said(w.public("shares.open", a.clone()))).collect();
         for f in [&one, &two] {
             all.extend([&pinned, &live].map(|s| said(w.public("shares.file", json!({"id": s, "file": f})))));
@@ -98,6 +99,7 @@ fn every_link_of_0_6_0_opens_the_same_thing_for_the_same_people_and_moves_once()
     let s = Store::open(&path);
     assert_eq!((s.live("shares.shares").count(), s.live("shares.releases").count(), s.live("sharing.links").count()), (4, 4, 0));
     assert!(s.live("shares.shares").any(|(_, r)| r.body["pin"] == "made-up-pin") && !held.is_empty());
+    assert!(in_the_files(&path, "made-up-pin"));
 
     for start in ["first", "second"] {
         let w = World::plain(&path, &[]);
@@ -115,7 +117,13 @@ fn every_link_of_0_6_0_opens_the_same_thing_for_the_same_people_and_moves_once()
         assert!(!s.docs.values().any(|r| r.body.to_string().contains("made-up-pin")), "{start}: no PIN can be read in the file any more");
         services.stop();
         drop(w);
+        assert!(!in_the_files(&path, "made-up-pin"), "{start}: the PIN is still in the database file");
     }
+}
+
+/// Also what the rows of before leave behind: freed pages and the write-ahead log.
+fn in_the_files(path: &str, word: &str) -> bool {
+    ["", "-wal", "-shm"].iter().any(|end| std::fs::read(format!("{path}{end}")).is_ok_and(|b| b.windows(word.len()).any(|w| w == word.as_bytes())))
 }
 
 /// The rule: a link shows nothing its maker may not read now. It comes back with the right, and the maker can always end it.
@@ -207,4 +215,32 @@ fn what_an_operator_decided_about_sharing_holds_for_the_plugin_that_does_it_now(
     assert_eq!(p.permissions.get("sharing.import"), Some(&vec![format!("plugin:{}", grants::SHARES_MOVE)]));
     let wrong: Vec<String> = Core::check_for_setup(&Distribution { name: "madar".into(), catalog: full_catalog(), profile: p }).into_iter().map(|x| x.message).collect();
     assert!(wrong.is_empty(), "{wrong:?}");
+}
+
+/// Madar's own operations have the PIN in their answers too, and an answer is kept a day for a retry.
+#[test]
+fn a_pin_told_by_madar_is_in_no_retry_record_or_file() {
+    let path = folder().join("madar.db").display().to_string();
+    let w = World::plain(&path, &[]);
+    let al = who("alice");
+    let diary = id(&w.ok(&al, "pages.create", json!({"title": "Diary"})));
+    let call = |op: &str, i: Value, key: &str| w.core.call_as(&al, op, i, Some(key)).unwrap();
+    let make = || call("shares.create_page", json!({"page": diary, "audience": "pin", "pin": "seen-nowhere-77"}), "k1");
+    let l = make().output;
+    assert_eq!(l["pin"], "seen-nowhere-77");
+    let again = make();
+    assert!(again.replayed && again.output["pin"].is_null() && again.left_out == ["pin"], "{again:?}");
+    let change = || call("shares.update", json!({"id": l["id"], "audience": "pin", "pin": "fresh-nowhere-88"}), "k2");
+    assert_eq!(change().output["pin"], "fresh-nowhere-88");
+    assert!(change().output["pin"].is_null());
+    let seen = w.public("shares.open", json!({"id": l["id"], "pin": "fresh-nowhere-88"})).unwrap();
+    assert!(!seen.to_string().contains("fresh-nowhere-88"));
+    for (op, i) in [("shares.list", json!({"page": diary})), ("shares.releases", json!({"id": l["id"]}))] {
+        assert!(!w.ok(&al, op, i).to_string().contains("nowhere"), "{op}");
+    }
+    w.settle();
+    drop(w);
+    for pin in ["seen-nowhere-77", "fresh-nowhere-88"] {
+        assert!(!in_the_files(&path, pin), "{pin} can be read in the database file");
+    }
 }
