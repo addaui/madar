@@ -18,6 +18,8 @@ ready() {
     if [[ $set_up == yes ]]; then get readyz | grep -q '"ready":true' && return 0
     else docker compose exec -T "$name" "$name" healthcheck </dev/null 2>/dev/null && return 0; fi
     ! refused || return 2
+    # it keeps falling over: no need to wait longer
+    [[ $(docker inspect "$(docker compose ps -aq "$name")" --format "{{.RestartCount}}") -lt 5 ]] || return 1
     sleep 1
   done
   return 1
@@ -26,7 +28,7 @@ ready() {
 mkdir -p data copies
 set_up=no
 if root 'test -e data/nuah.json'; then set_up=yes
-elif [[ -n $(ls -A data) ]]; then echo "data/ holds something, but no nuah.json: nothing was done" >&2; exit 1
+elif root '[ -n "$(ls -A data)" ]'; then echo "data/ holds something, but no nuah.json: nothing was done" >&2; exit 1
 else root 'chown 10001 data'; fi
 if [[ $set_up == yes && -z ${PG_CONTAINER:-} ]] && root 'grep -q "@nuah/db-postgres" data/nuah.json'; then
   echo "the database is PostgreSQL: put PG_CONTAINER and PG_DB in deploy.env, so that it can be saved first. Nothing was done" >&2; exit 1
@@ -71,7 +73,12 @@ state=0; ready || state=$?
 if [[ $state == 2 ]]; then
   # the same version number with other content: Nuah starts it only when the operator says so, and deploying it is saying so
   docker compose stop "$name" >/dev/null 2>&1 </dev/null
-  docker compose run --rm -T "$name" apply --accept-release --yes </dev/null >"$copy/accepted.json"
+  # (where stored data is at risk it first wants a backup that was tried out)
+  one() { docker compose run --rm -T "$name" "$@" </dev/null >>"$copy/accepted.log" 2>&1; }
+  one apply --accept-release --yes || {
+    one backup /data/deploy.backup && one rehearse /data/deploy.backup && one apply --accept-release --yes || { tail -n 12 "$copy/accepted.log" >&2; false; }
+    root 'rm -f data/deploy.backup'
+  }
   docker compose up -d --force-recreate "$name" </dev/null 2>&1 | tail -1
   state=0; ready || state=$?
 fi
