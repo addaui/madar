@@ -62,6 +62,8 @@ With SQLite, the first start that upgrades the data saves a copy of the database
 
 With PostgreSQL **no copy is saved**. Make your own dump before you update.
 
+0.7.0 keeps the PIN of a link only so that it can be checked. The links and their PINs go on working, but nobody can look a PIN up any more. Write down the ones you still need before you update.
+
 A Madar set up before 0.6.0 keeps its own choice of plugins. For the console's map and its storage page, switch on Inspection and Storage in the console, under "Plugins and settings", and restart.
 
 ### Go back
@@ -133,7 +135,18 @@ If you updated from 0.5.0, your data was not changed, so **keep the database**. 
 
    If `nuah.json.before-upgrade` is older than the update, the update did not change the settings: copy `data/upgraded/nuah.json` instead.
 
-5. In `compose.yml`, replace `ghcr.io/addaui/madar:latest` by the image you wrote down (`ghcr.io/addaui/madar@sha256:...`), then `docker compose up -d`. Sign in and look at your projects before you delete `data/upgraded`.
+5. In `compose.yml`, replace `ghcr.io/addaui/madar:latest` by the image you wrote down (`ghcr.io/addaui/madar@sha256:...`), then let the earlier Madar run in place of the newer one. It asks for a backup that was tried out, and for your yes:
+
+   ```bash
+   docker compose run --rm madar backup /data/before-going-back.backup
+   docker compose run --rm madar rehearse /data/before-going-back.backup
+   docker compose run --rm madar apply --accept-release --yes
+   docker compose up -d
+   ```
+
+   The backup file holds what people wrote: keep it private. Sign in and look at your projects before you delete `data/upgraded`.
+
+The way from 0.7.0 back to 0.6.0 was tried with SQLite and made-up data. Madar before 0.4.0 does not have these three commands: there, `docker compose up -d` is enough.
 
 Back on 0.3.0, do not run `files.sweep`: it deletes pictures that older page versions and shared links still show.
 
