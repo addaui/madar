@@ -1,6 +1,6 @@
 # Copy this folder to the server and run: docker compose up -d
 # The first start has no nuah.json yet: it runs a setup page and prints a setup code in the log (docker compose logs).
-# A reverse proxy in front handles TLS and forwards to 127.0.0.1:3000.
+# A reverse proxy in front handles TLS and forwards to 127.0.0.1:3010.
 #
 # Sign-in is your choice. Accounts (the default) or none for the app: in the console (Admin), replace @nuah/auth-password by @nuah/auth-open and set the
 # admin password (make its hash with `docker compose run --rm madar hash-password`). Then nobody signs in to Madar: whoever reaches it is the Owner, and the
@@ -10,7 +10,7 @@ services:
     image: ghcr.io/addaui/madar:latest
     restart: unless-stopped
     ports:
-      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:3010:3000"
     volumes:
       - ./data:/data                        # nuah.json and the database
     environment:

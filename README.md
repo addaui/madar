@@ -25,7 +25,7 @@ docker compose up -d
 docker compose logs -f
 ```
 
-The first start has no `data/nuah.json`, so it runs a setup page on port 3000 and prints a setup code in the log. Open the page, type the code and answer the questions (name, storage, sign-in, features); the first administrator is created there. When you save, Madar starts on its own. Point the proxy at `127.0.0.1:3000`.
+The first start has no `data/nuah.json`, so it runs a setup page on port 3010 and prints a setup code in the log. Open the page, type the code and answer the questions (name, storage, sign-in, features); the first administrator is created there. When you save, Madar starts on its own. Point the proxy at `127.0.0.1:3010`.
 
 Everything it runs is in `data/nuah.json`: the plugins that are on, their settings and what they are allowed to do. Sign in, open `/faces/console/` and use "Plugins and settings" to change it; the change takes effect after a restart (a button there). A setting can read an environment variable instead of holding a value: `{"$env": "NAME"}`.
 
@@ -164,7 +164,8 @@ cargo run -p madar -- serve   # setup runs first; the Faces are looked for in ./
 - `crates/madar-cli`: the `madar-cli` command
 - `web`: the web app (React), built into `faces/madar/web-react` (`pnpm build` in `web/`, with nuah-plugins checked out beside this repository; CI does this before the image). The console and the setup page come from Nuah: copy its `faces/nuah` to `faces/nuah` for a run from source
 - `faces/elements`: the browser modules of Madar's element plugins (task, mention, picture, link card, comments), built into `crates/madar-plugins/browser/` (`pnpm build` in `faces/elements/`); the editor itself is `@nuah/editor` from nuah-plugins
-- `deploy`: compose file, and `written_since.py`, which lists what going back would lose
+- `scripts/deploy.sh`: builds a commit and runs it on your own server over SSH; `scripts/deploy.sh install` does so for every commit on `main`
+- `deploy`: compose file, `server/` for that script, and `written_since.py`, which lists what going back would lose
 
 ## License
 

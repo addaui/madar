@@ -1,0 +1,12 @@
+# Written by scripts/deploy.sh at every deploy; .env and data/ belong to this server. A reverse proxy in front handles TLS and forwards to 3010.
+services:
+  madar:
+    image: madar:@tag@
+    pull_policy: never
+    restart: unless-stopped
+    ports:
+      - "3010:3000"
+    volumes:
+      - ./data:/data
+    env_file: .env
+    stop_grace_period: 15s
