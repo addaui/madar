@@ -1,5 +1,5 @@
 {
-  "contract": "60f1587f34914b64",
+  "contract": "ca92dbf942f21853",
   "operations": {
     "access.may": {
       "allowed": true,
@@ -1264,7 +1264,9 @@
       "plugin": "@nuah/auth-password",
       "public": false,
       "reasons": {
-        "auth.bad_credentials": "The current password is wrong"
+        "auth.bad_credentials": "The current password is wrong",
+        "auth.key_limited": "A limited API key cannot change the password",
+        "auth.too_many_attempts": "Too many wrong tries; wait, then try again"
       },
       "resource": null,
       "rules": []
