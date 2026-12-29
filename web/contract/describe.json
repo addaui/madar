@@ -1,5 +1,5 @@
 {
-  "contract": "ca92dbf942f21853",
+  "contract": "1d17bc6512994a5c",
   "operations": {
     "access.may": {
       "allowed": true,
@@ -2185,6 +2185,1133 @@
         "comments.not_yours": "Only who wrote it, or who looks after the item, can remove a comment",
         "comments.read_only": "You may read the comments here, not write any"
       },
+      "resource": null,
+      "rules": []
+    },
+    "connections.begin": {
+      "allowed": false,
+      "description": "Write the line of a connection before its service is asked (used by connections.connect)",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "kind": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "owner": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "plugin": {
+            "type": "string"
+          },
+          "title": {
+            "properties": {
+              "ar": {
+                "type": "string"
+              },
+              "en": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "en"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "owner",
+          "kind",
+          "plugin",
+          "title"
+        ],
+        "type": "object"
+      },
+      "kind": "command",
+      "output": {
+        "type": "object"
+      },
+      "permission": "connections.keep",
+      "plugin": "@nuah/connections",
+      "public": false,
+      "reasons": {
+        "connections.too_many": "You have as many connections as one person may have"
+      },
+      "resource": null,
+      "rules": []
+    },
+    "connections.check": {
+      "allowed": true,
+      "description": "Ask the service how a connection is now. When it does not answer, the connection stays and says so",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "kind": "outbound",
+      "output": {
+        "properties": {
+          "connection": {
+            "properties": {
+              "abilities": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "account": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "added": {
+                "type": "integer"
+              },
+              "description": {
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "expires": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "icon": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "id": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "kind": {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              "label": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "last_used": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "message": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "plugin": {
+                "type": "string"
+              },
+              "status": {
+                "description": "`unavailable` while the plugin of its kind is off or not allowed; it comes back with it",
+                "enum": [
+                  "active",
+                  "needs_chat",
+                  "needs_key",
+                  "expired",
+                  "error",
+                  "paused",
+                  "connecting",
+                  "unavailable"
+                ],
+                "type": "string"
+              },
+              "title": {
+                "properties": {
+                  "ar": {
+                    "type": "string"
+                  },
+                  "en": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "en"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "title",
+              "abilities",
+              "status",
+              "added"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "connection"
+        ],
+        "type": "object"
+      },
+      "permission": "connections.use",
+      "plugin": "@nuah/connections",
+      "public": false,
+      "reasons": {
+        "connections.busy": "It is still being connected",
+        "connections.unavailable": "The service is switched off or not allowed here now"
+      },
+      "resource": null,
+      "rules": []
+    },
+    "connections.connect": {
+      "allowed": true,
+      "description": "Connect a service with the fields its kind asks for. The key goes to the kind's plugin and is never shown again",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "fields": {
+            "type": "object",
+            "x-secret": true
+          },
+          "kind": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "label": {
+            "description": "The person's own name for it",
+            "maxLength": 100,
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "type": "object"
+      },
+      "kind": "outbound",
+      "output": {
+        "properties": {
+          "connection": {
+            "properties": {
+              "abilities": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "account": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "added": {
+                "type": "integer"
+              },
+              "description": {
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "expires": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "icon": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "id": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "kind": {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              "label": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "last_used": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "message": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "plugin": {
+                "type": "string"
+              },
+              "status": {
+                "description": "`unavailable` while the plugin of its kind is off or not allowed; it comes back with it",
+                "enum": [
+                  "active",
+                  "needs_chat",
+                  "needs_key",
+                  "expired",
+                  "error",
+                  "paused",
+                  "connecting",
+                  "unavailable"
+                ],
+                "type": "string"
+              },
+              "title": {
+                "properties": {
+                  "ar": {
+                    "type": "string"
+                  },
+                  "en": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "en"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "title",
+              "abilities",
+              "status",
+              "added"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "connection"
+        ],
+        "type": "object"
+      },
+      "permission": "connections.use",
+      "plugin": "@nuah/connections",
+      "public": false,
+      "reasons": {
+        "connections.bad_field": "A field is too long or spans lines",
+        "connections.missing_field": "A field the service needs was left empty",
+        "connections.too_many": "You have as many connections as one person may have",
+        "connections.unavailable": "The service is switched off or not allowed here now"
+      },
+      "resource": null,
+      "rules": []
+    },
+    "connections.disconnect": {
+      "allowed": true,
+      "description": "Remove a connection together with its key. When the plugin that keeps the key is off or fails, nothing is removed, unless `forget` says to drop the line and leave the key where it is",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "forget": {
+            "type": "boolean"
+          },
+          "id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "kind": "command",
+      "output": {
+        "properties": {
+          "key_left": {
+            "description": "The kind's plugin was not able to forget the key",
+            "type": "boolean"
+          },
+          "removed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "removed",
+          "key_left"
+        ],
+        "type": "object"
+      },
+      "permission": "connections.use",
+      "plugin": "@nuah/connections",
+      "public": false,
+      "reasons": {
+        "connections.not_removed": "The plugin that keeps the key could not remove it",
+        "connections.unavailable": "The plugin that keeps the key is off, so the key cannot be removed"
+      },
+      "resource": null,
+      "rules": []
+    },
+    "connections.for": {
+      "allowed": true,
+      "description": "Your working connection of a kind, the newest when there are several, or null: what a plugin asks before it uses the service",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "type": "object"
+      },
+      "kind": "query",
+      "output": {
+        "properties": {
+          "connection": {
+            "properties": {
+              "account": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "id": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "account",
+              "status"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "connection"
+        ],
+        "type": "object"
+      },
+      "permission": "connections.use",
+      "plugin": "@nuah/connections",
+      "public": false,
+      "reasons": {},
+      "resource": null,
+      "rules": []
+    },
+    "connections.get": {
+      "allowed": true,
+      "description": "One of your connections",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "kind": "query",
+      "output": {
+        "properties": {
+          "connection": {
+            "properties": {
+              "abilities": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "account": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "added": {
+                "type": "integer"
+              },
+              "description": {
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "expires": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "icon": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "id": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "kind": {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              "label": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "last_used": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "message": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "plugin": {
+                "type": "string"
+              },
+              "status": {
+                "description": "`unavailable` while the plugin of its kind is off or not allowed; it comes back with it",
+                "enum": [
+                  "active",
+                  "needs_chat",
+                  "needs_key",
+                  "expired",
+                  "error",
+                  "paused",
+                  "connecting",
+                  "unavailable"
+                ],
+                "type": "string"
+              },
+              "title": {
+                "properties": {
+                  "ar": {
+                    "type": "string"
+                  },
+                  "en": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "en"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "title",
+              "abilities",
+              "status",
+              "added"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "connection"
+        ],
+        "type": "object"
+      },
+      "permission": "connections.use",
+      "plugin": "@nuah/connections",
+      "public": false,
+      "reasons": {},
+      "resource": null,
+      "rules": []
+    },
+    "connections.kinds": {
+      "allowed": true,
+      "description": "The kinds of service that can be connected, with the fields each asks for. `available` is false when the operator has to do something first; `problem` says what",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "type": "object"
+      },
+      "kind": "query",
+      "output": {
+        "properties": {
+          "kinds": {
+            "items": {
+              "properties": {
+                "abilities": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "available": {
+                  "type": "boolean"
+                },
+                "description": {
+                  "type": [
+                    "object",
+                    "null"
+                  ]
+                },
+                "docs": {
+                  "type": [
+                    "object",
+                    "null"
+                  ]
+                },
+                "fields": {
+                  "items": {
+                    "properties": {
+                      "hint": {
+                        "properties": {
+                          "ar": {
+                            "type": "string"
+                          },
+                          "en": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "en"
+                        ],
+                        "type": "object"
+                      },
+                      "key": {
+                        "maxLength": 100,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "kind": {
+                        "enum": [
+                          "secret",
+                          "text"
+                        ],
+                        "type": "string"
+                      },
+                      "multiline": {
+                        "type": "boolean"
+                      },
+                      "required": {
+                        "type": "boolean"
+                      },
+                      "title": {
+                        "properties": {
+                          "ar": {
+                            "type": "string"
+                          },
+                          "en": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "en"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "key",
+                      "title",
+                      "kind"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "icon": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "id": {
+                  "maxLength": 100,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "ops": {
+                  "type": "object"
+                },
+                "plugin": {
+                  "type": "string"
+                },
+                "problem": {
+                  "enum": [
+                    "not_allowed",
+                    "no_removal",
+                    "offered_twice",
+                    null
+                  ],
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "title": {
+                  "properties": {
+                    "ar": {
+                      "type": "string"
+                    },
+                    "en": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "en"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "fields",
+                "available"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "kinds"
+        ],
+        "type": "object"
+      },
+      "permission": "connections.use",
+      "plugin": "@nuah/connections",
+      "public": false,
+      "reasons": {},
+      "resource": null,
+      "rules": []
+    },
+    "connections.list": {
+      "allowed": true,
+      "description": "Your connections: those that work first, then the newest",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "type": "object"
+      },
+      "kind": "query",
+      "output": {
+        "properties": {
+          "connections": {
+            "items": {
+              "properties": {
+                "abilities": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "account": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "added": {
+                  "type": "integer"
+                },
+                "description": {
+                  "type": [
+                    "object",
+                    "null"
+                  ]
+                },
+                "expires": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "icon": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "id": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "kind": {
+                  "maxLength": 100,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "label": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "last_used": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "message": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "plugin": {
+                  "type": "string"
+                },
+                "status": {
+                  "description": "`unavailable` while the plugin of its kind is off or not allowed; it comes back with it",
+                  "enum": [
+                    "active",
+                    "needs_chat",
+                    "needs_key",
+                    "expired",
+                    "error",
+                    "paused",
+                    "connecting",
+                    "unavailable"
+                  ],
+                  "type": "string"
+                },
+                "title": {
+                  "properties": {
+                    "ar": {
+                      "type": "string"
+                    },
+                    "en": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "en"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "title",
+                "abilities",
+                "status",
+                "added"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "connections"
+        ],
+        "type": "object"
+      },
+      "permission": "connections.use",
+      "plugin": "@nuah/connections",
+      "public": false,
+      "reasons": {},
+      "resource": null,
+      "rules": []
+    },
+    "connections.rename": {
+      "allowed": true,
+      "description": "Give a connection a name of your own; an empty one takes it away",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "label": {
+            "description": "The person's own name for it",
+            "maxLength": 100,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ],
+        "type": "object"
+      },
+      "kind": "command",
+      "output": {
+        "properties": {
+          "connection": {
+            "properties": {
+              "abilities": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "account": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "added": {
+                "type": "integer"
+              },
+              "description": {
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "expires": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "icon": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "id": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "kind": {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              "label": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "last_used": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "message": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "plugin": {
+                "type": "string"
+              },
+              "status": {
+                "description": "`unavailable` while the plugin of its kind is off or not allowed; it comes back with it",
+                "enum": [
+                  "active",
+                  "needs_chat",
+                  "needs_key",
+                  "expired",
+                  "error",
+                  "paused",
+                  "connecting",
+                  "unavailable"
+                ],
+                "type": "string"
+              },
+              "title": {
+                "properties": {
+                  "ar": {
+                    "type": "string"
+                  },
+                  "en": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "en"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "title",
+              "abilities",
+              "status",
+              "added"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "connection"
+        ],
+        "type": "object"
+      },
+      "permission": "connections.use",
+      "plugin": "@nuah/connections",
+      "public": false,
+      "reasons": {},
+      "resource": null,
+      "rules": []
+    },
+    "connections.settle": {
+      "allowed": false,
+      "description": "Write down what the service answered, or that it did not (used by connections.connect and connections.check)",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "answer": {
+            "type": "object"
+          },
+          "failed": {
+            "type": "string"
+          },
+          "id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "owner": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "owner"
+        ],
+        "type": "object"
+      },
+      "kind": "command",
+      "output": {
+        "type": "object"
+      },
+      "permission": "connections.keep",
+      "plugin": "@nuah/connections",
+      "public": false,
+      "reasons": {},
+      "resource": null,
+      "rules": []
+    },
+    "connections.touch": {
+      "allowed": true,
+      "description": "Note that a connection was just used",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "kind": "command",
+      "output": {
+        "properties": {
+          "noted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "noted"
+        ],
+        "type": "object"
+      },
+      "permission": "connections.use",
+      "plugin": "@nuah/connections",
+      "public": false,
+      "reasons": {},
       "resource": null,
       "rules": []
     },
@@ -9230,6 +10357,523 @@
         "id": "project",
         "type": "projects.project"
       },
+      "rules": []
+    },
+    "remote_code.check": {
+      "allowed": true,
+      "description": "Ask a kept place again",
+      "effects": {
+        "cancel": "finishes",
+        "changes": "Nothing here",
+        "external": "Asks the place for your runs",
+        "recovery": "irreversible",
+        "retry": "safe"
+      },
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "kind": "outbound",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "needs_key",
+              "error"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "account",
+          "status"
+        ],
+        "type": "object"
+      },
+      "permission": "remote_code.use",
+      "plugin": "@nuah/remote-code",
+      "public": false,
+      "reasons": {
+        "remote_code.away": "The place cannot be reached",
+        "remote_code.needs_key": "The place no longer accepts your key",
+        "remote_code.no_language": "This language does not run there",
+        "remote_code.not_a_place": "What is at this address does not run code",
+        "remote_code.not_connected": "You have not connected a place that runs code",
+        "remote_code.refused": "The place refused, and says why"
+      },
+      "resource": null,
+      "rules": []
+    },
+    "remote_code.connect": {
+      "allowed": true,
+      "description": "Ask a place whether it runs code with this key, and keep both under this id when it does",
+      "effects": {
+        "cancel": "finishes",
+        "changes": "Keeps the address, and the key as your secret",
+        "external": "Asks the place for your runs",
+        "recovery": "reversible",
+        "retry": "safe",
+        "undo": "remote_code.disconnect"
+      },
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "fields": {
+            "additionalProperties": false,
+            "properties": {
+              "address": {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              "key": {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string",
+                "x-secret": true
+              }
+            },
+            "required": [
+              "address",
+              "key"
+            ],
+            "type": "object"
+          },
+          "id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "fields"
+        ],
+        "type": "object"
+      },
+      "kind": "outbound",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "needs_key",
+              "error"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "account",
+          "status"
+        ],
+        "type": "object"
+      },
+      "permission": "remote_code.use",
+      "plugin": "@nuah/remote-code",
+      "public": false,
+      "reasons": {
+        "remote_code.away": "The place cannot be reached",
+        "remote_code.bad_address": "It is not an address a key may go to",
+        "remote_code.bad_key": "The place does not accept this key",
+        "remote_code.needs_key": "The place no longer accepts your key",
+        "remote_code.no_language": "This language does not run there",
+        "remote_code.not_a_place": "What is at this address does not run code",
+        "remote_code.not_connected": "You have not connected a place that runs code",
+        "remote_code.refused": "The place refused, and says why"
+      },
+      "resource": null,
+      "rules": []
+    },
+    "remote_code.disconnect": {
+      "allowed": true,
+      "description": "Forget an address and its key. The key still works there until it is revoked",
+      "effects": {
+        "cancel": "unknown",
+        "changes": "Deletes your address and key here",
+        "recovery": "irreversible",
+        "retry": "unknown"
+      },
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "kind": "command",
+      "output": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "permission": "remote_code.use",
+      "plugin": "@nuah/remote-code",
+      "public": false,
+      "reasons": {},
+      "resource": null,
+      "rules": []
+    },
+    "remote_code.get": {
+      "allowed": true,
+      "description": "The address of a place you connected",
+      "effects": null,
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "kind": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "address"
+        ],
+        "type": "object"
+      },
+      "permission": "remote_code.use",
+      "plugin": "@nuah/remote-code",
+      "public": false,
+      "reasons": {},
+      "resource": null,
+      "rules": []
+    },
+    "remote_code.keep": {
+      "allowed": true,
+      "description": "Keep an address and its key under a new id (remote_code.connect calls this once it has asked)",
+      "effects": {
+        "cancel": "unknown",
+        "changes": "Keeps the address, and the key as your secret",
+        "recovery": "reversible",
+        "retry": "unknown",
+        "undo": "remote_code.disconnect"
+      },
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "key": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string",
+            "x-secret": true
+          }
+        },
+        "required": [
+          "id",
+          "address",
+          "key"
+        ],
+        "type": "object"
+      },
+      "kind": "command",
+      "output": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "permission": "remote_code.use",
+      "plugin": "@nuah/remote-code",
+      "public": false,
+      "reasons": {
+        "remote_code.away": "The place cannot be reached",
+        "remote_code.bad_address": "It is not an address a key may go to",
+        "remote_code.bad_key": "The place does not accept this key",
+        "remote_code.needs_key": "The place no longer accepts your key",
+        "remote_code.no_language": "This language does not run there",
+        "remote_code.not_a_place": "What is at this address does not run code",
+        "remote_code.not_connected": "You have not connected a place that runs code",
+        "remote_code.refused": "The place refused, and says why"
+      },
+      "resource": null,
+      "rules": []
+    },
+    "remote_code.look": {
+      "allowed": true,
+      "description": "Wait for the end of a run you began, at most 40 seconds",
+      "effects": {
+        "cancel": "finishes",
+        "changes": "Nothing here",
+        "external": "Asks the place how the run is",
+        "recovery": "irreversible",
+        "retry": "safe"
+      },
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "connection": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "run": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "connection",
+          "run"
+        ],
+        "type": "object"
+      },
+      "kind": "outbound",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "connection": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "result": {
+            "additionalProperties": false,
+            "properties": {
+              "files": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "description": "In base64",
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "type",
+                    "data"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "ms": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "ok": {
+                "type": "boolean"
+              },
+              "stderr": {
+                "type": "string"
+              },
+              "stdout": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "ok",
+              "stdout",
+              "stderr",
+              "files",
+              "ms"
+            ],
+            "type": "object"
+          },
+          "run": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "connection",
+          "run"
+        ],
+        "type": "object"
+      },
+      "permission": "remote_code.use",
+      "plugin": "@nuah/remote-code",
+      "public": false,
+      "reasons": {
+        "remote_code.away": "The place cannot be reached",
+        "remote_code.needs_key": "The place no longer accepts your key",
+        "remote_code.no_language": "This language does not run there",
+        "remote_code.not_a_place": "What is at this address does not run code",
+        "remote_code.not_connected": "You have not connected a place that runs code",
+        "remote_code.refused": "The place refused, and says why"
+      },
+      "resource": null,
+      "rules": []
+    },
+    "remote_code.run": {
+      "allowed": true,
+      "description": "Run code at the place you connected. Answers its result, or after 40 seconds where it is: then ask `remote_code.look`",
+      "effects": {
+        "cancel": "finishes",
+        "changes": "Nothing here",
+        "external": "Begins a run there, as you",
+        "recovery": "irreversible",
+        "retry": "unsafe"
+      },
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "language": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "source": {
+            "maxLength": 1048576,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "language",
+          "source"
+        ],
+        "type": "object"
+      },
+      "kind": "outbound",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "connection": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "result": {
+            "additionalProperties": false,
+            "properties": {
+              "files": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "description": "In base64",
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "type",
+                    "data"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "ms": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "ok": {
+                "type": "boolean"
+              },
+              "stderr": {
+                "type": "string"
+              },
+              "stdout": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "ok",
+              "stdout",
+              "stderr",
+              "files",
+              "ms"
+            ],
+            "type": "object"
+          },
+          "run": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "connection",
+          "run"
+        ],
+        "type": "object"
+      },
+      "permission": "remote_code.use",
+      "plugin": "@nuah/remote-code",
+      "public": false,
+      "reasons": {
+        "remote_code.away": "The place cannot be reached",
+        "remote_code.needs_key": "The place no longer accepts your key",
+        "remote_code.no_language": "This language does not run there",
+        "remote_code.not_a_place": "What is at this address does not run code",
+        "remote_code.not_connected": "You have not connected a place that runs code",
+        "remote_code.refused": "The place refused, and says why"
+      },
+      "resource": null,
       "rules": []
     },
     "schedule.delete": {

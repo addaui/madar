@@ -6,6 +6,7 @@ import { Button } from "../../ui/Button";
 import { useUnavailableEmojiSets } from "../../ui/emoji";
 import { About } from "./About";
 import { ApiKeys } from "./ApiKeys";
+import { Connections } from "./Connections";
 import { DeviceSchemeChoice } from "./DeviceSchemeChoice";
 import { Window } from "./Dialog";
 import { usePrefsSaver } from "./prefsSaver";
@@ -59,6 +60,7 @@ export function Settings({ onClose, onAppearance, onFeatures }: { onClose: () =>
           {g === "appearance" && describe.operations["appearance.schema"] && <div className="flex items-center justify-between gap-3 py-1.5"><label>{t("customize")}</label><Button onPress={onAppearance}>{t("customizeBtn")}</Button></div>}
         </section>
       ))}
+      <Connections />
       <ApiKeys />
       <About />
     </Window>

@@ -2097,6 +2097,32 @@ fn the_declared_events_match_the_golden_file_the_face_tests_read() {
     assert_eq!(std::fs::read_to_string(&path).unwrap_or_default(), got, "run `UPDATE_FIXTURES=1 cargo test` to regenerate fixtures/events.json");
 }
 
+/// The code of pages runs at a place each person connects, not in the browser: what an operator switches on and agrees to in the console.
+fn code_runs_elsewhere(p: &mut Profile) {
+    p.enabled.retain(|e| e != "@nuah/python" && !["@nuah/secrets-file", "@nuah/connections", "@nuah/remote-code"].contains(&e.as_str()));
+    p.enabled.extend(["@nuah/secrets-file", "@nuah/connections", "@nuah/remote-code"].map(String::from));
+    p.settings.insert("@nuah/secrets-file".into(), json!({"key_file": std::env::temp_dir().join(format!("madar-secrets-{}.key", std::process::id()))}));
+    let ops = |of: &str, names: &[&str]| names.iter().map(|n| format!("call:{of}.{n}")).collect::<Vec<_>>();
+    p.grants.insert("@nuah/connections".into(), [vec!["emit".to_string()], ops("@nuah/remote-code:remote_code", &["connect", "check", "disconnect"])].concat());
+    p.grants.insert("@nuah/remote-code".into(), [vec!["net".to_string(), "secrets".into()], ops("@nuah/connections:connections", &["for", "touch", "check"])].concat());
+}
+
+#[test]
+fn a_page_runs_its_code_in_the_browser_or_at_a_connected_place() {
+    let runners = |c: &Core| -> Vec<String> { c.call_as(&who("alice"), "editor.elements", json!({}), None).unwrap().output["runners"].as_array().unwrap().iter().map(|r| r["plugin"].as_str().unwrap().to_string()).collect() };
+    assert_eq!(runners(&app().core), ["@nuah/python"], "nothing changes for who does not choose it");
+    let mut p = profile_test(&[]);
+    code_runs_elsewhere(&mut p);
+    let core = Core::start(&distribution_with(p, vec![Arc::new(TestClock(FixedClock::at(1_700_000_000_000))), Arc::new(TestIds)])).unwrap_or_else(|e| panic!("{e:#?}"));
+    assert_eq!(runners(&core), ["@nuah/remote-code"]);
+    let kinds = core.call_as(&who("alice"), "connections.kinds", json!({}), None).unwrap().output;
+    assert_eq!((&kinds["kinds"][0]["id"], &kinds["kinds"][0]["available"]), (&json!("runs-code"), &json!(true)));
+    let run = |w: &Identity| core.call_as(w, "remote_code.run", json!({"language": "python", "source": "print(1)"}), None).unwrap_err();
+    assert_eq!(run(&who("alice")).reason.as_deref(), Some("remote_code.not_connected"));
+    let e = run(&viewer("vic"));
+    assert_eq!((e.category, e.reason.as_deref() == Some("remote_code.not_connected")), (Category::Denied, false), "who may only read is refused before that");
+}
+
 /// A Core with every optional plugin on (password sign-in has the most operations; link analysis, previews and GIFs are optional).
 fn every_plugin_core() -> Core {
     let mut p = profile_test(&[("@nuah/gifs-giphy", json!({"api_key": "abcdefgh12345678"}))]);
@@ -2104,12 +2130,13 @@ fn every_plugin_core() -> Core {
     p.enabled.retain(|e| e != "@nuah/auth-local");
     p.enabled.push("@nuah/auth-password".into());
     p.settings.insert("@nuah/auth-password".into(), json!({"accounts": []}));
-    for id in ["@nuah/link-analyzer", "@nuah/previews", "@nuah/gifs", "@nuah/gifs-giphy", "@nuah/features"] {
+    for id in ["@nuah/link-analyzer", "@nuah/previews", "@nuah/gifs", "@nuah/gifs-giphy", "@nuah/features", "@nuah/secrets-file", "@nuah/connections", "@nuah/remote-code"] {
         p.enabled.push(id.into());
     }
     p.grants.insert("@nuah/features".into(), vec!["shell".into()]);
     p.grants.insert("@nuah/link-analyzer".into(), vec!["net".into()]);
     p.grants.insert("@nuah/previews".into(), vec!["net".into()]);
+    code_runs_elsewhere(&mut p);
     let clock = FixedClock::at(1_700_000_000_000);
     Core::start(&distribution_with(p, vec![Arc::new(TestClock(clock)), Arc::new(TestIds)])).unwrap_or_else(|e| panic!("{e:#?}"))
 }

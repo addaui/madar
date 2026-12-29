@@ -817,7 +817,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1675,6 +1675,7 @@ dependencies = [
  "nuah-adapters",
  "nuah-appearance",
  "nuah-comments",
+ "nuah-connections",
  "nuah-console",
  "nuah-editor",
  "nuah-editor-basic",
@@ -1698,6 +1699,7 @@ dependencies = [
  "nuah-prefs",
  "nuah-previews",
  "nuah-python",
+ "nuah-remote-code",
  "nuah-schedule",
  "nuah-setup-web",
  "nuah-sharing",
@@ -1893,6 +1895,15 @@ dependencies = [
  "nuah-access",
  "nuah-kernel",
  "nuah-richtext",
+ "serde_json",
+]
+
+[[package]]
+name = "nuah-connections"
+version = "0.29.3"
+source = "git+https://github.com/addaui/nuah-plugins?tag=v0.29.3#eec3f6234cc9526f7b8dca12ebb01616f9eac0e9"
+dependencies = [
+ "nuah-kernel",
  "serde_json",
 ]
 
@@ -2128,6 +2139,16 @@ source = "git+https://github.com/addaui/nuah-plugins?tag=v0.29.3#eec3f6234cc9526
 dependencies = [
  "nuah-kernel",
  "serde_json",
+]
+
+[[package]]
+name = "nuah-remote-code"
+version = "0.29.3"
+dependencies = [
+ "base64 0.22.1",
+ "nuah-kernel",
+ "serde_json",
+ "url",
 ]
 
 [[package]]
