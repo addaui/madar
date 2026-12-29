@@ -7,7 +7,7 @@ import type { Page } from "../../api/types";
 import { useI18n } from "../../i18n/i18n";
 import { BottomBar, ContextSidebar, Topbar } from "../../app/regions";
 import { usePersistedValue, spaceState } from "../../app/ui-state";
-import { useRead } from "../../api/hooks";
+import { useMaybeRead, useRead } from "../../api/hooks";
 import { IconButton } from "../../ui/Button";
 import { TextLink } from "../../ui/Link";
 import { askConfirm } from "../../ui/overlays";
@@ -48,8 +48,17 @@ export function PageHost({ id, parent, scope, chrome, go }: { id: string; parent
   const stored = useQuery({ queryKey: keyOf(scope, "get", { id: pageId }), queryFn: () => link.call(opOf(scope, "get") as never, inputOf(scope, { id: pageId }) as never) as Promise<Page>, enabled: !!pageId });
   const draftPage = useSyncExternalStore(session?.subscribe ?? noop, session?.getPage ?? none, none);
   const page = inSession && !session!.createdId ? draftPage : stored.data;
-  if (!page) return <div className="h-full" aria-busy="true" />;
-  return <PageView key={inSession ? session!.key : page.id} page={page} scope={scope} chrome={chrome} />;
+  const writer = useWriter(scope);
+  if (!page || writer === undefined) return <div className="h-full" aria-busy="true" />;
+  return <PageView key={inSession ? session!.key : page.id} page={page} scope={scope} writer={writer} chrome={chrome} />;
+}
+
+/** May this person change the page: your own always, a project's with the right to write there. Undefined while the rights are being read. */
+function useWriter(scope: PageScope): boolean | undefined {
+  const project = useMaybeRead("projects.get", scope.project ? { project: scope.project } : undefined);
+  if (!scope.project) return true;
+  if (project.data) return (project.data.can ?? []).includes("projects.write");
+  return project.isError ? false : undefined;
 }
 const noop = () => () => undefined;
 const none = (): Page | undefined => undefined;
@@ -69,7 +78,7 @@ function Crumbs({ id, title }: { id: string | null; title: string }) {
   );
 }
 
-function PageView({ page, scope, chrome }: { page: Page; scope: PageScope; chrome: boolean }) {
+function PageView({ page, scope, writer, chrome }: { page: Page; scope: PageScope; writer: boolean; chrome: boolean }) {
   const { t } = useI18n();
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -97,9 +106,9 @@ function PageView({ page, scope, chrome }: { page: Page; scope: PageScope; chrom
     <>
       {chrome && <Topbar title={page.title || t("untitled")} crumbs={<Crumbs id={draft ? null : id} title={page.title} />} actions={actions} />}
       {chrome && <BottomBar><StatusBar words={words} save={saveLabel} /></BottomBar>}
-      <ContextSidebar label={t("toggleInfo")}><PageSide page={page} scope={scope} /></ContextSidebar>
-      <PageBody page={page} scope={scope} onWords={chrome ? setWords : () => undefined} onSave={chrome ? setSaveLabel : () => undefined} />
-      {history && <Suspense fallback={null}><History page={page} scope={scope} writer onClose={() => setHistory(false)} /></Suspense>}
+      <ContextSidebar label={t("toggleInfo")}><PageSide page={page} scope={scope} writer={writer} /></ContextSidebar>
+      <PageBody page={page} scope={scope} writer={writer} onWords={chrome ? setWords : () => undefined} onSave={chrome ? setSaveLabel : () => undefined} />
+      {history && <Suspense fallback={null}><History page={page} scope={scope} writer={writer} onClose={() => setHistory(false)} /></Suspense>}
     </>
   );
 }

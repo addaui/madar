@@ -25,7 +25,7 @@ type Tab = "info" | "style" | "element";
 export const sideTabs = (t: (k: never) => string, kindSuffix: string) => [{ id: "element", label: t("elementTab" as never) + kindSuffix }, { id: "style", label: t("styleTab" as never) }, { id: "info", label: t("infoTab" as never) }];
 
 /** The side panel of a page: its facts and links (Info), and how it is shown (Page). It is a column of the frame, beside the header and the sheet. */
-export function PageSide({ page, scope }: { page: Page; scope: PageScope }) {
+export function PageSide({ page, scope, writer }: { page: Page; scope: PageScope; writer: boolean }) {
   const { t } = useI18n();
   const [tab, setTab] = useState<Tab>("element");
   // the tab can name the kind of element in it (a preference under Appearance)
@@ -50,13 +50,13 @@ export function PageSide({ page, scope }: { page: Page; scope: PageScope }) {
               <Prop icon="history" label={t("updatedAt")}>{f.time(page.updated_at ?? 0)}</Prop>
             </dl>
             <h3 className="mb-2.5 mt-8 flex items-center gap-2 text-[13px] font-semibold text-muted-foreground"><Icon name="tag" className="size-3.5" />{t("tags")}</h3>
-            <Suspense fallback={<Skeleton className="h-7 w-full" />}><PageTags page={page} scope={scope} writer /></Suspense>
+            <Suspense fallback={<Skeleton className="h-7 w-full" />}><PageTags page={page} scope={scope} writer={writer} /></Suspense>
             <h3 className="mb-2.5 mt-8 flex items-center gap-2 text-[13px] font-semibold text-muted-foreground"><Icon name="link" className="size-3.5" />{t("linkedFrom")}</h3>
             {links.length === 0 ? <p className="m-0 text-muted-foreground">{t("noLinks")}</p> : (
               <ul className="m-0 grid list-none gap-1.5 p-0">{links.map((l) => <li key={l.from.id}><a href={`#/pages/${l.from.id}`} className="block rounded-sm px-2.5 py-1.5 hoverable">{l.title ?? l.from.id}</a></li>)}</ul>
             )}
           </>
-        ) : tab === "element" ? <ElementTab page={page} scope={scope} writer /> : <><PageStyleTab page={page} scope={scope} writer /><PageElementDefaults page={page} scope={scope} writer /></>}
+        ) : tab === "element" ? <ElementTab page={page} scope={scope} writer={writer} /> : <><PageStyleTab page={page} scope={scope} writer={writer} /><PageElementDefaults page={page} scope={scope} writer={writer} /></>}
       </Tabs>
     </div>
   );

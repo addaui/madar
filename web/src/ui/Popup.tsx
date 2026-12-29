@@ -12,7 +12,7 @@ export function PopupButton({ label, buttonProps, onOpenChange, width = 340, chi
   const change = (o: boolean) => { setOpen(o); onOpenChange?.(o); };
   return (
     <Popover.Root open={open} onOpenChange={change}>
-      <Popover.Trigger render={<BaseButton aria-label={label} {...buttonProps} />}>{trigger}</Popover.Trigger>
+      <Popover.Trigger disabled={buttonProps?.isDisabled} render={<BaseButton aria-label={label} {...buttonProps} />}>{trigger}</Popover.Trigger>
       <Popover.Portal>
         <Popover.Positioner side="bottom" align="start" sideOffset={6} className="z-[80]">
           <Popover.Popup aria-label={label} ref={(el) => { el?.style.setProperty("width", width + "px"); }}

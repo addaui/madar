@@ -28,7 +28,7 @@ import "./page-style.css";
 const canon = (v: unknown): string => JSON.stringify(v, (_k, x) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x as object).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : x));
 
 /** The sheet of one saved page: icon, title and editor. Keyed by page id, so another page starts clean. */
-export function PageBody({ page, scope, onWords, onSave }: { page: Page; scope: PageScope; onWords: (n: number) => void; onSave: (s: string) => void }) {
+export function PageBody({ page, scope, writer, onWords, onSave }: { page: Page; scope: PageScope; writer: boolean; onWords: (n: number) => void; onSave: (s: string) => void }) {
   const { t, lang } = useI18n();
   const qc = useQueryClient();
   const hasAnalyzer = useHasOp("links.analyze"), hasOldPreviews = useHasOp("previews.get"), hasPreviews = hasAnalyzer || hasOldPreviews;
@@ -46,7 +46,7 @@ export function PageBody({ page, scope, onWords, onSave }: { page: Page; scope: 
   const scheme = useAppScheme();
   const comments = useBlockComments(scope, page.id);
   const handle = useRef<EditorHandle | null>(null);
-  const stickers = useStickers({ project: scope.project, editable: true, handle: () => handle.current });
+  const stickers = useStickers({ project: scope.project, editable: writer, handle: () => handle.current });
   // the body is a Live document (ADR 0093): the editor writes into it, and the session sends it; only a draft is plain JSON saved by the saver
   const lv = useLive(scope, page.id);
   const live = lv.open;
@@ -54,7 +54,7 @@ export function PageBody({ page, scope, onWords, onSave }: { page: Page; scope: 
   const me = useDescribe().who;
   // pictures at other sites are copied into this Space's files (ADR 0077), and a link card's picture is copied when the card is made
   useImportPictures({
-    body: page.body as EditorJson, project: scope.project,
+    body: page.body as EditorJson, project: scope.project, on: writer,
     apply: (d) => { if (live) { handle.current?.set(d); return; } setDoc(d); latest.current = d; setVersion((v) => v + 1); void saver.save({ body: d }); },
     done: (r) => { if (r.imported) toast(t("picturesImported", { n: r.imported })); if (r.failed) toast(t("picturesNotImported", { n: r.failed })); },
   });
@@ -120,8 +120,8 @@ export function PageBody({ page, scope, onWords, onSave }: { page: Page; scope: 
       <div className="page-scroll h-full overflow-auto px-[clamp(20px,5vw,72px)] pb-9 pt-0">
         <div ref={sheet} className="page-col mx-auto flex min-h-full max-w-[var(--page-w,820px)] flex-col pt-7">
           <div ref={titlebar} className="page-titlebar mb-2 flex items-center gap-2.5 pt-1.5">
-            <IconPicker icon={page.icon ?? null} onPick={(e) => { qc.setQueryData(keyOf(scope, "get", { id: page.id }), { ...page, icon: e }); void saver.save({ icon: e }); }} />
-            <TextField bare value={title} onChange={typeTitle} onBlur={() => saveTitle()} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} dir="auto" label={t("title")} placeholder={t("untitled")} maxLength={200}
+            <IconPicker disabled={!writer} icon={page.icon ?? null} onPick={(e) => { qc.setQueryData(keyOf(scope, "get", { id: page.id }), { ...page, icon: e }); void saver.save({ icon: e }); }} />
+            <TextField bare isReadOnly={!writer} value={title} onChange={typeTitle} onBlur={() => saveTitle()} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} dir="auto" label={t("title")} placeholder={t("untitled")} maxLength={200}
               className="min-w-0 flex-1" inputClassName="page-title py-1 text-[32px] font-bold leading-tight tracking-tight text-[var(--page-fg,var(--text))]" />
             {others.length > 0 && (
               <div className="flex shrink-0 -space-x-1.5" aria-label={t("alsoHere", { names: others.map((o) => o.name).join(", ") })} title={t("alsoHere", { names: others.map((o) => o.name).join(", ") })}>
@@ -130,7 +130,7 @@ export function PageBody({ page, scope, onWords, onSave }: { page: Page; scope: 
             )}
           </div>
           {lv.failed && <p className="mb-2 rounded-md bg-sunken px-3 py-2 text-[13px] text-muted-foreground">{t("pageNotHereOffline")}</p>}
-          {(live || lv.failed || page.id.startsWith("draft-")) && <PageEditor key={live ? `live-${lv.generation}` : "json"} doc={doc} version={version} editable={!lv.failed} lang={lang}
+          {(live || lv.failed || page.id.startsWith("draft-")) && <PageEditor key={live ? `live-${lv.generation}` : "json"} doc={doc} version={version} editable={writer && !lv.failed} lang={lang}
             live={live ? { doc: live.live.doc, ephemeral: live.presence, user: me ? { name: me.display, color: colorOf(me.subject) } : undefined } : undefined} {...comments.editor} placeholder={t("writeHere")} onChange={onChange}
             onReady={(h) => { handle.current = h; elementStore.set({ api: { setAttrs: (pos, patch) => h.setAttrs(pos, patch), setOption: (id, option, value) => h.setOption(id, option, value), ...(h.format && h.applyFormat ? { format: (id: string) => h.format!(id), applyFormat: (id: string, f: string) => h.applyFormat!(id, f) } : {}) } }); countWords(latest.current); setReady((r) => r + 1); }} stickers={stickers.options}
             onContext={(c) => elementStore.set({ ctx: c as ElementContext | null, pick: 0 })}

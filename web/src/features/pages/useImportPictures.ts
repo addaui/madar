@@ -23,14 +23,14 @@ export async function localPreview<T extends { image?: string | null; icon?: str
  * A page may hold pictures at other sites (saved before ADR 0077, or a picture's address changed by hand). When it opens or is saved (and the Core can fetch and
  * store), each address is imported once, the page is rewritten to point at the copies and saved. `apply` puts the new document into the editor. One that cannot be imported stays in the data and is not drawn.
  */
-export function useImportPictures({ body, project, apply, done }: { body: EditorJson; project?: string; apply: (doc: EditorJson) => void; done: (r: { imported: number; failed: number }) => void }) {
+export function useImportPictures({ body, project, on, apply, done }: { body: EditorJson; project?: string; /** Whether this person may save the page. */ on: boolean; apply: (doc: EditorJson) => void; done: (r: { imported: number; failed: number }) => void }) {
   const canFetch = useHasOp("links.fetch"), canUpload = useHasOp("files.upload");
   const tried = useRef(new Set<string>());   // addresses already attempted for this page, so one that fails is not asked again on every save
   const cb = useRef({ apply, done });
   cb.current = { apply, done };   // eslint-disable-line react-hooks/refs -- the callbacks are read only when the import finishes, never during render
   useEffect(() => {
     const fresh = remotePictures(body).filter((r) => !tried.current.has(r.url));
-    if (!canFetch || !canUpload || fresh.length === 0) return;
+    if (!on || !canFetch || !canUpload || fresh.length === 0) return;
     for (const r of fresh) tried.current.add(r.url);
     let live = true;
     void importRemote(body, importerFor(project), { only: fresh.map((r) => r.url) }).then((r) => {
@@ -39,5 +39,5 @@ export function useImportPictures({ body, project, apply, done }: { body: Editor
       cb.current.done({ imported: r.imported, failed: r.failed });
     });
     return () => { live = false; };
-  }, [body, project, canFetch, canUpload]);
+  }, [body, project, on, canFetch, canUpload]);
 }
